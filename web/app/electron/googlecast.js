@@ -462,6 +462,9 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
       const connection = await connected(entry);
       const transportId = await launched(entry);
       entry.queueActive = false;
+      // The volume is read afresh: it may have been changed on the device since it was last asked.
+      entry.polls = 0;
+      delete entry.volume;
       if (entry.queueSupported !== false) {
         try {
           const reply = await connection.request(
@@ -509,7 +512,9 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
       const entry = entryFor(id);
       const connection = await connected(entry);
       await launched(entry);
-      await connection.request("receiver-0", NS.receiver, { type: "SET_VOLUME", volume: { level: Math.min(1, Math.max(0, level)), muted: false } });
+      const clamped = Math.min(1, Math.max(0, level));
+      await connection.request("receiver-0", NS.receiver, { type: "SET_VOLUME", volume: { level: clamped, muted: false } });
+      entry.volume = clamped;
     },    play: (id) => media(id, { type: "PLAY" }),
     pause: (id) => media(id, { type: "PAUSE" }),
     /** Stops the song and closes the player, so the TV goes back to what it showed before. */
