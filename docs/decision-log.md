@@ -2837,3 +2837,12 @@ in 0.9.0 a song that became available on a device after its playlist had synced 
 playlist at the next sync; a record made by 0.9.0 removes nothing for its first round. "Not now" to the first
 profile question is now remembered. Wi-Fi sync, profiles and the Jellyfin plugin have had little use on real
 devices; the release notes say so. The fix alone is kept on the branch `hotfix/playlist-removal`.
+
+## D218 (2026-11-28): a setup wizard, shorter wording and real languages
+
+- **Owner:** the first-run wizard goes: language, library type, music folder, Jellyfin, colors, AI downloads. Short, simple text, so experienced people are not
+  slowed down and new people are not lost in technical detail; longer explanations behind **?** icons.
+- **Owner:** file names and paths stay in Settings, with a suggested default or a short line on where each should point.
+- **Owner:** start with a link to Jellyfin's setup guide; consider a connection wizard that can be launched again once a server is set up.
+- **Owner:** the language step comes first from the start, with English (UK and US) as placeholders; Spanish, Swedish, French, German, Italian and more later.
+- Nothing is built. Plan and open points: [`setup-wizard.md`](setup-wizard.md).

@@ -65,8 +65,14 @@ true before it is done. Items marked **(owner)** need a decision or an approval 
 - TV and casting: the Den TV "no capability tags" test; the Living Room Amp; PC casting to the S95Fs; gapless casting; PC cast volume, seek, shuffle, repeat.
 - **(owner)** Publish the MediaVerse Google Cast receiver (small fee, Google account) so any Cast device gets the lyrics page; later the Samsung and Google Play stores.
 
-- **New-user setup wizard (owner, 2026-11-26; later):** on first run, on the PC and the phone, set up the library
-  (music folder), then find a Jellyfin server on the home network if there is one, sign in and choose what to sync.
+- **New-user setup wizard (owner, 2026-11-26, extended 2026-11-28, D218; later):** plan in [`setup-wizard.md`](setup-wizard.md). On Windows, in order:
+  language (English UK and US as the first choices), library type (this computer only, or networked), music folder, Jellyfin (connect, skip, or its setup
+  guide), highlight and background colors, optional AI downloads each explained in one line. On the phone: the library, then find a Jellyfin server on the
+  home network if there is one, sign in and choose what to sync.
+- **Shorter wording (owner, 2026-11-28):** short labels everywhere; longer explanations behind **?** icons. File names and paths stay in Settings, each with a
+  suggested default or a short line on where it should point.
+- **Real language selection (owner, 2026-11-28):** English split into en-GB and en-US, then Spanish, Swedish, French, German, Italian and more.
+- **Jellyfin connection wizard (owner, 2026-11-28; after the setup wizard):** can be launched at any time once a server is set up.
 
 ### Step 5: platforms and distribution (see `docs/distribution-plan.md`, `docs/linux-plan.md`)
 - **Windows, two downloads:** without a model, and with the music-lyrics model included; Whisper (about 1.6 GB) stays a separate download.
