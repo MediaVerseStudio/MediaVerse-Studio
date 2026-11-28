@@ -588,7 +588,7 @@ export function initPlayer(root: HTMLElement): Player {
   muteButton.addEventListener("click", () => {
     if (remote) return remote.toggleMute();
     const muted = !primary.muted;
-    setVolume(!muted && primary.volume === 0 ? 0.5 : primary.volume, muted);
+    setVolume(!muted && primary.volume === 0 ? 0.2 : primary.volume, muted);
   });
   for (const element of [primary, secondary, deck] as const) {
     element.addEventListener("play", follow);
