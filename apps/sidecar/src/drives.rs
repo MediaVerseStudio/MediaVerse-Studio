@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-pub const COMMANDS: [&str; 145] = [
+pub const COMMANDS: [&str; 148] = [
     "list_lyrics_instrumental",
     "mark_lyrics_instrumental",
     "unmark_lyrics_instrumental",
@@ -164,6 +164,9 @@ pub const COMMANDS: [&str; 145] = [
     "delete_playlist",
     "update_track_media",
     "undo_picture_batch",
+    "blank_timing_check",
+    "blank_timing_remove",
+    "blank_timing_runs",
     "get_metadata_settings",
     "set_metadata_settings",
     "lookup_disc",
@@ -2530,6 +2533,17 @@ impl Drives {
                 &self.data_dir,
             )
             .map_err(|message| failure("undo_failed", message)),
+            "blank_timing_check" => {
+                crate::lyrics_blank_timing::check(args, (self.library_root)().as_deref())
+                    .map_err(|message| failure("invalid_arguments", message))
+            }
+            "blank_timing_remove" => crate::lyrics_blank_timing::remove(
+                args,
+                (self.library_root)().as_deref(),
+                &self.data_dir,
+            )
+            .map_err(|message| failure("invalid_arguments", message)),
+            "blank_timing_runs" => Ok(crate::lyrics_blank_timing::runs(&self.data_dir)),
             "update_track_media" => crate::library_media::update_track_media(
                 args,
                 (self.library_root)().as_deref(),

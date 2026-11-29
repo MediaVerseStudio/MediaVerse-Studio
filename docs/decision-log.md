@@ -2925,3 +2925,16 @@ The owner asked for a basic Linux build so that a test version can be offered. B
 - **Not changed:** no music file is rewritten by this. Files saved earlier by the editor or the Lyric AI may have lost
   their verse breaks, which cannot be recovered from the file itself. Removing old timed blank lines from files is a
   separate step for the owner to approve.
+
+## D224 (2026-11-28): a tool to remove the times from blank lines across the library
+
+- **Owner:** asked for a tool in the lyrics review that strips the time stamps from blank lines across the library.
+- **Where:** Review > Lyrics, "Tidy up · Times on blank lines". "Check for timed blank lines" only reads; then "Try 20
+  songs first" or all of them, with a confirmation, progress and Stop; each run can be undone, also after a restart.
+- **What is written:** only a song's time-stamped lyrics, without the blank lines. Words, other tags and audio stay.
+- **Left alone:** a song whose verse breaks exist only in its timing, one with more than one set of timed lyrics, and one
+  whose other lines would not come out exactly as before.
+- **Checked:** a read-only run over the owner's library (13,852 songs) found 7,058 songs with 15,686 timed blank lines,
+  none to be left alone or unreadable. Removal and undo were rehearsed on copies of 200 of them (audio, other tags and
+  remaining lines unchanged; undo restored timing and tags) and clicked through in the app on copies of 25. No file of
+  the library was changed; running it is the owner's choice (back up the Music folder first for the full run).

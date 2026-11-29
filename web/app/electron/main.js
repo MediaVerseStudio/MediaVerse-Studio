@@ -186,6 +186,9 @@ const allowedCommands = new Set([
   "delete_playlist",
   "update_track_media",
   "undo_picture_batch",
+  "blank_timing_check",
+  "blank_timing_remove",
+  "blank_timing_runs",
   "set_metadata_settings",
   "tag_editor_choices_command",
   "write_track_tags",
@@ -343,7 +346,7 @@ function folderDialogTitle(title) {
   return clean || "Choose a folder";
 }
 
-const CHANGES_LIBRARY = new Set(["import_collection", "write_track_tags", "update_track_media", "undo_picture_batch", "rename_artist", "undo_artist_rename", "apply_mb_ids", "undo_mb_ids", "align_album", "undo_album_align", "write_wiki_photos", "apply_tag_repair", "undo_tag_repair", "standardize_id3", "tag_untagged", "convert_to_mp3"]);
+const CHANGES_LIBRARY = new Set(["import_collection", "write_track_tags", "update_track_media", "undo_picture_batch", "blank_timing_remove", "rename_artist", "undo_artist_rename", "apply_mb_ids", "undo_mb_ids", "align_album", "undo_album_align", "write_wiki_photos", "apply_tag_repair", "undo_tag_repair", "standardize_id3", "tag_untagged", "convert_to_mp3"]);
 
 function registerBridge() {
   ipcMain.handle("mediaverse:choose-folder", async (event, title) => {
