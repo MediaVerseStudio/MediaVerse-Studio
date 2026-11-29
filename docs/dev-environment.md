@@ -102,9 +102,10 @@ Both scripts take `-Msys2Root` if MSYS2 is not in `C:\msys64`. The built outputs
 
 ```powershell
 cd web\app
-npm install                    # Electron ^45.2.1, TypeScript ^5.8, Vite ^6.2 (see package.json; package-lock.json pins them)
+npm install                    # Electron ^45.5, TypeScript ^7.0, Vite ^8.4 (see package.json; package-lock.json pins them)
 npm test                       # type check + unit tests (315 on 2026-11-19)
 npm run test:electron          # 43 tests
+npx install-electron           # Electron 45.5 downloads its runtime in this separate step
 npm run sidecar:build          # builds the Rust sidecar the desktop app starts
 npm run electron:start         # run the app from the source tree
 ```
@@ -116,9 +117,9 @@ The end-to-end screenshot scripts are `web\app\scripts\capture-*.cjs` (they run 
 
 - **Windows Setup:** `tools\package-windows.ps1`, then `tools\make-installer.ps1` (also makes the source bundle). It needs `tar.exe` (part of Windows 11), `rcedit`
   (section 4) and the built LAME and CD helper. See `docs/installer.md`.
-- **Android:** install the Android command-line tools and in the SDK Manager: platform **android-37.0**, build-tools **36.0.0 and 37.0.0**, platform-tools (adb), the
+- **Android:** install the Android command-line tools and in the SDK Manager: platform **android-37.2**, build-tools **36.0.0 and 37.0.0**, platform-tools (adb), the
   emulator and the **Android Auto Desktop Head Unit** (`extras\google\auto`) if you test Android Auto; the SDK lives in `%LOCALAPPDATA%\Android\Sdk` (or set
-  `ANDROID_HOME`). Gradle 9.8.2 comes through `apps\android\gradlew.bat`. `compileSdk 37`, `minSdk 30`. Build and install: `tools\build-android.ps1 -Install` with USB
+  `ANDROID_HOME`). Gradle 9.9.3 comes through `apps\android\gradlew.bat`. `compileSdk 37.2`, `minSdk 30`. Build and install: `tools\build-android.ps1 -Install` with USB
   debugging on the phone (`docs/android-app.md`).
 - **Samsung TV (Tizen):** install Tizen Studio to `C:\tizen-studio` (the installed one has the TV extension and many platform versions; the TV app needs the web
   application tooling and the Certificate Manager). Create a certificate profile in the Certificate Manager (a free Samsung developer account), switch the TV to

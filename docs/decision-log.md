@@ -2872,3 +2872,15 @@ The owner asked for a basic Linux build so that a test version can be offered. B
 - **Owner:** that limitation is accepted for now as better than nothing; a better solution stays on the wishlist.
 - **Owner:** build the changes proposed after the research: keys move one point up to 20% and two above; the apps
   follow changes made on the device. Review notes: [`cast-volume-review.md`](cast-volume-review.md).
+
+## D220 (2026-11-28): tools and packages brought up to date
+
+- **Owner:** keep tools and packages at current releases; update everything except the NVIDIA driver (serious bugs
+  reported in the newest ones), then rebuild and test the apps.
+- In the project: Electron 45.5.0, Vite 8.4, TypeScript 7.0, Gradle 9.9.3, Android Gradle Plugin 9.5.3, Android
+  compile SDK 37.2, and Rust packages within their allowed versions.
+- Not moved, waiting for the owner: ONNX Runtime 1.22 (a newer one needs CUDA 13 libraries and code changes), the
+  libcdio and libcdio-paranoia pins, and Rust packages whose newer versions are outside the allowed range (lofty, md-5,
+  notify, rusqlite, ureq, windows).
+- **Before the next release:** `third_party/provenance.toml` and the source bundle still name libiconv 1.19-1, while a
+  CD helper built on an updated MSYS2 links 1.19.1-1.

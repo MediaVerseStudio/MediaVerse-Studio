@@ -26,7 +26,7 @@ Pixel 11 Pro or in a car.
 
 ## How it is built
 
-- `apps/android`: a Kotlin app (Gradle, Android Gradle Plugin 9.5, compile and target SDK 37, minimum Android 11).
+- `apps/android`: a Kotlin app (Gradle, Android Gradle Plugin 9.5, compile SDK 37.2, target SDK 37, minimum Android 11).
   - `PlaybackService`: AndroidX Media3 `MediaLibraryService` with ExoPlayer. Plays with the screen off, shows the
     notification and lock screen controls, and offers the library to Android Auto (`Browse`): root tabs Artists,
     Albums (grid), Genres, Songs (with Shuffle all). A song chosen in a list plays with the rest of that list. The
@@ -74,7 +74,7 @@ the albums. Not yet tried from the real TVs. Next: the phone as the TV's remote 
 - One-time tools (installed on the development PC 2026-11-04): Android command-line tools 23.0
   (`%LOCALAPPDATA%\Android\Sdk`, checksum checked against Google's repository), platform-tools, SDK platform 37.0,
   build tools 37.0.0, the emulator, an Android 17 Google Play system image, and the Android Auto Desktop Head Unit
-  (`extras\google\auto`). Gradle comes through the wrapper (9.8.2). Java 17 or newer (Java 25 is installed).
+  (`extras\google\auto`). Gradle comes through the wrapper (9.9.3). Java 17 or newer (Java 25 is installed).
 - `tools\build-android.ps1` builds the web front end and the app; `-Install` installs it on the connected phone or
   emulator and starts it.
 - Emulator: `emulator -avd MediaVerse_Pixel` (Pixel 9 Pro profile, Android 17). Music goes on with
