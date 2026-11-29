@@ -20,6 +20,8 @@ interface CastTarget {
     fun close()
     /** The device's volume, 0.0 to 1.0. Devices that cannot be told ignore it. */
     fun setVolume(level: Double) {}
+    /** Turns the device down to [max] when it is louder; never up, and a muted device stays muted. */
+    fun limitVolume(max: Double) {}
     /** True when the device can be told which song follows the one playing, and then starts it by itself (no gap). */
     val canPreload: Boolean get() = false
     /** Tells the device the song that follows the current one. Only called when [canPreload]. */
@@ -184,10 +186,12 @@ object CastHub {
                 val index = command.optInt("index", 0)
                 if (index !in ids.indices) return
                 ShareServer.startForCasting(context)
-                playing.remove(target)?.stop(closeDevice = false)
+                val before = playing.remove(target)
+                before?.stop(closeDevice = false)
                 val now = Playing(context.applicationContext, device, ids, index)
                 playing[target] = now
-                now.start(command.optLong("position_ms", 0) / 1000.0)
+                // New songs on a device already playing keep the level chosen there.
+                now.start(command.optLong("position_ms", 0) / 1000.0, newCast = before == null)
                 refreshService(context)
                 return
             }
@@ -248,11 +252,24 @@ object CastHub {
         fun setVolume(level: Double) {
             target.setVolume(level)
             volume = level
+            remember(level)
             state?.put("volume", level)
             onChange()
         }
 
-        fun start(startSeconds: Double) {
+        private val kept get() = context.getSharedPreferences("cast-volume", Context.MODE_PRIVATE)
+
+        /** The level last heard on this device, which a new cast to it does not exceed (when below the 20% limit). */
+        private fun remember(level: Double) {
+            if (level > 0) kept.edit().putFloat(device.id, level.toFloat()).apply()
+        }
+
+        fun start(startSeconds: Double, newCast: Boolean) {
+            if (newCast) {
+                // Before the first song, so it is never heard louder.
+                val previous = if (kept.contains(device.id)) kept.getFloat(device.id, 0f).toDouble() else null
+                runCatching { target.limitVolume(CastVolume.startLimit(previous)) }.onFailure { Log.i(TAG, "${device.name}: could not limit the volume: ${it.message}") }
+            }
             load(queue.index, startSeconds)
             Thread({ watch() }, "cast-watch").apply { isDaemon = true }.start()
         }
@@ -357,7 +374,10 @@ object CastHub {
                     if (stopped) return // its "stopped" answer was to our own stop, not the song ending
                     failures = 0
                     if (s.state == "PLAYING") sawPlaying = true
-                    if (s.volume >= 0) volume = s.volume
+                    if (s.volume >= 0) {
+                        volume = s.volume
+                        remember(s.volume)
+                    }
                     if (s.state != "STOPPED") {
                         lastPosition = s.position
                         if (s.duration > 0) lastDuration = s.duration

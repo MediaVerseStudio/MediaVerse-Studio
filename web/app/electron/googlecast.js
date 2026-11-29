@@ -515,6 +515,12 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
       const clamped = Math.min(1, Math.max(0, level));
       await connection.request("receiver-0", NS.receiver, { type: "SET_VOLUME", volume: { level: clamped, muted: false } });
       entry.volume = clamped;
+    },
+    /** Turns the device down to `max` (0 to 1) when it is louder; never up, and a muted device stays muted. */
+    async limitVolume(id, max) {
+      const connection = await connected(entryFor(id));
+      const now = (await connection.request("receiver-0", NS.receiver, { type: "GET_STATUS" })).status?.volume;
+      if (now && now.level > max) await connection.request("receiver-0", NS.receiver, { type: "SET_VOLUME", volume: { level: max } });
     },    play: (id) => media(id, { type: "PLAY" }),
     pause: (id) => media(id, { type: "PAUSE" }),
     /** Stops the song and closes the player, so the TV goes back to what it showed before. */

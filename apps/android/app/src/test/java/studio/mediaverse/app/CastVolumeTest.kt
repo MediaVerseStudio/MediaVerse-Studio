@@ -23,6 +23,14 @@ class CastVolumeTest {
     }
 
     @Test
+    fun aNewCastStartsAtTwentyPercentAtMostOrLowerAsLastTime() {
+        assertEquals(0.2, CastVolume.startLimit(null), 0.0001)
+        assertEquals(0.2, CastVolume.startLimit(0.5), 0.0001)
+        assertEquals(0.08, CastVolume.startLimit(0.08), 0.0001)
+        assertEquals(0.2, CastVolume.startLimit(0.0), 0.0001)
+    }
+
+    @Test
     fun theLevelStaysInRange() {
         assertEquals(0, CastVolume.afterKey(0.0, 0, 10_000, -1))
         assertEquals(100, CastVolume.afterKey(1.0, 0, 10_000, 1))

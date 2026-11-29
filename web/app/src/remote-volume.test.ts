@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RemoteVolume, SETTLE_MS, UNMUTE_FALLBACK } from "./remote-volume.ts";
+import { RemoteVolume, SETTLE_MS, START_LIMIT, startLimit, UNMUTE_FALLBACK } from "./remote-volume.ts";
 
 function make() {
   const sent: number[] = [];
@@ -56,4 +56,19 @@ test("levels stay within 0 to 1 and unknown readings are ignored", () => {
   volume.report(0.95);
   volume.set(1.4);
   assert.deepEqual(sent, [1]);
+});
+
+test("a new cast starts at 20% at most, or at the lower level used last time", () => {
+  assert.equal(startLimit(null), START_LIMIT);
+  assert.equal(startLimit(0.5), START_LIMIT);
+  assert.equal(startLimit(0.08), 0.08);
+  assert.equal(startLimit(0), START_LIMIT);
+});
+
+test("levels heard on the device are remembered, silence is not", () => {
+  const kept: number[] = [];
+  const volume = new RemoteVolume(() => {}, () => 10_000, (level) => kept.push(level));
+  volume.report(0.12);
+  volume.set(0);
+  assert.deepEqual(kept, [0.12]);
 });

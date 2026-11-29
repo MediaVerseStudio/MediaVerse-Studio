@@ -307,6 +307,13 @@ class CastSession(val host: String, val port: Int) : CastTarget {
         deviceVolume = level.coerceIn(0.0, 1.0) // or the next status would report the level from before
     }
 
+    override fun limitVolume(max: Double) {
+        val c = connected()
+        val now = c.request("receiver-0", CastConnection.NS_RECEIVER, JSONObject().put("type", "GET_STATUS")).optJSONObject("status")?.optJSONObject("volume") ?: return
+        Log.i(CastConnection.TAG, "device volume $now, starting limit $max")
+        if (now.optDouble("level", 0.0) > max) c.request("receiver-0", CastConnection.NS_RECEIVER, JSONObject().put("type", "SET_VOLUME").put("volume", JSONObject().put("level", max)))
+    }
+
     /** Stops the song and closes the player, so the TV goes back to what it showed before. Never starts a player. */
     override fun stop() {
         val c = runCatching { connected() }.getOrNull() ?: return

@@ -295,6 +295,13 @@ function createDlna({ log = () => {}, http: send = request, addresses = localAdd
       await act(id, "SetMute", { Channel: "Master", DesiredMute: 0 }, true).catch(() => {});
       renderers.get(id).volume = percent / 100;
     },
+    /** Turns the device down to `max` (0 to 1) when it is louder; never up, and a muted device stays muted. */
+    async limitVolume(id, max) {
+      if (!renderers.get(id)?.rendering) return;
+      const percent = Math.round(Math.min(1, Math.max(0, max)) * 100);
+      const reading = tag(await act(id, "GetVolume", { Channel: "Master" }, true), "CurrentVolume");
+      if (reading !== null && Number(reading) > percent) await act(id, "SetVolume", { Channel: "Master", DesiredVolume: percent }, true);
+    },
     /** {state: "PLAYING" | "PAUSED_PLAYBACK" | "STOPPED" | "TRANSITIONING" | "NO_MEDIA_PRESENT", position, duration, uri}. */
     async status(id) {
       const [transport, position] = await Promise.all([act(id, "GetTransportInfo"), act(id, "GetPositionInfo")]);

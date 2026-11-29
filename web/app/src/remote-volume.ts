@@ -3,6 +3,12 @@
 
 /** Where "Sound on" goes when the device was already silent and its earlier level was never seen: quiet on purpose. */
 export const UNMUTE_FALLBACK = 0.1;
+/** A new cast starts no louder than this. */
+export const START_LIMIT = 0.2;
+/** The most a new cast may start at: the level last used on this device when that was lower than the limit. */
+export function startLimit(previous: number | null): number {
+  return previous !== null && previous > 0 && previous < START_LIMIT ? previous : START_LIMIT;
+}
 /** A reading that arrives this soon after a change may be from before it, and would make the slider jump back. */
 export const SETTLE_MS = 1500;
 
@@ -15,10 +21,13 @@ export class RemoteVolume {
   private changedAt = -Infinity;
   private readonly send: (level: number) => void;
   private readonly now: () => number;
+  private readonly remember: (level: number) => void;
 
-  constructor(send: (level: number) => void, now: () => number = Date.now) {
+  /** `remember` is told each level heard on the device, for the next cast to it. */
+  constructor(send: (level: number) => void, now: () => number = Date.now, remember: (level: number) => void = () => {}) {
     this.send = send;
     this.now = now;
+    this.remember = remember;
   }
 
   get known(): boolean {
@@ -29,7 +38,7 @@ export class RemoteVolume {
   report(level: number): void {
     if (!(level >= 0 && level <= 1) || this.now() - this.changedAt < SETTLE_MS || level === this.level) return;
     this.level = level;
-    if (level > 0) this.beforeMute = level;
+    this.keep();
     this.onChange();
   }
 
@@ -37,10 +46,16 @@ export class RemoteVolume {
   set(level: number): void {
     if (!this.known || !Number.isFinite(level)) return;
     this.level = Math.min(1, Math.max(0, level));
-    if (this.level > 0) this.beforeMute = this.level;
+    this.keep();
     this.changedAt = this.now();
     this.send(this.level);
     this.onChange();
+  }
+
+  private keep(): void {
+    if (this.level <= 0) return;
+    this.beforeMute = this.level;
+    this.remember(this.level);
   }
 
   toggleMute(): void {

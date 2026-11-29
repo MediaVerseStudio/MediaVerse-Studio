@@ -565,6 +565,7 @@ function registerBridge() {
       if (action === "stop") return caster.stop(device);
       if (action === "seek") return caster.seek(device, Number(seconds) || 0);
       if (action === "volume") return caster.setVolume(device, Math.min(1, Math.max(0, Number(seconds) || 0))); // `seconds` carries the level, 0 to 1
+      if (action === "limitVolume") return caster.limitVolume(device, Math.min(1, Math.max(0, Number(seconds) || 0))); // the same, as a ceiling
       throw new Error("Unknown command.");
     }),
   );

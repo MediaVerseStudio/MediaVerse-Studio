@@ -246,6 +246,14 @@ class DlnaTarget(private val control: String, private val service: String, priva
         lastVolume = percent / 100.0
     }
 
+    override fun limitVolume(max: Double) {
+        val address = rendering ?: return
+        val percent = Dlna.volumeToPercent(max)
+        val now = Dlna.tag(act("GetVolume", "Channel" to "Master", address = address, serviceType = renderingService), "CurrentVolume")?.toDoubleOrNull() ?: return
+        Log.i(CastConnection.TAG, "dlna volume $now, starting limit $percent")
+        if (now > percent) act("SetVolume", "Channel" to "Master", "DesiredVolume" to percent.toString(), address = address, serviceType = renderingService)
+    }
+
     override fun status(): CastStatus {
         // Volume is asked about every fourth poll only: it is one more request to a small device.
         val volumeAddress = rendering
