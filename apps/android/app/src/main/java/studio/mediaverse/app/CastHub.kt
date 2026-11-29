@@ -145,13 +145,21 @@ object CastHub {
         onChange()
     }
 
+    private val wantedVolume = java.util.concurrent.atomic.AtomicReference<Double?>(null)
+    private val volumeSender = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "cast-volume").apply { isDaemon = true } }
+
     /** The volume (0 to 1) of the device that is playing now, or null when unknown (for the phone's volume keys). */
     fun activeVolume(): Double? = playing.values.firstOrNull()?.currentVolume()?.takeIf { it >= 0 }
 
     /** Sets the volume of the device that is playing now (the phone's volume keys). Off the main thread. */
     fun setActiveVolume(level: Double) {
         val now = playing.values.firstOrNull() ?: return
-        Thread({ runCatching { now.setVolume(level) }.onFailure { Log.i(TAG, "volume: ${it.message}") } }, "cast-volume").start()
+        // One request at a time and only the newest level: a held key must not leave the device on an earlier one.
+        wantedVolume.set(level)
+        volumeSender.execute {
+            val wanted = wantedVolume.getAndSet(null) ?: return@execute
+            runCatching { now.setVolume(wanted) }.onFailure { Log.i(TAG, "volume: ${it.message}") }
+        }
     }
 
     private fun refreshService(context: Context) {

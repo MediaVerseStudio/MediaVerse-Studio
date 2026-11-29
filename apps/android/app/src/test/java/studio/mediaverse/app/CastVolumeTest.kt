@@ -13,19 +13,19 @@ class CastVolumeTest {
 
     @Test
     fun aFirstPressStepsFromTheDevicesOwnLevel() {
-        assertEquals(13, CastVolume.afterKey(0.08, 20, 10_000, 1))
-        assertEquals(75, CastVolume.afterKey(0.80, 20, 10_000, -1))
+        assertEquals(9, CastVolume.afterKey(0.08, 20, 10_000, 1))
+        assertEquals(79, CastVolume.afterKey(0.80, 20, 10_000, -1))
     }
 
     @Test
     fun quickPressesAddUp() {
-        assertEquals(23, CastVolume.afterKey(0.08, 18, 200, 1))
+        assertEquals(19, CastVolume.afterKey(0.08, 18, 200, 1))
     }
 
     @Test
     fun theLevelStaysInRange() {
-        assertEquals(0, CastVolume.afterKey(0.02, 0, 10_000, -1))
-        assertEquals(100, CastVolume.afterKey(0.98, 0, 10_000, 1))
+        assertEquals(0, CastVolume.afterKey(0.0, 0, 10_000, -1))
+        assertEquals(100, CastVolume.afterKey(1.0, 0, 10_000, 1))
         assertNull(CastVolume.afterKey(0.5, 50, 10_000, 0))
     }
 }

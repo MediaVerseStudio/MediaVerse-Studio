@@ -2,7 +2,8 @@ package studio.mediaverse.app
 
 /** What the phone's volume keys ask of a TV or speaker, in percent. */
 object CastVolume {
-    const val STEP = 5
+    /** One point of the device's own scale, as its remote does: bigger steps are too coarse on a loud speaker. */
+    const val STEP = 1
     /** Shown by the system's volume panel until the device has said its level. Never sent to the device. */
     const val UNKNOWN_SHOWN = 20
     /** Presses closer together than this add up, even before the device has answered the first. */
