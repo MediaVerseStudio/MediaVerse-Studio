@@ -71,6 +71,10 @@ true before it is done. Items marked **(owner)** need a decision or an approval 
   Ideas, untested: the MediaVerse TV app calling Samsung's volume up and down (its documentation says nothing about
   external speakers); a TV's network remote-control protocol (needs the owner's approval first); the same check on a
   Google TV with a soundbar.
+- **Cast volume, to check on real devices (2026-11-28):** the list under "Not tried on any device" in
+  [`cast-volume-review.md`](cast-volume-review.md); by ear, how the fixed-volume TV's stream level sounds at 25, 50 and
+  75% before any volume curve is chosen.
+
 - **New-user setup wizard (owner, 2026-11-26, extended 2026-11-28, D218; later):** plan in [`setup-wizard.md`](setup-wizard.md). On Windows, in order:
   language (English UK and US as the first choices), library type (this computer only, or networked), music folder, Jellyfin (connect, skip, or its setup
   guide), highlight and background colors, optional AI downloads each explained in one line. On the phone: the library, then find a Jellyfin server on the

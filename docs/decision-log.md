@@ -2870,3 +2870,5 @@ The owner asked for a basic Linux build so that a test version can be offered. B
 - A device reporting a fixed volume (a TV playing through a stereo) gets the music stream's level instead: only quieter
   than the TV is set, with no starting limit. Heard working on a Samsung TV with an eARC stereo.
 - **Owner:** that limitation is accepted for now as better than nothing; a better solution stays on the wishlist.
+- **Owner:** build the changes proposed after the research: keys move one point up to 20% and two above; the apps
+  follow changes made on the device. Review notes: [`cast-volume-review.md`](cast-volume-review.md).
