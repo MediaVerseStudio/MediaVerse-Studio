@@ -35,6 +35,7 @@ pub mod loudness;
 pub mod loudness_job;
 pub mod loudness_store;
 pub mod lyric_ai;
+pub mod lyrics_blank_timing;
 pub mod lyrics_instrumental;
 pub mod lyrics_lookup;
 pub mod lyrics_photos;

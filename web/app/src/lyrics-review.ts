@@ -51,8 +51,9 @@ async function ownCandidate(item: ListItem): Promise<{ candidate: FullCandidate;
   const timedLines = reply?.lines ?? [];
   if (!reply || (!reply.plain?.trim() && timedLines.length === 0)) return null;
   const synced = reply.synced && timedLines.length > 0 ? timedLines.map((l) => `[${stampText(l.ms)}]${l.text}`).join("\n") : null;
-  // What the editor shows: the timed lines, else the words without the band's section labels (those are not sung, so they are not timed).
-  const shown = timedLines.length > 0 ? timedLines.map((l) => l.text).join("\n") : withoutLabels(reply.plain);
+  // What the editor shows: the timed lines with the verse breaks of the song's words between them, else the words without the band's section labels (those are
+  // not sung, so they are not timed).
+  const shown = timedLines.length > 0 ? linesOf(synced, reply.plain).map((l) => l.text).join("\n") : withoutLabels(reply.plain);
   return {
     candidate: { track: item.title, artist: item.artist, album: item.album, duration: item.duration, confidence: 100, synced, plain: shown, source: "file", band_words: reply.source === "tag" },
     inSong: reply.source === "tag",
@@ -358,7 +359,7 @@ export function initLyricsReview(deps: LyricsReviewDeps): {
         const unplaced = answer.lines.filter((l) => !l.placed).length;
         message.textContent =
           `The Lyric AI timed ${result.taken} line${result.taken === 1 ? "" : "s"}${result.kept ? ` around the ${result.kept} you timed` : ""}.` +
-          `${unplaced ? ` ${unplaced} could not be placed and have the time of the line above.` : ""}` +
+          `${unplaced ? ` ${unplaced} could not be placed: check those.` : ""}` +
           `${answer.doubtful ? ` ${answer.doubtful} look doubtful: check those first.` : ""}` +
           `${answer.words_fit ? "" : " These words fit the singing poorly, so they may be the wrong lyrics."}` +
           " Play the song, fix any line that is off with now, then press the button again: the lines you fixed stay where you put them.";

@@ -1,5 +1,6 @@
 //! Timing lyrics: the words of each line placed in the song by CTC forced alignment, each line's start and end, and the lines worth a second look.
 
+use crate::check::BIAS_SECONDS;
 use crate::ctc::forced_align;
 use crate::text::tidy_words;
 use serde::Serialize;
@@ -101,6 +102,57 @@ fn round(value: f64, places: i32) -> f64 {
     (value * m).round() / m
 }
 
+/// Whether a line marks a break in the singing instead of words: music notes or other signs alone, or a word such as "instrumental" or "(Guitar solo)".
+/// Such a line is timed (it shows when the break starts) but is never looked for in the singing (D223).
+pub fn is_break_marker(line: &str) -> bool {
+    let t = line.trim();
+    if t.is_empty() {
+        return false;
+    }
+    if !t.chars().any(char::is_alphanumeric) {
+        return true;
+    }
+    let bracketed = !t.starts_with(char::is_alphanumeric);
+    let word = t
+        .trim_matches(|c: char| !c.is_alphanumeric())
+        .trim_end_matches(|c: char| c.is_ascii_digit() || c.is_whitespace() || c == ':')
+        .to_lowercase();
+    match word.as_str() {
+        "instrumental" | "instrumental break" | "guitar solo" | "interlude" => true,
+        // Words that could be sung on their own count only when set off by brackets or signs.
+        "solo" | "break" | "music" | "music break" => bracketed,
+        _ => false,
+    }
+}
+
+/// Gives each break marker (other than those a person timed, `fixed`) its time: where the singing of the line above ends, and no later than the next
+/// sung line starts. With no sung line placed anywhere they stay unplaced.
+fn place_break_markers(lines: &mut [LineTime], fixed: &[usize]) {
+    for n in 0..lines.len() {
+        if fixed.contains(&n) || !is_break_marker(&lines[n].text) {
+            continue;
+        }
+        let sung = |l: &&LineTime| !is_break_marker(&l.text) && l.start.is_some();
+        let before = lines[..n].iter().rev().find(sung);
+        let after = lines[n + 1..].iter().find(sung).and_then(|l| l.start);
+        let at = match (before, after) {
+            (None, None) => None,
+            // Written times are `BIAS_SECONDS` earlier than these, so the marker is written where the line above ends.
+            (Some(b), next) => {
+                let end = b.end.or(b.start).unwrap_or(0.0) + BIAS_SECONDS;
+                Some(next.map_or(end, |n| end.min(n)).max(b.start.unwrap_or(0.0)))
+            }
+            (None, Some(next)) => Some(BIAS_SECONDS.min(next)),
+        };
+        let line = &mut lines[n];
+        line.start = at.map(|s| round(s, 3));
+        line.end = line.start;
+        line.score = None;
+        line.words.clear();
+        line.flags.clear();
+    }
+}
+
 /// Places every line in the song. `emission`: `frames x classes` log-probabilities from the speech model.
 pub fn align_lines(
     emission: &[f32],
@@ -122,6 +174,9 @@ pub fn align_lines(
         .collect();
     let mut words: Vec<(usize, String)> = Vec::new();
     for (n, line) in lines.iter().enumerate() {
+        if is_break_marker(line) {
+            continue;
+        }
         words.extend(tidy_words(line, alphabet.upper).into_iter().map(|w| (n, w)));
     }
     if words.is_empty() {
@@ -189,6 +244,7 @@ pub fn align_lines(
         }
     }
     flag_lines(&mut result);
+    place_break_markers(&mut result, &[]);
     result
 }
 
@@ -208,7 +264,9 @@ pub fn align_anchored(
         .iter()
         .copied()
         .filter(|&(n, at)| n < lines.len() && at.is_finite() && at >= 0.0)
-        .filter(|&(n, _)| !tidy_words(&lines[n], alphabet.upper).is_empty())
+        .filter(|&(n, _)| {
+            is_break_marker(&lines[n]) || !tidy_words(&lines[n], alphabet.upper).is_empty()
+        })
         .collect();
     fixed.sort_by_key(|a| a.0);
     fixed.dedup_by_key(|a| a.0);
@@ -268,6 +326,8 @@ pub fn align_anchored(
         line.end = Some(line.end.map_or(at, |e| e.max(at)));
         line.flags.clear(); // a person put it there
     }
+    let by_hand: Vec<usize> = fixed.iter().map(|&(n, _)| n).collect();
+    place_break_markers(&mut result, &by_hand);
     result
 }
 
@@ -310,6 +370,58 @@ pub fn flag_lines(lines: &mut [LineTime]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn break_markers_are_told_from_words() {
+        for marker in [
+            "\u{266a}",
+            "\u{266b} \u{266b}",
+            "...",
+            "(Instrumental)",
+            "[Guitar Solo]",
+            "Instrumental break",
+            "\u{266a} Interlude \u{266a}",
+            "(Break)",
+            "[Solo 2]",
+        ] {
+            assert!(is_break_marker(marker), "{marker}");
+        }
+        for words in [
+            "",
+            "Break",
+            "Solo",
+            "(Ooh, ooh)",
+            "\u{266a} la la \u{266a}",
+            "Instrumental to my heart",
+            "[Chorus]",
+        ] {
+            assert!(!is_break_marker(words), "{words}");
+        }
+    }
+
+    #[test]
+    fn a_break_marker_starts_where_the_line_above_ends() {
+        let timed = |text: &str, start: Option<f64>, end: Option<f64>| LineTime {
+            text: text.to_owned(),
+            start,
+            end,
+            score: None,
+            words: Vec::new(),
+            flags: Vec::new(),
+        };
+        let mut lines = vec![
+            timed("(Instrumental)", None, None),
+            timed("one", Some(10.0), Some(12.0)),
+            timed("\u{266a}", None, None),
+            timed("two", Some(30.0), Some(33.0)),
+        ];
+        place_break_markers(&mut lines, &[]);
+        assert_eq!(lines[0].start, Some(BIAS_SECONDS));
+        assert_eq!(lines[2].start, Some(12.0 + BIAS_SECONDS));
+        lines[2].start = Some(20.0);
+        place_break_markers(&mut lines, &[2]);
+        assert_eq!(lines[2].start, Some(20.0), "a marker a person timed stays");
+    }
 
     fn word(start: f64, end: f64, score: f64) -> WordTime {
         WordTime {

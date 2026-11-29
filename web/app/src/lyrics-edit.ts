@@ -26,16 +26,22 @@ export function splitLine(lines: SyncLine[], at: Pos): Edit {
   const p = clampPos(lines, at);
   const line = lines[p.row] ?? { text: "", ms: null };
   const next = [...lines];
-  next.splice(p.row, 1, { text: line.text.slice(0, p.col), ms: line.ms }, { text: line.text.slice(p.col), ms: null });
+  const [first, second] = [line.text.slice(0, p.col), line.text.slice(p.col)];
+  // Enter at the start of a line puts a verse break above it: the blank line never takes the time.
+  const down = first.trim() === "" && second.trim() !== "";
+  next.splice(p.row, 1, { text: first, ms: down || first.trim() === "" ? null : line.ms }, { text: second, ms: down ? line.ms : null });
   return { lines: next, caret: { row: p.row + 1, col: 0 } };
 }
 
-/** Everything between two places removed (a selection deleted or cut); the first line keeps its time and takes what is left of the last one. */
+/** Everything between two places removed (a selection deleted or cut); the first line with words left keeps its time and takes what is left of the last one. */
 export function deleteRange(lines: SyncLine[], a: Pos, b: Pos): Edit {
   const [from, to] = ordered(clampPos(lines, a), clampPos(lines, b));
   if (lines.length === 0) return { lines, caret: { row: 0, col: 0 } };
   const first = lines[from.row]!;
-  const joined: SyncLine = { text: first.text.slice(0, from.col) + lines[to.row]!.text.slice(to.col), ms: first.ms };
+  const head = first.text.slice(0, from.col);
+  const text = head + lines[to.row]!.text.slice(to.col);
+  // A blank line has no time; when only the later line's words are left (a verse break removed above it), its time stays with them.
+  const joined: SyncLine = { text, ms: text.trim() === "" ? null : head.trim() === "" && to.row !== from.row ? lines[to.row]!.ms : first.ms };
   const next = [...lines];
   next.splice(from.row, to.row - from.row + 1, joined);
   return { lines: next, caret: from };
@@ -82,7 +88,8 @@ export function insertText(lines: SyncLine[], at: Pos, text: string): Edit {
   const last = pieces[pieces.length - 1]!;
   const middle = pieces.slice(1, -1).map((t): SyncLine => ({ text: t, ms: null }));
   const next = [...lines];
-  next.splice(p.row, 1, { text: head, ms: line.ms }, ...middle, { text: last + line.text.slice(p.col), ms: null });
+  const blankHead = head.trim() === "";
+  next.splice(p.row, 1, { text: head, ms: blankHead ? null : line.ms }, ...middle, { text: last + line.text.slice(p.col), ms: blankHead ? line.ms : null });
   return { lines: next, caret: { row: p.row + pieces.length - 1, col: last.length } };
 }
 

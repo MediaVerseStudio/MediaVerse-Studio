@@ -71,6 +71,11 @@ true before it is done. Items marked **(owner)** need a decision or an approval 
   Ideas, untested: the MediaVerse TV app calling Samsung's volume up and down (its documentation says nothing about
   external speakers); a TV's network remote-control protocol (needs the owner's approval first); the same check on a
   Google TV with a soundbar.
+- **AcoustID submissions with the person's own user API key (owner, 2026-11-28, D221; not built):** sending
+  fingerprints back to AcoustID needs a **user API key**, separate from the program's application key. Beside its entry
+  field, a question-mark button explains in a sentence or two what it is for, that it is optional and free, and links to
+  <https://acoustid.org/api-key> (sign in there to get one). The same question-mark pattern as the setup wizard plan.
+
 - **Cast volume, to check on real devices (2026-11-28):** the list under "Not tried on any device" in
   [`cast-volume-review.md`](cast-volume-review.md); by ear, how the fixed-volume TV's stream level sounds at 25, 50 and
   75% before any volume curve is chosen.

@@ -345,3 +345,5 @@ button.secondary { background: rgba(255, 255, 255, 0.1); padding: 14px 22px; min
 .sync-progress[value] { -webkit-appearance: none; appearance: none; border: 0; }
 .sync-progress[value]::-webkit-progress-bar { background: rgba(255, 255, 255, 0.16); }
 .sync-progress[value]::-webkit-progress-value { background: var(--accent); }
+/* A verse break in time-stamped lyrics. */
+.np-lyrics p.is-gap { margin-top: 32px; }

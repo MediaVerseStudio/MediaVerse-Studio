@@ -22,7 +22,8 @@ Studying a project, running it as a separate program, linking its library, copyi
 | Electron | Desktop shell | MIT; bundles Chromium and Node.js, each with its own notices | |
 | AndroidX Media3 1.11.1 (`media3-exoplayer`, `media3-session`) | Android app: playback, media session, Android Auto browse tree | Apache-2.0 | From Google's Maven repository. Pulls in Guava (Apache-2.0). Approved by the owner 2026-11-04 (D57). |
 | AndroidX `webkit` 1.18.0, `core-ktx` 1.19.1, `activity-ktx` 1.13.0; Kotlin standard library | Android app: WebView asset loader and message channel, Android helpers | Apache-2.0 | Approved by the owner 2026-11-04 (D57). |
-| Android SDK command-line tools, build tools, emulator, Desktop Head Unit; Gradle 9.8.2; Android Gradle Plugin 9.5.0 | **Build and test only**, never shipped | Android SDK License Agreement (Google); Gradle and AGP Apache-2.0 | Downloaded from Google and Gradle, checksums checked (D57). JUnit 4.13.2 (EPL-1.0) for unit tests only. |
+| Android SDK command-line tools, build tools, emulator, Desktop Head Unit; Gradle 9.9.3; Android Gradle Plugin 9.5.3 | **Build and test only**, never shipped | Android SDK License Agreement (Google); Gradle and AGP Apache-2.0 | Downloaded from Google and Gradle, checksums checked (D57). JUnit 4.13.2 (EPL-1.0) for unit tests only. |
+| Vite 8 with Rolldown and Lightning CSS; TypeScript 7 | **Build only**, never shipped | Vite and Rolldown MIT; Lightning CSS MPL-2.0; TypeScript Apache-2.0 (package metadata, checked 2026-11-28) | From npm, pinned by `web/app/package-lock.json` (D220). |
 | `Jellyfin.Controller`, `Jellyfin.Model` 12.4.0 (NuGet, nuget.org) | The Jellyfin plugin only (`apps/jellyfin-plugin`): compiled against, provided by the server at run time, not shipped | GPL-3.0 | The plugin is GPL-3.0-or-later. Approved by the owner for a test plugin 2026-11-26 (D215). |
 | .NET 10 SDK | **Build only**: the Jellyfin plugin | MIT | Already on the build computer. |
 | Xiph `flac` 1.5.0 tools | **Test only**, never shipped | BSD-3-Clause / GPL | Fetched and verified by `tools/fetch-flac-reference.ps1` (D14). |
@@ -65,7 +66,7 @@ The installer (`docs/installer.md`) bundles LAME, libcdio, libcdio-paranoia, lib
 
 ## Credentials
 
-Personal service keys (Discogs, TheAudioDB, Fanart.tv) are entered by the user and kept in the user's data folder. The project's own AcoustID application key identifies the program to AcoustID and is meant to ship with it: the packager supplies it at build time from a private file outside the repository and it is compiled into the released program (D197); it is never in the source, documentation, logs, screenshots or tests, and a source build starts without one. Nothing else secret is ever in the repository (D11, D12). Personal email addresses, passwords and logins are never stored by the program. Use placeholders in documentation.
+Personal service keys (Discogs, TheAudioDB, Fanart.tv) are entered by the user and kept in the user's data folder. The project's AcoustID **application key is not a secret** (D221): it identifies the program to AcoustID and is built into the released program (D197). The packager supplies it at build time (`tools/make-installer.ps1`, from `MEDIAVERSE_ACOUSTID_KEY` or `%USERPROFILE%\.mediaverse\acoustid-key.txt`), and a build made without it starts with none. An AcoustID **user API key** is a different thing: it belongs to a person and is only needed to submit fingerprints (not built yet). Nothing secret is ever in the repository (D11, D12). Personal email addresses, passwords and logins are never stored by the program. Use placeholders in documentation.
 
 ## Upstream links
 

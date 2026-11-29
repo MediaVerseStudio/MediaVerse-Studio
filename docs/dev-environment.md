@@ -81,9 +81,9 @@ needed by these scripts.)
 Sources are **not** in git (`third_party/source/` is ignored). Download only the archives named in `third_party/provenance.toml` and check their SHA-256 with
 `tools\verify-native-source.ps1`:
 
-- `libcdio-68ea374f83d5e63122168e4e182b15ba10e0d2eb.tar.gz`
-- `libcdio-paranoia-384f4dac7e211cce67a14f3df53fc596965b6c94.tar.gz`
-- `mingw-w64-libiconv-1.19-1.src.tar.zst` (the source for the GPL notice; the MSYS2 package source)
+- `libcdio-50b9fad33cb64d788413c50a02872b02e0c0bf02.tar.gz`
+- `libcdio-paranoia-89b42f2b0225ce20ac325a3c14b298bb5af6f79c.tar.gz`
+- `mingw-w64-libiconv-1.19.1-1.src.tar.zst` (the source for the GPL notice; the MSYS2 package source)
 - `lame-4.0.tar.gz` (SHA-256 `3DF5124D5AD3A98312FFD7BA6A9B36230E4F8A3E66D3CE0F425E336C32D216EB`)
 
 Then, from the repository root:
@@ -102,9 +102,10 @@ Both scripts take `-Msys2Root` if MSYS2 is not in `C:\msys64`. The built outputs
 
 ```powershell
 cd web\app
-npm install                    # Electron ^45.2.1, TypeScript ^5.8, Vite ^6.2 (see package.json; package-lock.json pins them)
+npm install                    # Electron ^45.5, TypeScript ^7.0, Vite ^8.4 (see package.json; package-lock.json pins them)
 npm test                       # type check + unit tests (315 on 2026-11-19)
 npm run test:electron          # 43 tests
+npx install-electron           # Electron 45.5 downloads its runtime in this separate step
 npm run sidecar:build          # builds the Rust sidecar the desktop app starts
 npm run electron:start         # run the app from the source tree
 ```
@@ -116,9 +117,9 @@ The end-to-end screenshot scripts are `web\app\scripts\capture-*.cjs` (they run 
 
 - **Windows Setup:** `tools\package-windows.ps1`, then `tools\make-installer.ps1` (also makes the source bundle). It needs `tar.exe` (part of Windows 11), `rcedit`
   (section 4) and the built LAME and CD helper. See `docs/installer.md`.
-- **Android:** install the Android command-line tools and in the SDK Manager: platform **android-37.0**, build-tools **36.0.0 and 37.0.0**, platform-tools (adb), the
+- **Android:** install the Android command-line tools and in the SDK Manager: platform **android-37.2**, build-tools **36.0.0 and 37.0.0**, platform-tools (adb), the
   emulator and the **Android Auto Desktop Head Unit** (`extras\google\auto`) if you test Android Auto; the SDK lives in `%LOCALAPPDATA%\Android\Sdk` (or set
-  `ANDROID_HOME`). Gradle 9.8.2 comes through `apps\android\gradlew.bat`. `compileSdk 37`, `minSdk 30`. Build and install: `tools\build-android.ps1 -Install` with USB
+  `ANDROID_HOME`). Gradle 9.9.3 comes through `apps\android\gradlew.bat`. `compileSdk 37.2`, `minSdk 30`. Build and install: `tools\build-android.ps1 -Install` with USB
   debugging on the phone (`docs/android-app.md`).
 - **Samsung TV (Tizen):** install Tizen Studio to `C:\tizen-studio` (the installed one has the TV extension and many platform versions; the TV app needs the web
   application tooling and the Certificate Manager). Create a certificate profile in the Certificate Manager (a free Samsung developer account), switch the TV to
@@ -162,10 +163,12 @@ Move these by a USB drive or an encrypted copy, never through the repository, ch
    Certificate Manager can export them).
 2. **The Android debug keystore**, if you want updates to install over the phone's current app (`%USERPROFILE%\.android\debug.keystore`); otherwise uninstall and
    reinstall once.
-3. **The service keys:** the AcoustID application key, the Discogs token and the photo-service keys (TheAudioDB, Fanart.tv) are saved in
-   `%APPDATA%\MediaVerse Studio\metadata-settings.json` (checked on 2026-11-19: this file holds them, plus the project contact address and the gnudb and MusicBrainz
-   settings). Copying that one file carries them across; otherwise re-enter them in Settings. Registrations: `docs/release-checklist.md` (AcoustID, updated on
-   every version bump) and `docs/gnudb-registration.md`. Keys never live in the repository.
+3. **Your own service keys:** the Discogs token and the photo-service keys (TheAudioDB, Fanart.tv) are saved in
+   `%APPDATA%\MediaVerse Studio\metadata-settings.json`, with the contact address and the gnudb and MusicBrainz settings.
+   Copying that one file carries them across; otherwise re-enter them in Settings. Registrations:
+   `docs/release-checklist.md` (AcoustID, updated on every version bump) and `docs/gnudb-registration.md`. These keys never
+   live in the repository. The AcoustID **application** key is not a secret (D221); copy
+   `%USERPROFILE%\.mediaverse\acoustid-key.txt` so that builds include it.
 4. **The app's data folder `%APPDATA%\MediaVerse Studio`** (library database `library.sqlite`, the lyrics review store, Lyric AI results, play history, playlists,
    settings, TV pairing in `library-share.json`). The TVs and phone are paired with this PC's key; copying the folder keeps the pairings, starting empty means
    pairing again.

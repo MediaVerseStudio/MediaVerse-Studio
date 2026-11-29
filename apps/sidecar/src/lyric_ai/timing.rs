@@ -4,7 +4,9 @@
 
 use super::trust;
 use super::*;
+use mediaverse_lyric_ai::align::is_break_marker;
 use mediaverse_lyric_ai::check::BIAS_SECONDS;
+use mediaverse_ripper::lrc::with_breaks;
 
 /// At least this share of the lines must be placed in the singing before a result is written.
 pub const MIN_PLACED: f64 = 0.8;
@@ -49,8 +51,18 @@ pub fn words_to_time(
     if !settled && !options.include_found {
         return Err("words not confirmed");
     }
-    let lines = trust::sung_lines(lyric_lines(existing["plain"].as_str().unwrap_or("")));
-    if lines.len() < 4 {
+    // Section labels are not sung and are left out; a music note or "(Instrumental)" marks a break and is timed (D223).
+    let lines: Vec<String> = lyric_lines(existing["plain"].as_str().unwrap_or(""))
+        .into_iter()
+        .flat_map(|l| {
+            if is_break_marker(&l) {
+                vec![l]
+            } else {
+                trust::sung_lines(vec![l])
+            }
+        })
+        .collect();
+    if lines.iter().filter(|l| !is_break_marker(l)).count() < 4 {
         return Err("too few lines");
     }
     Ok((lines, if settled { "band" } else { "found" }))
@@ -331,7 +343,10 @@ impl Drives {
                 result["flagged"] = json!(doubtful);
                 result["placed"] = json!(placed);
                 result["lines"] = lines_json(&aligned);
-                result["lrc"] = json!(to_lrc(&aligned));
+                result["lrc"] = json!(with_breaks(
+                    &to_lrc(&aligned),
+                    existing["plain"].as_str().unwrap_or("")
+                ));
                 result["band_words"] = json!(source == "band");
                 result["synced"] = json!(
                     synced_lines(&aligned)

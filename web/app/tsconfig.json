@@ -9,7 +9,8 @@
     "verbatimModuleSyntax": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "strict": true
+    "strict": true,
+    "types": ["node", "vite/client"]
   },
   "include": ["src", "tv", "phone"]
 }

@@ -186,6 +186,7 @@ const allowedCommands = new Set([
   "delete_playlist",
   "update_track_media",
   "undo_picture_batch",
+  "blank_timing_remove",
   "set_metadata_settings",
   "tag_editor_choices_command",
   "write_track_tags",
@@ -343,7 +344,7 @@ function folderDialogTitle(title) {
   return clean || "Choose a folder";
 }
 
-const CHANGES_LIBRARY = new Set(["import_collection", "write_track_tags", "update_track_media", "undo_picture_batch", "rename_artist", "undo_artist_rename", "apply_mb_ids", "undo_mb_ids", "align_album", "undo_album_align", "write_wiki_photos", "apply_tag_repair", "undo_tag_repair", "standardize_id3", "tag_untagged", "convert_to_mp3"]);
+const CHANGES_LIBRARY = new Set(["import_collection", "write_track_tags", "update_track_media", "undo_picture_batch", "blank_timing_remove", "rename_artist", "undo_artist_rename", "apply_mb_ids", "undo_mb_ids", "align_album", "undo_album_align", "write_wiki_photos", "apply_tag_repair", "undo_tag_repair", "standardize_id3", "tag_untagged", "convert_to_mp3"]);
 
 function registerBridge() {
   ipcMain.handle("mediaverse:choose-folder", async (event, title) => {
@@ -532,7 +533,7 @@ function registerBridge() {
     if (String(id).startsWith("cast:")) {
       const found = await sidecar.invoke("track_lyrics", { path: String(filePath) }).catch(() => null);
       if (found && (found.plain || found.lines?.length)) {
-        lyrics = { synced: !!found.synced, lines: (found.lines ?? []).slice(0, 400).map((l) => ({ ms: l.ms, text: String(l.text ?? "").slice(0, 200) })), plain: String(found.plain ?? "").slice(0, 20_000) };
+        lyrics = { synced: !!found.synced, lines: (found.lines ?? []).filter((l) => String(l.text ?? "").trim() !== "").slice(0, 400).map((l) => ({ ms: l.ms, text: String(l.text ?? "").slice(0, 200) })), plain: String(found.plain ?? "").slice(0, 20_000) };
       }
     }
     return { url: link.audio, mime: link.mime, title: track.title, artist: track.artist, album: track.album, cover: link.cover, seconds: (track.length_ms ?? 0) / 1000, lyrics };

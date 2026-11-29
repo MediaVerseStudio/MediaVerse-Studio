@@ -15,6 +15,7 @@ import { blobFromBase64 } from "./cover-util";
 import { type LyricsReviewDeps, initLyricsReview } from "./lyrics-review";
 import { askAgain, sureInstrumental } from "./lyrics-instrumental";
 import { lyricAiBox } from "./lyric-ai-panel";
+import { blankTimingBox } from "./blank-timing-panel";
 import { lyricTimeBox } from "./lyric-time-panel";
 import { lyricWrongBox } from "./lyric-wrong-panel";
 import { lyricPhotosBox } from "./lyric-photos-panel";
@@ -854,6 +855,11 @@ export function initReviewPanels(
         showSettings,
       }),
       aiWrong,
+      blankTimingBox({
+        songs: () => deps.libraryTracks().map((t) => t.source_uri).filter((p) => /\.mp3$/i.test(p) && !p.startsWith("jellyfin:")),
+        beforeEdit: (paths) => deps.beforePictureEdit(paths),
+        finished: () => lyricsReview.invalidate(),
+      }),
     );
     const stepFour = el("div", "lyrics-step-four");
     stepFour.append(el("h3", undefined, "Step 5 · Review and approve"), el("p", "field-hint", "Everything the steps above found and could not settle by themselves waits here. Play a song, check the words and their timing, and approve; nothing is written into a song until you do."));
