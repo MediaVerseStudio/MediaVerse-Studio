@@ -304,6 +304,7 @@ class CastSession(val host: String, val port: Int) : CastTarget {
         launched()
         val reply = c.request("receiver-0", CastConnection.NS_RECEIVER, JSONObject().put("type", "SET_VOLUME").put("volume", JSONObject().put("level", level.coerceIn(0.0, 1.0)).put("muted", false)))
         Log.i(CastConnection.TAG, "set volume ${level.coerceIn(0.0, 1.0)} -> ${reply.optJSONObject("status")?.optJSONObject("volume")}")
+        deviceVolume = level.coerceIn(0.0, 1.0) // or the next status would report the level from before
     }
 
     /** Stops the song and closes the player, so the TV goes back to what it showed before. Never starts a player. */

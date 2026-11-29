@@ -1564,6 +1564,7 @@ function updateVolume(): void {
   // Cast devices always take volume; a DLNA device only when it has reported one (it has a RenderingControl service).
   const cast = !!onTv && (onTv.id.startsWith("cast:") || (onTv.id.startsWith("dlna:") && level !== undefined));
   row.hidden = !cast;
+  npVolume.disabled = level === undefined; // until the device says its level, a touch could make it suddenly loud
   if (cast && level !== undefined && performance.now() - volumeTouched > 2000) npVolume.value = String(Math.round(level * 100));
 }
 const npFavorite = $<HTMLButtonElement>("#np-favorite");
