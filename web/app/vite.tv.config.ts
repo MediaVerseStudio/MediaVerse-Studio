@@ -32,6 +32,6 @@ export default defineConfig({
     modulePreload: false,
     assetsInlineLimit: 0,
     // One chunk with no imports or exports, so it also runs as a plain (non-module) script.
-    rollupOptions: { output: { inlineDynamicImports: true, banner: "(function(){", footer: "})();" } },
+    rolldownOptions: { output: { codeSplitting: false, banner: "(function(){", footer: "})();" } },
   },
 });
