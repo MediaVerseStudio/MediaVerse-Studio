@@ -2945,4 +2945,8 @@ The owner asked for a basic Linux build so that a test version can be offered. B
 - **Owner:** "start 0.9.2", after the merge of the cast volume fixes (D219) and the lyric and update work (D220 to D224).
 - Version numbers raised everywhere the checklist names; the Android `versionCode` is 4.
 - The AcoustID registration constant follows: the owner was asked to change the registration on acoustid.org first.
-- `main`, the tag and the GitHub release wait for the owner's yes.
+- **Owner:** "do what you have to to get the 0.9.2 build published", and put the builds on the phone and both TVs. This
+  approves the pushes, the merges into `develop` and `main`, the tag `v0.9.2`, the GitHub pre-release and the website's
+  download page.
+- A restart test that failed now and then was fixed first (test code only): a dropped `Host` kept its folder watcher.
+- Released without the clean virtual machine installer test and without a person having tried the 0.9.2 builds.
