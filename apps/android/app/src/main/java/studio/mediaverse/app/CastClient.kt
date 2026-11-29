@@ -152,6 +152,9 @@ class CastSession(val host: String, val port: Int) : CastTarget {
     private var appId: String = MEDIAVERSE_RECEIVER
     private var polls = 0
     @Volatile private var deviceVolume = -1.0
+    // Counts the changes made, so a reading that was under way during one is dropped: it may be the old level.
+    private var volumeChanges = 0
+    private val volumeLock = Any()
 
     /**
      * Some devices say their volume is "fixed" (a TV that plays through a stereo or soundbar): setting it does nothing,
@@ -314,7 +317,11 @@ class CastSession(val host: String, val port: Int) : CastTarget {
             "PLAYING" -> "PLAYING"; "PAUSED" -> "PAUSED_PLAYBACK"; "BUFFERING" -> "TRANSITIONING"; else -> "STOPPED"
         }
         val media = now.optJSONObject("media")
-        if (polls++ % 4 == 0) deviceVolume = readDeviceVolume(c)
+        if (polls++ % 4 == 0) {
+            val before = synchronized(volumeLock) { volumeChanges }
+            val reading = readDeviceVolume(c)
+            synchronized(volumeLock) { if (volumeChanges == before) deviceVolume = reading }
+        }
         val stream = now.optJSONObject("volume")
         val volume = when {
             !fixed -> if (deviceVolume >= 0) deviceVolume else -1.0
@@ -327,16 +334,19 @@ class CastSession(val host: String, val port: Int) : CastTarget {
 
     /** The device's own volume (0 to 1), also taking it off mute: a muted receiver plays silently, which looks like "no sound". */
     override fun setVolume(level: Double) {
-        val c = connected()
-        launched()
+        val wanted = level.coerceIn(0.0, 1.0)
         if (fixed) {
-            setStream(level.coerceIn(0.0, 1.0))
-            chosenStream[host] = level.coerceIn(0.0, 1.0)
+            setStream(wanted)
+            chosenStream[host] = wanted
             return
         }
-        val reply = c.request("receiver-0", CastConnection.NS_RECEIVER, JSONObject().put("type", "SET_VOLUME").put("volume", JSONObject().put("level", level.coerceIn(0.0, 1.0)).put("muted", false)))
-        Log.i(CastConnection.TAG, "set volume ${level.coerceIn(0.0, 1.0)} -> ${reply.optJSONObject("status")?.optJSONObject("volume")}")
-        deviceVolume = level.coerceIn(0.0, 1.0) // or the next status would report the level from before
+        // The device's own volume needs no player app: asking after it first made every change take twice as long.
+        val reply = connected().request("receiver-0", CastConnection.NS_RECEIVER, JSONObject().put("type", "SET_VOLUME").put("volume", JSONObject().put("level", wanted).put("muted", false)))
+        Log.i(CastConnection.TAG, "set volume $wanted -> ${reply.optJSONObject("status")?.optJSONObject("volume")}")
+        synchronized(volumeLock) {
+            volumeChanges++
+            deviceVolume = wanted // or the next status would report the level from before
+        }
     }
 
     override fun limitVolume(max: Double) {

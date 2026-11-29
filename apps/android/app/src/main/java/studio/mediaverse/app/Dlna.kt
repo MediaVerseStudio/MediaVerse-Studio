@@ -235,7 +235,10 @@ class DlnaTarget(private val control: String, private val service: String, priva
     override fun close() {}
 
     private var polls = 0
-    private var lastVolume = -1.0
+    @Volatile private var lastVolume = -1.0
+    // As in CastSession: a reading that was under way during a change is dropped.
+    private var volumeChanges = 0
+    private val volumeLock = Any()
 
     /** Volume 0.0 to 1.0 through RenderingControl (0 to 100 on the wire); also takes the device off mute. */
     override fun setVolume(level: Double) {
@@ -243,7 +246,10 @@ class DlnaTarget(private val control: String, private val service: String, priva
         val percent = Dlna.volumeToPercent(level)
         act("SetVolume", "Channel" to "Master", "DesiredVolume" to percent.toString(), address = address, serviceType = renderingService)
         runCatching { act("SetMute", "Channel" to "Master", "DesiredMute" to "0", address = address, serviceType = renderingService) }
-        lastVolume = percent / 100.0
+        synchronized(volumeLock) {
+            volumeChanges++
+            lastVolume = percent / 100.0
+        }
     }
 
     override fun limitVolume(max: Double) {
@@ -259,9 +265,10 @@ class DlnaTarget(private val control: String, private val service: String, priva
         val volumeAddress = rendering
         if (volumeAddress != null && polls++ % 4 == 0) {
             runCatching {
+                val before = synchronized(volumeLock) { volumeChanges }
                 val muted = Dlna.tag(act("GetMute", "Channel" to "Master", address = volumeAddress, serviceType = renderingService), "CurrentMute") == "1"
                 val v = Dlna.tag(act("GetVolume", "Channel" to "Master", address = volumeAddress, serviceType = renderingService), "CurrentVolume")?.toDoubleOrNull()
-                if (v != null) lastVolume = if (muted) 0.0 else Dlna.percentToVolume(v)
+                if (v != null) synchronized(volumeLock) { if (volumeChanges == before) lastVolume = if (muted) 0.0 else Dlna.percentToVolume(v) }
             }
         }
         val transport = act("GetTransportInfo")

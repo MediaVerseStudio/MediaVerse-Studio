@@ -58,6 +58,7 @@ test("the mDNS question, and devices read from an answer", () => {
 function standIn(controlType) {
   const sent = [];
   let stream = { level: 1, muted: false };
+  let held = null; // set by a test to keep the next volume reading waiting
   const connection = {
     closed: false,
     listeners: new Set(),
@@ -66,7 +67,10 @@ function standIn(controlType) {
     close() {},
     async request(destination, namespace, data) {
       sent.push({ namespace, ...data });
-      if (namespace === NS.receiver) return { status: { volume: { controlType, level: 0.4, muted: false }, applications: [{ appId: "0E81A85C", transportId: "web-1", sessionId: "s" }] } };
+      if (namespace === NS.receiver) {
+        if (held && data.type === "GET_STATUS") await held;
+        return { status: { volume: { controlType, level: 0.4, muted: false }, applications: [{ appId: "0E81A85C", transportId: "web-1", sessionId: "s" }] } };
+      }
       if (data.type === "SET_VOLUME") stream = data.volume;
       return { status: [{ mediaSessionId: 1, playerState: "PLAYING", currentTime: 0, volume: stream }] };
     },
@@ -74,7 +78,15 @@ function standIn(controlType) {
   const cast = createGoogleCast({ open: async () => connection });
   cast.add({ id: "tv", name: "TV", host: "192.168.1.9", port: 8009 });
   const volumes = (namespace) => sent.filter((m) => m.namespace === namespace && m.type === "SET_VOLUME").map((m) => m.volume.level);
-  return { cast, volumes };
+  const hold = () => {
+    let release;
+    held = new Promise((resolve) => (release = resolve));
+    return () => {
+      held = null;
+      release();
+    };
+  };
+  return { cast, volumes, sent, hold };
 }
 const SONG = { url: "http://192.168.1.5/a.mp3", mime: "audio/mpeg", title: "Song" };
 
@@ -97,4 +109,20 @@ test("a device with an adjustable volume is limited and set by its own volume", 
   await cast.setVolume("tv", 0.3);
   assert.deepEqual(volumes(NS.receiver), [0.2, 0.3]);
   assert.deepEqual(volumes(NS.media), []);
+});
+
+test("changing a device's volume is one request, and a reading under way does not bring the old level back", async () => {
+  const { cast, sent, hold } = standIn("master");
+  await cast.load("tv", SONG);
+  assert.equal((await cast.status("tv")).volume, 0.4);
+  for (let i = 0; i < 3; i++) await cast.status("tv"); // the next one reads the volume again
+  const release = hold();
+  const reading = cast.status("tv");
+  await new Promise((resolve) => setImmediate(resolve));
+  const before = sent.length;
+  // The change is answered first, then the older reading arrives.
+  await cast.setVolume("tv", 0.1);
+  assert.deepEqual(sent.slice(before).map((m) => m.type), ["SET_VOLUME"]);
+  release();
+  assert.equal((await reading).volume, 0.1);
 });

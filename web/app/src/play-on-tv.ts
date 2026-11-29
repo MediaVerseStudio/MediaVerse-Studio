@@ -71,7 +71,6 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
   let casting: Casting | null = null;
   let handingBack = false;
   let poll: number | undefined;
-  let volumeTimer: number | undefined;
 
   const plain = (thrown: unknown): string => String((thrown as Error)?.message ?? thrown).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 
@@ -116,7 +115,7 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
   function end(): void {
     window.clearTimeout(poll);
     poll = undefined;
-    window.clearTimeout(volumeTimer);
+    if (casting?.kind === "dlna") casting.volume.close();
     player.controls.setRemoteVolume(null);
     casting = null;
     show();
@@ -251,15 +250,19 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
       itemAtLoad: 0,
       stoppedPolls: 0,
       volume: new RemoteVolume(
-        (level) => {
-          // A dragged slider sends only where it comes to rest.
-          window.clearTimeout(volumeTimer);
-          volumeTimer = window.setTimeout(() => void control(device.id, "volume", level), 150);
+        async (level) => {
+          try {
+            await share!.castControl!(device.id, "volume", level);
+          } catch (thrown) {
+            note(plain(thrown));
+            throw thrown;
+          }
         },
         Date.now,
         (level) => keepVolume(device.id, level),
       ),
     };
+    if (casting?.kind === "dlna") casting.volume.close();
     casting = target;
     player.controls.setRemoteVolume(target.volume);
     player.pause();

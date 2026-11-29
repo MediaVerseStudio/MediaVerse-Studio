@@ -147,21 +147,21 @@ object CastHub {
         onChange()
     }
 
-    private val wantedVolume = java.util.concurrent.atomic.AtomicReference<Double?>(null)
+    // Volume changes go to the device from one thread, so they arrive in the order they were made.
     private val volumeSender = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "cast-volume").apply { isDaemon = true } }
 
     /** The volume (0 to 1) of the device that is playing now, or null when unknown (for the phone's volume keys). */
-    fun activeVolume(): Double? = playing.values.firstOrNull()?.currentVolume()?.takeIf { it >= 0 }
+    fun activeVolume(): Double? = playing.values.firstOrNull()?.volume?.level()
 
-    /** Sets the volume of the device that is playing now (the phone's volume keys). Off the main thread. */
-    fun setActiveVolume(level: Double) {
-        val now = playing.values.firstOrNull() ?: return
-        // One request at a time and only the newest level: a held key must not leave the device on an earlier one.
-        wantedVolume.set(level)
-        volumeSender.execute {
-            val wanted = wantedVolume.getAndSet(null) ?: return@execute
-            runCatching { now.setVolume(wanted) }.onFailure { Log.i(TAG, "volume: ${it.message}") }
-        }
+    /** A volume key for the device that is playing now: its new level, or null when nothing was changed. Never blocks. */
+    fun pressVolume(direction: Int): Double? {
+        val now = playing.values.firstOrNull() ?: return null
+        return now.volume.press(direction)?.also { now.volumeChanged(it) }
+    }
+
+    /** A level picked for the device that is playing now (the system's volume slider). Never blocks. */
+    fun chooseVolume(level: Double) {
+        playing.values.firstOrNull()?.chooseVolume(level)
     }
 
     private fun refreshService(context: Context) {
@@ -212,7 +212,7 @@ object CastHub {
                 "shuffle" -> now.toggleShuffle()
                 "repeat" -> now.cycleRepeat()
                 "seek" -> now.target.seek(command.optLong("ms", 0) / 1000.0)
-                "volume" -> command.optDouble("level", -1.0).takeIf { it in 0.0..1.0 }?.let { now.setVolume(it) }
+                "volume" -> command.optDouble("level", -1.0).takeIf { it in 0.0..1.0 }?.let { now.chooseVolume(it) }
             }
         } catch (error: Exception) {
             Log.i(TAG, "cast command $action: ${error.message}")
@@ -239,7 +239,7 @@ object CastHub {
         @Volatile private var sawPlaying = false
         @Volatile private var lastPosition = 0.0
         @Volatile private var lastDuration = 0.0
-        @Volatile private var volume = -1.0
+        val volume = VolumeState(android.os.SystemClock::elapsedRealtime)
         // Gapless: the device was told which song follows (`nextUrl`), and starts it by itself. `itemAtLoad` is the device's
         // own number for the song loaded last (a different number later means it moved on); the links say which song is which.
         @Volatile private var currentUrl = ""
@@ -247,14 +247,21 @@ object CastHub {
         @Volatile private var itemAtLoad = 0
         private var stoppedPolls = 0
 
-        fun currentVolume(): Double = volume
+        fun chooseVolume(level: Double) = volumeChanged(volume.choose(level))
 
-        fun setVolume(level: Double) {
-            target.setVolume(level)
-            volume = level
+        /** Shows a level the person picked and sends it to the device in turn. */
+        fun volumeChanged(level: Double) {
             remember(level)
             state?.put("volume", level)
             onChange()
+            volumeSender.execute { sendVolume() }
+        }
+
+        private fun sendVolume() {
+            if (stopped) return
+            val level = volume.takeToSend() ?: return // sent already, with a later one
+            val sent = runCatching { target.setVolume(level) }.onFailure { Log.i(TAG, "${device.name}: volume: ${it.message}") }
+            volume.answered(sent.isSuccess)
         }
 
         private val kept get() = context.getSharedPreferences("cast-volume", Context.MODE_PRIVATE)
@@ -278,7 +285,7 @@ object CastHub {
         private fun report(playing: Boolean, positionMs: Long, durationMs: Long) {
             state = JSONObject().put("id", queue.current.toString()).put("playing", playing).put("position_ms", positionMs)
                 .put("duration_ms", durationMs).put("at", System.currentTimeMillis()).put("shuffle", queue.shuffle).put("repeat", queue.repeat)
-            if (volume >= 0) state?.put("volume", volume)
+            volume.level()?.let { state?.put("volume", it) }
         }
 
         @Synchronized
@@ -374,10 +381,7 @@ object CastHub {
                     if (stopped) return // its "stopped" answer was to our own stop, not the song ending
                     failures = 0
                     if (s.state == "PLAYING") sawPlaying = true
-                    if (s.volume >= 0) {
-                        volume = s.volume
-                        remember(s.volume)
-                    }
+                    if (volume.heard(s.volume)) remember(s.volume)
                     if (s.state != "STOPPED") {
                         lastPosition = s.position
                         if (s.duration > 0) lastDuration = s.duration

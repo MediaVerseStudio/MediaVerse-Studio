@@ -535,14 +535,15 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
     async setVolume(id, level) {
       const entry = entryFor(id);
       const connection = await connected(entry);
-      await launched(entry);
       const clamped = Math.min(1, Math.max(0, level));
       if (entry.fixed) {
         await setStream(id, clamped);
         entry.stream = clamped;
         return;
       }
+      // The device's own volume needs no player app: asking after it first made every change take twice as long.
       await connection.request("receiver-0", NS.receiver, { type: "SET_VOLUME", volume: { level: clamped, muted: false } });
+      entry.volumeChanges = (entry.volumeChanges ?? 0) + 1;
       entry.volume = clamped;
     },
     /** Turns the device down to `max` (0 to 1) when it is louder; never up, and a muted device stays muted. */
@@ -578,8 +579,10 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
       const state = !now ? "STOPPED" : now.playerState === "PLAYING" ? "PLAYING" : now.playerState === "PAUSED" ? "PAUSED_PLAYBACK" : now.playerState === "BUFFERING" ? "TRANSITIONING" : "STOPPED";
       // The device volume (not the media stream volume, which TVs leave at 1) is read every fourth time.
       if ((entry.polls = (entry.polls ?? 0) + 1) % 4 === 1) {
+        const before = entry.volumeChanges;
         const volume = await deviceVolume(entry, connection).catch(() => null);
-        if (volume) entry.volume = volume.muted ? 0 : (volume.level ?? -1);
+        // A reading that was under way during a change may be the old level.
+        if (volume && entry.volumeChanges === before) entry.volume = volume.muted ? 0 : (volume.level ?? -1);
       }
       return { state, position: now?.currentTime ?? 0, duration: now?.media?.duration ?? 0, uri: now?.media?.contentId ?? "", itemId: now?.currentItemId ?? 0, volume: (entry.fixed ? streamLevel(now) : (entry.volume ?? -1)) };
     },
