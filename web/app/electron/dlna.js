@@ -293,7 +293,16 @@ function createDlna({ log = () => {}, http: send = request, addresses = localAdd
       const percent = Math.round(Math.min(1, Math.max(0, level)) * 100);
       await act(id, "SetVolume", { Channel: "Master", DesiredVolume: percent }, true);
       await act(id, "SetMute", { Channel: "Master", DesiredMute: 0 }, true).catch(() => {});
-      renderers.get(id).volume = percent / 100;
+      const renderer = renderers.get(id);
+      renderer.volumeChanges = (renderer.volumeChanges ?? 0) + 1;
+      renderer.volume = percent / 100;
+    },
+    /** Turns the device down to `max` (0 to 1) when it is louder; never up, and a muted device stays muted. */
+    async limitVolume(id, max) {
+      if (!renderers.get(id)?.rendering) return;
+      const percent = Math.round(Math.min(1, Math.max(0, max)) * 100);
+      const reading = tag(await act(id, "GetVolume", { Channel: "Master" }, true), "CurrentVolume");
+      if (reading !== null && Number(reading) > percent) await act(id, "SetVolume", { Channel: "Master", DesiredVolume: percent }, true);
     },
     /** {state: "PLAYING" | "PAUSED_PLAYBACK" | "STOPPED" | "TRANSITIONING" | "NO_MEDIA_PRESENT", position, duration, uri}. */
     async status(id) {
@@ -301,9 +310,11 @@ function createDlna({ log = () => {}, http: send = request, addresses = localAdd
       // The volume is read every fourth time (it is a second request, to another service).
       const renderer = renderers.get(id);
       if (renderer?.rendering && (renderer.polls = (renderer.polls ?? 0) + 1) % 4 === 1) {
+        const before = renderer.volumeChanges;
         const reading = tag(await act(id, "GetVolume", { Channel: "Master" }, true).catch(() => ""), "CurrentVolume");
         const muted = tag(await act(id, "GetMute", { Channel: "Master" }, true).catch(() => ""), "CurrentMute") === "1";
-        if (reading !== null && Number.isFinite(Number(reading))) renderer.volume = muted ? 0 : Number(reading) / 100;
+        // A reading that was under way during a change may be the old level.
+        if (renderer.volumeChanges === before && reading !== null && Number.isFinite(Number(reading))) renderer.volume = muted ? 0 : Number(reading) / 100;
       }
       return {
         volume: renderer?.volume ?? -1,

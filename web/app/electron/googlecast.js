@@ -317,7 +317,10 @@ class CastConnection {
   }
 }
 
-function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = MEDIAVERSE_RECEIVER } = {}) {
+/** The music stream's level in a media status, 0 to 1 (0 when muted), or -1 when it says none. */
+const streamLevel = (status) => (status?.volume ? (status.volume.muted ? 0 : (status.volume.level ?? -1)) : -1);
+
+function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = MEDIAVERSE_RECEIVER, open = (host, port) => new CastConnection(host, port, log).open() } = {}) {
   /** id -> {device, connection, transportId, mediaSessionId} */
   const devices = new Map();
 
@@ -379,10 +382,12 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
 
   async function connected(entry) {
     if (!entry.connection || entry.connection.closed) {
-      entry.connection = await new CastConnection(entry.device.host, entry.device.port, log).open();
+      entry.connection = await open(entry.device.host, entry.device.port);
       entry.transportId = null;
       entry.mediaSessionId = null;
       entry.connection.listeners.add((namespace, data) => {
+        // A receiver status sent unasked: the volume may have been changed on the device (its own remote, another app).
+        if (namespace === NS.receiver && data.type === "RECEIVER_STATUS" && !data.requestId && data.status?.volume) takeVolume(entry, data.status.volume, true);
         if (namespace === NS.media && data.type === "MEDIA_STATUS" && data.status?.[0]?.mediaSessionId) entry.mediaSessionId = data.status[0].mediaSessionId;
       });
     }
@@ -428,6 +433,28 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
     return connection.request(transportId, NS.media, { ...command, mediaSessionId: entry.mediaSessionId });
   }
 
+  /**
+   * The device's volume status. Some say theirs is "fixed" (a TV that plays through a stereo or soundbar): setting it
+   * does nothing, so the volume controls then set the level of the music stream, which can only be quieter than the
+   * stereo is set.
+   */
+  function takeVolume(entry, volume, unasked = false) {
+    entry.fixed = volume.controlType === "fixed";
+    if (unasked) entry.volumeChanges = (entry.volumeChanges ?? 0) + 1; // newer than any reading under way
+    entry.volume = volume.muted ? 0 : (volume.level ?? -1);
+  }
+  async function deviceVolume(entry, connection) {
+    const volume = (await connection.request("receiver-0", NS.receiver, { type: "GET_STATUS" })).status?.volume;
+    if (volume) entry.fixed = volume.controlType === "fixed";
+    return volume;
+  }
+  const setStream = (id, level) => media(id, { type: "SET_VOLUME", volume: { level, muted: false } });
+  /** A newly loaded song gets the stream level chosen during this cast. */
+  async function keepStream(id) {
+    const { fixed, stream, device } = entryFor(id);
+    if (fixed && stream !== undefined) await setStream(id, stream).catch((error) => log(`cast: ${device.name}: volume: ${error.message}`));
+  }
+
   /** What a song looks like to the device (the MediaVerse receiver also gets the lyrics; Google's ignores them). */
   function mediaJson(song) {
     return {
@@ -450,6 +477,8 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
 
   return {
     discover,
+    /** A device by its address (tests). */
+    add: (device) => devices.set(device.id, { device }),
     host: (id) => devices.get(id)?.device.host ?? null,
     name: (id) => devices.get(id)?.device.name ?? null,
     /**
@@ -463,7 +492,6 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
       const transportId = await launched(entry);
       entry.queueActive = false;
       // The volume is read afresh: it may have been changed on the device since it was last asked.
-      entry.polls = 0;
       delete entry.volume;
       if (entry.queueSupported !== false) {
         try {
@@ -475,6 +503,7 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
           );
           entry.mediaSessionId = reply.status?.[0]?.mediaSessionId ?? entry.mediaSessionId;
           entry.queueActive = true;
+          await keepStream(id);
           return;
         } catch (error) {
           // Only a refusal means "no queues here"; a lost connection or a slow device is the caller's to handle.
@@ -490,6 +519,7 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
         30_000,
       );
       entry.mediaSessionId = reply.status?.[0]?.mediaSessionId ?? entry.mediaSessionId;
+      await keepStream(id);
     },
     /** True when the device can be told which song follows (then it starts that song by itself). */
     canPreload: (id) => entryFor(id).queueActive === true,
@@ -511,10 +541,25 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
     async setVolume(id, level) {
       const entry = entryFor(id);
       const connection = await connected(entry);
-      await launched(entry);
       const clamped = Math.min(1, Math.max(0, level));
+      if (entry.fixed) {
+        await setStream(id, clamped);
+        entry.stream = clamped;
+        return;
+      }
+      // The device's own volume needs no player app: asking after it first made every change take twice as long.
       await connection.request("receiver-0", NS.receiver, { type: "SET_VOLUME", volume: { level: clamped, muted: false } });
+      entry.volumeChanges = (entry.volumeChanges ?? 0) + 1;
       entry.volume = clamped;
+    },
+    /** Turns the device down to `max` (0 to 1) when it is louder; never up, and a muted device stays muted. */
+    async limitVolume(id, max) {
+      const entry = entryFor(id);
+      delete entry.stream; // called as a new cast starts: an earlier one that ended by itself may have left a level
+      const connection = await connected(entry);
+      const now = await deviceVolume(entry, connection);
+      // A fixed volume cannot be limited, and the stream starts at the level the stereo is set to.
+      if (now && !entry.fixed && now.level > max) await connection.request("receiver-0", NS.receiver, { type: "SET_VOLUME", volume: { level: max } });
     },    play: (id) => media(id, { type: "PLAY" }),
     pause: (id) => media(id, { type: "PAUSE" }),
     /** Stops the song and closes the player, so the TV goes back to what it showed before. */
@@ -528,6 +573,7 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
       entry.transportId = null;
       entry.mediaSessionId = null;
       entry.sessionId = null;
+      delete entry.stream; // the next cast starts at the full stream level
     },
     seek: (id, seconds) => media(id, { type: "SEEK", currentTime: Math.max(0, seconds) }),
     /** Same shape as dlna.js: {state: "PLAYING" | "PAUSED_PLAYBACK" | "STOPPED" | "TRANSITIONING", position, duration, uri, itemId, volume}. */
@@ -538,12 +584,13 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
       const reply = await connection.request(transportId, NS.media, { type: "GET_STATUS" });
       const now = reply.status?.[0];
       const state = !now ? "STOPPED" : now.playerState === "PLAYING" ? "PLAYING" : now.playerState === "PAUSED" ? "PAUSED_PLAYBACK" : now.playerState === "BUFFERING" ? "TRANSITIONING" : "STOPPED";
-      // The device volume (not the media stream volume, which TVs leave at 1) is read every fourth time.
-      if ((entry.polls = (entry.polls ?? 0) + 1) % 4 === 1) {
-        const volume = (await connection.request("receiver-0", NS.receiver, { type: "GET_STATUS" }).catch(() => null))?.status?.volume;
-        if (volume) entry.volume = volume.muted ? 0 : (volume.level ?? -1);
-      }
-      return { state, position: now?.currentTime ?? 0, duration: now?.media?.duration ?? 0, uri: now?.media?.contentId ?? "", itemId: now?.currentItemId ?? 0, volume: entry.volume ?? -1 };
+      // The device volume (not the media stream volume, which TVs leave at 1). Read every time: the devices answer in a
+      // few milliseconds, and not every one may say when it changes.
+      const before = entry.volumeChanges;
+      const volume = (await connection.request("receiver-0", NS.receiver, { type: "GET_STATUS" }).catch(() => null))?.status?.volume;
+      // A reading that was under way during a change may be the old level.
+      if (volume && entry.volumeChanges === before) takeVolume(entry, volume);
+      return { state, position: now?.currentTime ?? 0, duration: now?.media?.duration ?? 0, uri: now?.media?.contentId ?? "", itemId: now?.currentItemId ?? 0, volume: (entry.fixed ? streamLevel(now) : (entry.volume ?? -1)) };
     },
     close() {
       for (const entry of devices.values()) entry.connection?.close();

@@ -8,6 +8,7 @@ Start with **[`roadmap.md`](roadmap.md)**: the plan (roadmap, testing plan, goin
 | [`roadmap.md`](roadmap.md) | The plan: where the project stands, next steps, testing, going public (with the go-live day steps), open decisions | 2026-11-23 |
 | [`beta-testing.md`](beta-testing.md) | The beta plan: tracks, order of work to the stores, feedback and records, honest labels | 2026-11-23 |
 | [`setup-wizard.md`](setup-wizard.md) | Plan for the first-run setup wizard, shorter wording, languages and the Jellyfin connection wizard | 2026-11-28 |
+| [`cast-volume-review.md`](cast-volume-review.md) | Cast volume: behaviour, files, what was tried on devices and what was not, weak points to review | 2026-11-28 |
 | [`outstanding.md`](outstanding.md) | The detailed list of things to try by hand, and older roadmap notes | 2026-11-19 |
 | [`next-steps.md`](next-steps.md) | The diary: where each session stopped | 2026-11-19 |
 | [`decision-log.md`](decision-log.md) | Every decision and its reason (D1 to D149) | 2026-11-19 |

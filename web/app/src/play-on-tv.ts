@@ -15,7 +15,7 @@ import { el } from "./dom";
 import { setIconButton } from "./icons";
 import type { PlayableTrack } from "./play-queue";
 import type { Player } from "./player";
-import { RemoteVolume } from "./remote-volume";
+import { RemoteVolume, startLimit } from "./remote-volume";
 
 const SEARCH_KEY = "mediaverse.cast.search";
 const SEARCH_EVERY_MS = 2 * 60_000;
@@ -71,7 +71,6 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
   let casting: Casting | null = null;
   let handingBack = false;
   let poll: number | undefined;
-  let volumeTimer: number | undefined;
 
   const plain = (thrown: unknown): string => String((thrown as Error)?.message ?? thrown).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 
@@ -116,7 +115,7 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
   function end(): void {
     window.clearTimeout(poll);
     poll = undefined;
-    window.clearTimeout(volumeTimer);
+    if (casting?.kind === "dlna") casting.volume.close();
     player.controls.setRemoteVolume(null);
     casting = null;
     show();
@@ -132,7 +131,7 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
     }
   }
 
-  async function control(id: string, action: "play" | "pause" | "stop" | "seek" | "volume", value?: number): Promise<void> {
+  async function control(id: string, action: "play" | "pause" | "stop" | "seek" | "volume" | "limitVolume", value?: number): Promise<void> {
     try {
       await share!.castControl!(id, action, value);
     } catch (thrown) {
@@ -150,6 +149,24 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
     player.pause();
     show();
     note(`Playing on ${casting.name}. Use the TV button for its controls, or play here to take the music back.`);
+  }
+
+  // The level last heard on each device, which a new cast to it does not exceed (when below the 20% limit).
+  const volumeKey = (id: string) => `mediaverse.castVolume.${id}`;
+  function lastVolume(id: string): number | null {
+    try {
+      const kept = localStorage.getItem(volumeKey(id));
+      return kept === null ? null : Number(kept);
+    } catch {
+      return null;
+    }
+  }
+  function keepVolume(id: string, level: number): void {
+    try {
+      localStorage.setItem(volumeKey(id), String(level));
+    } catch {
+      // the next cast then starts at the usual limit
+    }
   }
 
   // ---- A Google Cast or DLNA TV or speaker: this computer sends the songs and follows the device ----
@@ -218,6 +235,7 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
   async function handOffDlna(device: CastDevice): Promise<void> {
     const view = player.view();
     if (!view.tracks.length) return note("Choose something to play first, then send it to the TV or speaker.");
+    const already = casting?.id === device.id; // new songs on the same device keep the level chosen there
     const target: Dlna = {
       kind: "dlna",
       id: device.id,
@@ -231,17 +249,29 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
       nextIndex: null,
       itemAtLoad: 0,
       stoppedPolls: 0,
-      volume: new RemoteVolume((level) => {
-        // A dragged slider sends only where it comes to rest.
-        window.clearTimeout(volumeTimer);
-        volumeTimer = window.setTimeout(() => void control(device.id, "volume", level), 150);
-      }),
+      volume: new RemoteVolume(
+        async (level) => {
+          try {
+            await share!.castControl!(device.id, "volume", level);
+          } catch (thrown) {
+            note(plain(thrown));
+            throw thrown;
+          }
+        },
+        Date.now,
+        (level) => keepVolume(device.id, level),
+      ),
     };
+    if (casting?.kind === "dlna") casting.volume.close();
     casting = target;
     player.controls.setRemoteVolume(target.volume);
     player.pause();
     show();
-    await playOn(target, target.queue.index, audio.currentTime || 0);
+    const from = audio.currentTime || 0;
+    // Before the first song, so it is never heard louder.
+    if (!already) await control(device.id, "limitVolume", startLimit(lastVolume(device.id)));
+    if (casting !== target) return;
+    await playOn(target, target.queue.index, from);
     schedule(target);
   }
 

@@ -2861,3 +2861,14 @@ The owner asked for a basic Linux build so that a test version can be offered. B
 - **Owner:** start with a link to Jellyfin's setup guide; consider a connection wizard that can be launched again once a server is set up.
 - **Owner:** the language step comes first from the start, with English (UK and US) as placeholders; Spanish, Swedish, French, German, Italian and more later.
 - Nothing is built. Plan and open points: [`setup-wizard.md`](setup-wizard.md).
+
+## D219 (2026-11-28): cast volume
+
+- **Owner:** a new cast starts at 20% at most, or at the level last used on that device when that was lower. A "low"
+  volume default is 20% or less.
+- Casting controls act on the device's own volume and send nothing until it is known.
+- A device reporting a fixed volume (a TV playing through a stereo) gets the music stream's level instead: only quieter
+  than the TV is set, with no starting limit. Heard working on a Samsung TV with an eARC stereo.
+- **Owner:** that limitation is accepted for now as better than nothing; a better solution stays on the wishlist.
+- **Owner:** build the changes proposed after the research: keys move one point up to 20% and two above; the apps
+  follow changes made on the device. Review notes: [`cast-volume-review.md`](cast-volume-review.md).
