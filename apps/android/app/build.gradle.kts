@@ -4,7 +4,11 @@ plugins {
 
 android {
     namespace = "studio.mediaverse.app"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "studio.mediaverse.app"
