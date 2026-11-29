@@ -266,6 +266,12 @@ function createDlna({ log = () => {}, http: send = request, addresses = localAdd
     name: (id) => renderers.get(id)?.name ?? null,
     /** Plays one song: {url, mime, title, artist, album, cover, seconds} from `startSeconds`. */
     async load(id, song, startSeconds = 0) {
+      // The volume is read afresh: it may have been changed on the device since it was last asked.
+      const known = renderers.get(id);
+      if (known) {
+        known.polls = 0;
+        delete known.volume;
+      }
       await act(id, "Stop").catch(() => {}); // some renderers refuse a new song while one plays
       await act(id, "SetAVTransportURI", { CurrentURI: song.url, CurrentURIMetaData: didl(song) });
       await act(id, "Play", { Speed: 1 });
@@ -287,6 +293,7 @@ function createDlna({ log = () => {}, http: send = request, addresses = localAdd
       const percent = Math.round(Math.min(1, Math.max(0, level)) * 100);
       await act(id, "SetVolume", { Channel: "Master", DesiredVolume: percent }, true);
       await act(id, "SetMute", { Channel: "Master", DesiredMute: 0 }, true).catch(() => {});
+      renderers.get(id).volume = percent / 100;
     },
     /** {state: "PLAYING" | "PAUSED_PLAYBACK" | "STOPPED" | "TRANSITIONING" | "NO_MEDIA_PRESENT", position, duration, uri}. */
     async status(id) {

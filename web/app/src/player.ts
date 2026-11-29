@@ -14,6 +14,7 @@ import { invoke } from "./desktop-bridge";
 import { nativeEligible } from "./native-output";
 import { fetchLevels, graph, levelKnown, nativeDeck, nativePrefs, onNativePrefs, soundPrefs } from "./sound";
 import { fadeFor, shouldHandOver, startLatency } from "./sound-handover";
+import { RemoteVolume } from "./remote-volume";
 
 const QUEUE_KEY = "mediaverse.player.v1";
 const VOLUME_KEY = "mediaverse.volume.v1";
@@ -78,6 +79,8 @@ export type Player = {
     previous: () => void;
     setVolume: (volume: number) => void;
     volume: () => { volume: number; muted: boolean };
+    /** Hands the volume controls to a cast device, or (null) back to this computer. */
+    setRemoteVolume: (remote: RemoteVolume | null) => void;
     canPrevious: () => boolean;
     canNext: () => boolean;
   };
@@ -532,6 +535,15 @@ export function initPlayer(root: HTMLElement): Player {
     if (!out().paused) frame = window.requestAnimationFrame(follow);
   }
 
+  /** While the music is cast, the volume controls act on that device and this computer's own volume stays as it was. */
+  let remote: RemoteVolume | null = null;
+
+  /** The person moved the volume (the slider, the mini player). */
+  function chooseVolume(level: number): void {
+    if (remote) remote.set(level);
+    else setVolume(level, false);
+  }
+
   /** The volume the person chose, held the same on both elements and the exclusive output. */
   function setVolume(level: number, muted: boolean): void {
     for (const element of [primary, secondary]) {
@@ -542,7 +554,8 @@ export function initPlayer(root: HTMLElement): Player {
   }
 
   function paintVolume(): void {
-    const level = primary.muted ? 0 : primary.volume;
+    const level = remote ? Math.max(0, remote.level) : primary.muted ? 0 : primary.volume;
+    volumeBar.disabled = muteButton.disabled = remote !== null && !remote.known;
     volumeBar.value = String(level);
     fill(volumeBar, level);
     setIconButton(muteButton, level === 0 ? "mute" : "volume", level === 0 ? "Sound on" : "Mute");
@@ -571,10 +584,11 @@ export function initPlayer(root: HTMLElement): Player {
     if (Number.isFinite(out().duration)) out().currentTime = Number(seekBar.value);
     paintTransport();
   });
-  volumeBar.addEventListener("input", () => setVolume(Number(volumeBar.value), false));
+  volumeBar.addEventListener("input", () => chooseVolume(Number(volumeBar.value)));
   muteButton.addEventListener("click", () => {
+    if (remote) return remote.toggleMute();
     const muted = !primary.muted;
-    setVolume(!muted && primary.volume === 0 ? 0.5 : primary.volume, muted);
+    setVolume(!muted && primary.volume === 0 ? 0.2 : primary.volume, muted);
   });
   for (const element of [primary, secondary, deck] as const) {
     element.addEventListener("play", follow);
@@ -611,8 +625,6 @@ export function initPlayer(root: HTMLElement): Player {
       });
     }
   }
-  // Volume changes (slider or mute) are forwarded so cast sessions can follow them.
-  primary.addEventListener("volumechange", () => signal.dispatchEvent(new Event("volumechange")));
 
   // Exclusive output switched on or off (or another sound card chosen) in Settings: the song playing carries on from where it is, through the new output.
   let lastNative = JSON.stringify(nativePrefs());
@@ -667,9 +679,15 @@ export function initPlayer(root: HTMLElement): Player {
       next: () => nextButton.click(),
       previous: () => previousButton.click(),
       setVolume(volume) {
-        setVolume(Math.min(1, Math.max(0, volume)), false);
+        chooseVolume(Math.min(1, Math.max(0, volume)));
       },
-      volume: () => ({ volume: primary.volume, muted: primary.muted }),
+      volume: () => (remote ? { volume: Math.max(0, remote.level), muted: remote.level === 0 } : { volume: primary.volume, muted: primary.muted }),
+      setRemoteVolume(next) {
+        if (remote) remote.onChange = () => {};
+        remote = next;
+        if (remote) remote.onChange = paintVolume;
+        paintVolume();
+      },
       canPrevious: () => queue.hasPrevious || out().currentTime > 3,
       canNext: () => queue.hasNext,
     },

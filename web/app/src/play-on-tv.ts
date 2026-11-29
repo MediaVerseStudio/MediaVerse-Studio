@@ -15,6 +15,7 @@ import { el } from "./dom";
 import { setIconButton } from "./icons";
 import type { PlayableTrack } from "./play-queue";
 import type { Player } from "./player";
+import { RemoteVolume } from "./remote-volume";
 
 const SEARCH_KEY = "mediaverse.cast.search";
 const SEARCH_EVERY_MS = 2 * 60_000;
@@ -40,8 +41,8 @@ type Casting =
       /** The device's own number for the song it plays (a different one later means it moved on by itself). */
       itemAtLoad: number;
       stoppedPolls: number;
-      /** The device volume, 0 to 1, or -1 when unknown. */
-      volume: number;
+      /** The device's own volume, which the player bar controls while casting. */
+      volume: RemoteVolume;
     };
 
 export function searchAllowed(): boolean {
@@ -70,6 +71,7 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
   let casting: Casting | null = null;
   let handingBack = false;
   let poll: number | undefined;
+  let volumeTimer: number | undefined;
 
   const plain = (thrown: unknown): string => String((thrown as Error)?.message ?? thrown).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 
@@ -114,6 +116,8 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
   function end(): void {
     window.clearTimeout(poll);
     poll = undefined;
+    window.clearTimeout(volumeTimer);
+    player.controls.setRemoteVolume(null);
     casting = null;
     show();
   }
@@ -227,9 +231,14 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
       nextIndex: null,
       itemAtLoad: 0,
       stoppedPolls: 0,
-      volume: -1,
+      volume: new RemoteVolume((level) => {
+        // A dragged slider sends only where it comes to rest.
+        window.clearTimeout(volumeTimer);
+        volumeTimer = window.setTimeout(() => void control(device.id, "volume", level), 150);
+      }),
     };
     casting = target;
+    player.controls.setRemoteVolume(target.volume);
     player.pause();
     show();
     await playOn(target, target.queue.index, audio.currentTime || 0);
@@ -257,7 +266,7 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
       return; // a missed answer; try again next time
     }
     if (casting !== target) return;
-    if (typeof status.volume === "number" && status.volume >= 0) target.volume = status.volume;
+    if (typeof status.volume === "number") target.volume.report(status.volume);
     if (status.state === "PLAYING" || status.state === "PAUSED_PLAYBACK" || status.state === "TRANSITIONING") {
       target.stoppedPolls = 0;
       const item = status.itemId ?? 0;
@@ -289,9 +298,7 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
 
   /** Louder or quieter by a tenth (the device's own volume). */
   function nudgeVolume(target: Dlna, change: number): void {
-    const level = Math.min(1, Math.max(0, (target.volume >= 0 ? target.volume : 0.3) + change));
-    target.volume = level;
-    void control(target.id, "volume", level);
+    target.volume.set(target.volume.level + change);
   }
 
   function skip(target: Dlna, seconds: number): void {
@@ -318,18 +325,6 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
     }
     handingBack = false;
   }
-
-  // While casting, the player bar volume slider should control the cast device, not the local audio element.
-  let volumeSyncTimer: number | undefined;
-  audio.addEventListener("volumechange", () => {
-    if (casting?.kind !== "dlna") return;
-    const target = casting;
-    const { volume: level, muted } = player.controls.volume();
-    const effective = muted ? 0 : level;
-    target.volume = effective;
-    window.clearTimeout(volumeSyncTimer);
-    volumeSyncTimer = window.setTimeout(() => void control(target.id, "volume", effective), 150);
-  });
 
   // Playing here while something else plays: the music comes back here and the other device stops.
   audio.addEventListener("play", () => {
@@ -382,8 +377,8 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
           note(`Repeat ${target.queue.repeat} on ${target.name}.`);
           reloadHere(target);
         } },
-        { label: target.volume >= 0 ? `Louder (now ${Math.round(target.volume * 100)}%)` : "Louder", action: () => nudgeVolume(target, 0.1) },
-        { label: "Quieter", action: () => nudgeVolume(target, -0.1) },
+        { label: target.volume.known ? `Louder (now ${Math.round(target.volume.level * 100)}%)` : "Louder", action: () => nudgeVolume(target, 0.1), disabled: !target.volume.known },
+        { label: "Quieter", action: () => nudgeVolume(target, -0.1), disabled: !target.volume.known },
         "separator",
         { label: "Bring the music back here", action: bringBack },
         { label: `Stop on ${target.name}`, action: () => {
