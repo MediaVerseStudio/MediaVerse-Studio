@@ -90,7 +90,9 @@ export function aiRequest(lines: SyncLine[], all = false): { at: number[]; lines
 
 /**
  * The Lyric AI's answer put into the lines (`at`: the number in `lines` of each line it was sent). A line is taken only when it still says what was sent (the person may have
- * kept editing while it listened). The lines the AI placed get its time and are no longer "mine"; a line it could not place keeps what it had. Returns the new lines and how many took a time.
+ * kept editing while it listened). The lines the AI placed get its time and are no longer "mine"; a line it could not place keeps what it had, unless that old time no longer
+ * fits between the lines around it. Old times on lines it was not sent (blank lines, section labels) are dealt with the same way: left behind, they made the highlight jump
+ * there early and could save the words out of order (owner, 2026-11-28). Returns the new lines and how many took a time.
  */
 export function takeAiTimes(lines: SyncLine[], at: number[], sent: { text: string }[], answer: { ms: number; placed: boolean }[], all = false): { lines: SyncLine[]; taken: number; kept: number } {
   const next = lines.map((line) => ({ ...line }));
@@ -109,6 +111,31 @@ export function takeAiTimes(lines: SyncLine[], at: number[], sent: { text: strin
     delete line.mine;
     taken += 1;
   });
+  if (taken === 0) return { lines: next, taken, kept };
+
+  // The times that can be relied on now: what the AI placed, and what was timed by hand.
+  const placed = new Set(at.filter((row, k) => answer[k]?.placed === true && next[row]?.text.trim() === sent[k]?.text));
+  const sure = (row: number): boolean => next[row]!.ms !== null && (placed.has(row) || next[row]!.mine === true);
+  let above = 0; // the latest time so far, going down the list
+  next.forEach((line, row) => {
+    if (sure(row)) {
+      above = Math.max(above, line.ms!);
+      return;
+    }
+    if (line.text.trim() === "") {
+      line.ms = null; // a verse break shows no time, so an old one could never be seen or fixed
+      return;
+    }
+    if (line.ms === null) return;
+    let below = row + 1;
+    while (below < next.length && !sure(below)) below += 1;
+    const latest = below < next.length ? next[below]!.ms! : Number.POSITIVE_INFINITY;
+    if (line.ms < above || line.ms > latest) {
+      // A section label heads the lines after it; a sung line that could not be placed waits with the line above.
+      line.ms = isSectionLabel(line.text) && latest !== Number.POSITIVE_INFINITY ? Math.max(above, latest) : above;
+    }
+    above = Math.max(above, line.ms);
+  });
   return { lines: next, taken, kept };
 }
 
@@ -117,11 +144,11 @@ export function nextUntimed(lines: SyncLine[]): number {
   return lines.findIndex((line) => sung(line) && line.ms === null);
 }
 
-/** The line being sung at `ms`: the last timed line, in list order, that has started. -1 before the first. */
+/** The line being sung at `ms`: the last timed line of words, in list order, that has started. -1 before the first. Never a blank line. */
 export function lineAt(lines: SyncLine[], ms: number): number {
   let found = -1;
   lines.forEach((line, i) => {
-    if (line.ms !== null && line.ms <= ms) found = i;
+    if (line.text.trim() !== "" && line.ms !== null && line.ms <= ms) found = i;
   });
   return found;
 }

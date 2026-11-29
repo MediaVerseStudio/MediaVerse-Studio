@@ -358,7 +358,7 @@ export function initLyricsReview(deps: LyricsReviewDeps): {
         const unplaced = answer.lines.filter((l) => !l.placed).length;
         message.textContent =
           `The Lyric AI timed ${result.taken} line${result.taken === 1 ? "" : "s"}${result.kept ? ` around the ${result.kept} you timed` : ""}.` +
-          `${unplaced ? ` ${unplaced} could not be placed and have the time of the line above.` : ""}` +
+          `${unplaced ? ` ${unplaced} could not be placed: check those.` : ""}` +
           `${answer.doubtful ? ` ${answer.doubtful} look doubtful: check those first.` : ""}` +
           `${answer.words_fit ? "" : " These words fit the singing poorly, so they may be the wrong lyrics."}` +
           " Play the song, fix any line that is off with now, then press the button again: the lines you fixed stay where you put them.";

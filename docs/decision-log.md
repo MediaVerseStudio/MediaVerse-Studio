@@ -2896,3 +2896,13 @@ The owner asked for a basic Linux build so that a test version can be offered. B
   person's own registration.
 - **Owner:** old builds, duplicate installers and the lyric lab's Python environment removed from the project folder;
   earlier history moved to `MediaVerse\Archive`, with a list of the removed installers and their checksums.
+
+## D222 (2026-11-28): lyric timing highlight jumping to blank lines
+
+- **Owner:** in the timing editor the highlight skipped to blank lines early, also after timing again.
+- **Cause:** downloaded suggestions carry times on blank lines. "Lyric AI: time the lines" re-times only the sung lines, and
+  blank lines show no time, so the old ones stayed, unseen. A sung line the AI could not place also kept its old time even
+  when that no longer fitted, which could save the words out of order.
+- **Fix:** the highlight never rests on a blank line; the AI's run removes old times from blank lines and replaces old
+  times that no longer fit (unplaced lines, section labels). Hand-timed lines are never moved. Checked with the saved
+  suggestions on the owner's PC and simulated AI answers, not with a new run of the AI on audio.

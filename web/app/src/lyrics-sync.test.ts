@@ -129,6 +129,47 @@ test("lines edited while the AI listened are left alone; a line timed meanwhile 
   assert.deepEqual(taken.lines.map((l) => l.ms), [null, 4_000, 9_000], "the changed words did not take a time; the line timed meanwhile kept its time");
 });
 
+test("after the AI times the song again, old times on verse breaks cannot pull the highlight ahead", () => {
+  // A downloaded suggestion carries timed blank lines; this recording runs 4 seconds later than it.
+  const lines = linesOf("[00:10.00]one one\n[00:12.00]two two\n[00:14.00]\n[00:16.00]three three\n[00:18.00]four four", null);
+  const request = aiRequest(lines);
+  const answer = [14_000, 16_000, 20_000, 22_000].map((ms) => ({ ms, placed: true }));
+  const next = takeAiTimes(lines, request.at, request.lines, answer).lines;
+  assert.deepEqual(next.map((l) => l.ms), [14_000, 16_000, null, 20_000, 22_000]);
+  assert.deepEqual([14_000, 16_000, 20_000, 22_000].map((ms) => lineAt(next, ms)), [0, 1, 3, 4]);
+});
+
+test("the highlight never rests on a blank line, even one with a time", () => {
+  const lines = linesOf("[00:10.00]one\n[00:11.00]\n[00:20.00]two", null);
+  assert.equal(lineAt(lines, 15_000), 0, "the line sung last stays marked through the break");
+  assert.equal(lineAt([{ text: "one", ms: 30_000 }, { text: "", ms: 5_000 }, { text: "two", ms: 40_000 }], 6_000), -1);
+});
+
+test("an old time that no longer fits is replaced on a line the AI could not place; one that fits is kept", () => {
+  const lines = linesOf("[00:01.00]one one\n[00:02.00]two two\n[00:17.00]three three\n[00:25.00]four four", null);
+  const request = aiRequest(lines);
+  const answer = [{ ms: 10_000, placed: true }, { ms: 10_000, placed: false }, { ms: 10_000, placed: false }, { ms: 20_000, placed: true }];
+  const taken = takeAiTimes(lines, request.at, request.lines, answer);
+  assert.deepEqual(taken.lines.map((l) => l.ms), [10_000, 10_000, 17_000, 20_000]);
+  assert.equal(textToSave(taken.lines).text.split("\n")[1], "[00:10.00]two two", "the words stay in order when saved");
+  const late = takeAiTimes(lines, request.at, request.lines, [{ ms: 10_000, placed: true }, { ms: 12_000, placed: true }, { ms: 12_000, placed: false }, { ms: 15_000, placed: true }]);
+  assert.deepEqual(late.lines.map((l) => l.ms), [10_000, 12_000, 12_000, 15_000], "a time later than the line below is replaced too");
+});
+
+test("an old time on a section label moves with the lines it heads", () => {
+  const lines = linesOf("[00:01.00]one one\n[00:02.00][Chorus]\n[00:03.00]two two", null);
+  const request = aiRequest(lines);
+  const next = takeAiTimes(lines, request.at, request.lines, [{ ms: 10_000, placed: true }, { ms: 14_000, placed: true }]).lines;
+  assert.deepEqual(next.map((l) => l.ms), [10_000, 14_000, 14_000]);
+});
+
+test("an answer that places nothing changes nothing", () => {
+  const lines = linesOf("[00:05.00]one one\n[00:06.00]\n[00:07.00]two two", null);
+  const request = aiRequest(lines);
+  const taken = takeAiTimes(lines, request.at, request.lines, [{ ms: 0, placed: false }, { ms: 0, placed: false }]);
+  assert.deepEqual(taken.lines, lines);
+});
+
 test("clearing the times also forgets which lines were timed by hand", () => {
   const cleared = clearTimes(stamp(linesOf(null, "a a\nb b"), 0, 500));
   assert.deepEqual(cleared, [{ text: "a a", ms: null }, { text: "b b", ms: null }]);
