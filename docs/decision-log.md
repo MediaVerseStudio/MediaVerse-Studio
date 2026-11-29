@@ -2884,3 +2884,15 @@ The owner asked for a basic Linux build so that a test version can be offered. B
   `third_party/provenance.toml`. **To test:** reading and ripping a real disc.
 - Not moved, waiting for the owner: ONNX Runtime 1.22 (a newer one needs CUDA 13 libraries and code changes) and Rust
   packages whose newer versions are outside the allowed range (lofty, md-5, notify, rusqlite, ureq, windows).
+
+## D221 (2026-11-28): AcoustID keys; project folder cleanup
+
+- **Owner:** the AcoustID **application key is not a secret**; it is meant to be built into the program. Wording that
+  treated it as secret or private is corrected (this supersedes the "private" and "never in documentation or tests"
+  handling in D11 and D197). How it reaches a build is unchanged: supplied at build time, not in the source.
+- **Owner:** the **user API key**, for submitting to AcoustID, is a different key that belongs to a person. When
+  submissions are built, explain it and link to it from a question-mark button beside its field (`roadmap.md`).
+- Also corrected: the Settings page text, which said lookups by sound were not built and that the key came from the
+  person's own registration.
+- **Owner:** old builds, duplicate installers and the lyric lab's Python environment removed from the project folder;
+  earlier history moved to `MediaVerse\Archive`, with a list of the removed installers and their checksums.

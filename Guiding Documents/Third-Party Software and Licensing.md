@@ -66,7 +66,7 @@ The installer (`docs/installer.md`) bundles LAME, libcdio, libcdio-paranoia, lib
 
 ## Credentials
 
-Personal service keys (Discogs, TheAudioDB, Fanart.tv) are entered by the user and kept in the user's data folder. The project's own AcoustID application key identifies the program to AcoustID and is meant to ship with it: the packager supplies it at build time from a private file outside the repository and it is compiled into the released program (D197); it is never in the source, documentation, logs, screenshots or tests, and a source build starts without one. Nothing else secret is ever in the repository (D11, D12). Personal email addresses, passwords and logins are never stored by the program. Use placeholders in documentation.
+Personal service keys (Discogs, TheAudioDB, Fanart.tv) are entered by the user and kept in the user's data folder. The project's AcoustID **application key is not a secret** (D221): it identifies the program to AcoustID and is built into the released program (D197). The packager supplies it at build time (`tools/make-installer.ps1`, from `MEDIAVERSE_ACOUSTID_KEY` or `%USERPROFILE%\.mediaverse\acoustid-key.txt`), and a build made without it starts with none. An AcoustID **user API key** is a different thing: it belongs to a person and is only needed to submit fingerprints (not built yet). Nothing secret is ever in the repository (D11, D12). Personal email addresses, passwords and logins are never stored by the program. Use placeholders in documentation.
 
 ## Upstream links
 

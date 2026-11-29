@@ -246,7 +246,7 @@ export function initSettingsPage(root: HTMLElement): { refresh: () => Promise<vo
     });
     cddb.add(add);
 
-    const acoustid = group("AcoustID", "Identifies a track from how it sounds, for discs the databases above do not know. The key below is this program’s application key from your AcoustID registration. Lookups by sound are not built yet; the key is stored ready for them.");
+    const acoustid = group("AcoustID", "Identifies a track from how it sounds, for discs the databases above do not know. The application key identifies this program to AcoustID. It is not a secret, and released builds have it filled in. It is not a personal AcoustID user key, which is only for sending fingerprints in; this program does not do that yet.");
     acoustid.add(
       checkbox("Use AcoustID", d.acoustid.enabled, (v) => (d.acoustid.enabled = v)),
       secretField("acoustid.api_key", "Application key", "Shown as Saved or Not set; the key itself is never displayed."),

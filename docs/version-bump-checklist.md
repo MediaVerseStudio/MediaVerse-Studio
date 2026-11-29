@@ -23,7 +23,7 @@ Check afterwards with `git grep -n "0\.1\.0"`; what remains should be tests, the
 
 ## B. Outside the repository (register or update, in this order)
 
-1. **AcoustID** (`docs/release-checklist.md` item 1): update the application registration to 0.9.0 *before* shipping, so lookups made by 0.9.0 are accepted. The key is never in the repository.
+1. **AcoustID** (`docs/release-checklist.md` item 1): update the application registration to 0.9.0 *before* shipping, so lookups made by 0.9.0 are accepted. The application key is not a secret (D221) and is added when the installer is built.
 2. **MusicBrainz:** the User-Agent carries the version (`MediaVerseStudio/0.9.0 (contact address)`); the contact address is set in Settings, never in the program.
 3. **gnudb:** the registered application name and version (`docs/gnudb-registration.md`).
 4. **LRCLIB:** the user agent string (polite pace stays).

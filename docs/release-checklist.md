@@ -13,7 +13,11 @@ Steps to do whenever the program's version number changes (`version` under `[wor
    and non-commercial terms, and the gnudb application-registration requirement.
 3. Run every test suite: `cargo test --workspace`, and in `web/app`
    `npm test` and `npm run test:electron`.
-4. **Credentials stay out of the source.** The project's AcoustID application key (it identifies the program and is meant to ship with it) is compiled into the released program at build time: 	ools\make-installer.ps1 reads it from MEDIAVERSE_ACOUSTID_KEY or from the private file %USERPROFILE%\.mediaverse\acoustid-key.txt, never from the repository. A build made from the source without it starts with no key and the Settings page asks. Personal keys (Discogs, TheAudioDB, Fanart.tv) and MusicBrainz contact details are entered by the user in Settings. Check `git grep` for the key before publishing.
+4. **Keys.** The project's AcoustID application key is **not a secret** (D221): it identifies the program and is meant to
+   be built into it. Make sure the release has it: `tools\make-installer.ps1` reads it from `MEDIAVERSE_ACOUSTID_KEY` or
+   `%USERPROFILE%\.mediaverse\acoustid-key.txt` and says which it did. Without it the program starts with no key and the
+   Settings page asks. People's own keys (the AcoustID user API key, Discogs, TheAudioDB, Fanart.tv) and MusicBrainz
+   contact details are secrets or private: they are entered in Settings and never go into the source or a build.
 5. Published binaries need their corresponding source, patches, build instructions and notices
    (`third_party/README.md`).
 6. **Personal data check.** Run `pwsh tools/check-before-public.ps1` (it automates most of this; see also GitHub issue #3). Before the repository is made public or a build is shared: confirm the

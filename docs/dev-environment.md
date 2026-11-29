@@ -163,10 +163,12 @@ Move these by a USB drive or an encrypted copy, never through the repository, ch
    Certificate Manager can export them).
 2. **The Android debug keystore**, if you want updates to install over the phone's current app (`%USERPROFILE%\.android\debug.keystore`); otherwise uninstall and
    reinstall once.
-3. **The service keys:** the AcoustID application key, the Discogs token and the photo-service keys (TheAudioDB, Fanart.tv) are saved in
-   `%APPDATA%\MediaVerse Studio\metadata-settings.json` (checked on 2026-11-19: this file holds them, plus the project contact address and the gnudb and MusicBrainz
-   settings). Copying that one file carries them across; otherwise re-enter them in Settings. Registrations: `docs/release-checklist.md` (AcoustID, updated on
-   every version bump) and `docs/gnudb-registration.md`. Keys never live in the repository.
+3. **Your own service keys:** the Discogs token and the photo-service keys (TheAudioDB, Fanart.tv) are saved in
+   `%APPDATA%\MediaVerse Studio\metadata-settings.json`, with the contact address and the gnudb and MusicBrainz settings.
+   Copying that one file carries them across; otherwise re-enter them in Settings. Registrations:
+   `docs/release-checklist.md` (AcoustID, updated on every version bump) and `docs/gnudb-registration.md`. These keys never
+   live in the repository. The AcoustID **application** key is not a secret (D221); copy
+   `%USERPROFILE%\.mediaverse\acoustid-key.txt` so that builds include it.
 4. **The app's data folder `%APPDATA%\MediaVerse Studio`** (library database `library.sqlite`, the lyrics review store, Lyric AI results, play history, playlists,
    settings, TV pairing in `library-share.json`). The TVs and phone are paired with this PC's key; copying the folder keeps the pairings, starting empty means
    pairing again.

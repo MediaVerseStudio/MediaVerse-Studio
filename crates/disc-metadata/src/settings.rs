@@ -148,7 +148,7 @@ pub struct GracenoteSettings {
 
 /// AcoustID identifies a recording from its audio fingerprint. The application key identifies this
 /// program to the service (it is not a personal key); free for non-commercial use, 3 requests per
-/// second at most. Settings only for now: fingerprinting is not built yet (ADR 0006).
+/// second at most.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct AcoustIdSettings {
@@ -158,9 +158,9 @@ pub struct AcoustIdSettings {
     pub min_interval_ms: u64,
 }
 
-/// The project's AcoustID application key, when the build was given one (`MEDIAVERSE_ACOUSTID_KEY` in the environment of the build). An application key identifies
-/// the program to AcoustID and is meant to ship with it, but it is kept out of the public source: the packager supplies it at build time
-/// (`tools/make-installer.ps1` reads it from a private file). A build without it, such as one made from the source, starts with no key and the Settings page asks.
+/// The project's AcoustID application key, when the build was given one (`MEDIAVERSE_ACOUSTID_KEY` in the environment of the build). It is not a secret: it
+/// identifies the program to AcoustID and is meant to be built into it (D221). The packager supplies it when building (`tools/make-installer.ps1`); a build
+/// without it starts with no key and the Settings page asks. It is not an AcoustID user API key, which belongs to a person and is only needed to submit.
 pub const BUILT_IN_ACOUSTID_KEY: &str = match option_env!("MEDIAVERSE_ACOUSTID_KEY") {
     Some(key) => key,
     None => "",
