@@ -65,6 +65,12 @@ true before it is done. Items marked **(owner)** need a decision or an approval 
 - TV and casting: the Den TV "no capability tags" test; the Living Room Amp; PC casting to the S95Fs; gapless casting; PC cast volume, seek, shuffle, repeat.
 - **(owner)** Publish the MediaVerse Google Cast receiver (small fee, Google account) so any Cast device gets the lyrics page; later the Samsung and Google Play stores.
 
+- **Full volume control for TVs with external speakers (owner, 2026-11-28, D219; wishlist):** a Google Cast TV that plays
+  through a stereo or soundbar can report a "fixed" volume; the apps then only turn the music stream down from the level
+  the TV is set to (the owner saw a similar limit casting from the YouTube app). Wanted: up and down on the real volume.
+  Ideas, untested: the MediaVerse TV app calling Samsung's volume up and down (its documentation says nothing about
+  external speakers); a TV's network remote-control protocol (needs the owner's approval first); the same check on a
+  Google TV with a soundbar.
 - **New-user setup wizard (owner, 2026-11-26, extended 2026-11-28, D218; later):** plan in [`setup-wizard.md`](setup-wizard.md). On Windows, in order:
   language (English UK and US as the first choices), library type (this computer only, or networked), music folder, Jellyfin (connect, skip, or its setup
   guide), highlight and background colors, optional AI downloads each explained in one line. On the phone: the library, then find a Jellyfin server on the
