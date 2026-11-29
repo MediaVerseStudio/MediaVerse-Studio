@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { castQuery, createFramer, decodeMessage, devicesFrom, encodeMessage, encodeName, frame, parseAnswer, NS } = require("./googlecast");
+const { castQuery, createGoogleCast, createFramer, decodeMessage, devicesFrom, encodeMessage, encodeName, frame, parseAnswer, NS } = require("./googlecast");
 
 test("a Cast message reads back as written, and messages split across chunks are framed", () => {
   const bytes = encodeMessage({ destination: "web-5", namespace: NS.media, data: { type: "LOAD", requestId: 7, title: "Ünïcode ♪" } });
@@ -52,4 +52,49 @@ test("the mDNS question, and devices read from an answer", () => {
   assert.equal(records[3].name, "077570.local", "a compressed name is followed");
   assert.deepEqual(devicesFrom(records, "192.168.68.75"), [{ id: "cast:0123456789ab", name: "Den TV", model: "Smart TV Pro", host: "192.168.68.75", port: 8009 }]);
   assert.deepEqual(devicesFrom(records.slice(0, 3), "8.8.8.8"), [], "only home-network devices");
+});
+
+/** A stand-in Cast device that records what it is asked. */
+function standIn(controlType) {
+  const sent = [];
+  let stream = { level: 1, muted: false };
+  const connection = {
+    closed: false,
+    listeners: new Set(),
+    connectedTo: new Set(),
+    sendTo() {},
+    close() {},
+    async request(destination, namespace, data) {
+      sent.push({ namespace, ...data });
+      if (namespace === NS.receiver) return { status: { volume: { controlType, level: 0.4, muted: false }, applications: [{ appId: "0E81A85C", transportId: "web-1", sessionId: "s" }] } };
+      if (data.type === "SET_VOLUME") stream = data.volume;
+      return { status: [{ mediaSessionId: 1, playerState: "PLAYING", currentTime: 0, volume: stream }] };
+    },
+  };
+  const cast = createGoogleCast({ open: async () => connection });
+  cast.add({ id: "tv", name: "TV", host: "192.168.1.9", port: 8009 });
+  const volumes = (namespace) => sent.filter((m) => m.namespace === namespace && m.type === "SET_VOLUME").map((m) => m.volume.level);
+  return { cast, volumes };
+}
+const SONG = { url: "http://192.168.1.5/a.mp3", mime: "audio/mpeg", title: "Song" };
+
+test("a device with a fixed volume gets the music stream's level, kept for the next song", async () => {
+  const { cast, volumes } = standIn("fixed");
+  await cast.limitVolume("tv", 0.2);
+  await cast.load("tv", SONG);
+  assert.equal((await cast.status("tv")).volume, 1);
+  await cast.setVolume("tv", 0.3);
+  await cast.load("tv", SONG);
+  assert.deepEqual(volumes(NS.media), [0.3, 0.3]);
+  assert.deepEqual(volumes(NS.receiver), [], "its own volume is left alone");
+});
+
+test("a device with an adjustable volume is limited and set by its own volume", async () => {
+  const { cast, volumes } = standIn("master");
+  await cast.limitVolume("tv", 0.2);
+  await cast.load("tv", SONG);
+  assert.equal((await cast.status("tv")).volume, 0.4);
+  await cast.setVolume("tv", 0.3);
+  assert.deepEqual(volumes(NS.receiver), [0.2, 0.3]);
+  assert.deepEqual(volumes(NS.media), []);
 });

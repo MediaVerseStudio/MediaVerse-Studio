@@ -153,10 +153,17 @@ class CastSession(val host: String, val port: Int) : CastTarget {
     private var polls = 0
     @Volatile private var deviceVolume = -1.0
 
+    /**
+     * Some devices say their volume is "fixed" (a TV that plays through a stereo or soundbar): setting it does nothing,
+     * so the volume controls then set the level of the music stream, which can only be quieter than the stereo is set.
+     */
+    @Volatile private var fixed = false
+
     /** The device volume from the receiver status (not the media stream volume, which TVs leave at 1). */
     private fun readDeviceVolume(c: CastConnection): Double = runCatching {
         val v = c.request("receiver-0", CastConnection.NS_RECEIVER, JSONObject().put("type", "GET_STATUS")).optJSONObject("status")?.optJSONObject("volume") ?: return -1.0
         Log.i(CastConnection.TAG, "device volume: $v")
+        fixed = v.optString("controlType") == "fixed"
         if (v.optBoolean("muted", false)) 0.0 else v.optDouble("level", -1.0)
     }.getOrDefault(-1.0)
 
@@ -243,6 +250,7 @@ class CastSession(val host: String, val port: Int) : CastTarget {
                 )
                 reply.optJSONArray("status")?.optJSONObject(0)?.optInt("mediaSessionId", 0)?.takeIf { it != 0 }?.let { mediaSessionId = it }
                 queueActive = true
+                keepStream()
                 return
             } catch (error: IOException) {
                 // Only a refusal means "no queues here"; a lost connection or a slow device is the caller's to handle.
@@ -256,6 +264,19 @@ class CastSession(val host: String, val port: Int) : CastTarget {
             JSONObject().put("type", "LOAD").put("autoplay", true).put("currentTime", maxOf(0.0, startSeconds)).put("media", mediaJson(song)), 30_000,
         )
         reply.optJSONArray("status")?.optJSONObject(0)?.optInt("mediaSessionId", 0)?.takeIf { it != 0 }?.let { mediaSessionId = it }
+        keepStream()
+    }
+
+    private fun setStream(level: Double) {
+        media(JSONObject().put("type", "SET_VOLUME").put("volume", JSONObject().put("level", level).put("muted", false)))
+        Log.i(CastConnection.TAG, "set stream volume $level")
+    }
+
+    /** A newly loaded song gets the stream level chosen during this cast. */
+    private fun keepStream() {
+        val level = chosenStream[host] ?: return
+        // Only a fixed-volume device has one, and a new session may not have asked about its volume yet.
+        runCatching { setStream(level) }.onFailure { Log.i(CastConnection.TAG, "$host: volume: ${it.message}") }
     }
 
     override fun preloadNext(song: CastSong) {
@@ -294,7 +315,13 @@ class CastSession(val host: String, val port: Int) : CastTarget {
         }
         val media = now.optJSONObject("media")
         if (polls++ % 4 == 0) deviceVolume = readDeviceVolume(c)
-        val volume = if (deviceVolume >= 0) deviceVolume else -1.0
+        val stream = now.optJSONObject("volume")
+        val volume = when {
+            !fixed -> if (deviceVolume >= 0) deviceVolume else -1.0
+            stream == null -> -1.0
+            stream.optBoolean("muted", false) -> 0.0
+            else -> stream.optDouble("level", -1.0)
+        }
         return CastStatus(state, now.optDouble("currentTime", 0.0), media?.optDouble("duration", 0.0) ?: 0.0, now.optString("idleReason") == "FINISHED", media?.optString("contentId").orEmpty(), volume, now.optInt("currentItemId", 0))
     }
 
@@ -302,6 +329,11 @@ class CastSession(val host: String, val port: Int) : CastTarget {
     override fun setVolume(level: Double) {
         val c = connected()
         launched()
+        if (fixed) {
+            setStream(level.coerceIn(0.0, 1.0))
+            chosenStream[host] = level.coerceIn(0.0, 1.0)
+            return
+        }
         val reply = c.request("receiver-0", CastConnection.NS_RECEIVER, JSONObject().put("type", "SET_VOLUME").put("volume", JSONObject().put("level", level.coerceIn(0.0, 1.0)).put("muted", false)))
         Log.i(CastConnection.TAG, "set volume ${level.coerceIn(0.0, 1.0)} -> ${reply.optJSONObject("status")?.optJSONObject("volume")}")
         deviceVolume = level.coerceIn(0.0, 1.0) // or the next status would report the level from before
@@ -311,11 +343,14 @@ class CastSession(val host: String, val port: Int) : CastTarget {
         val c = connected()
         val now = c.request("receiver-0", CastConnection.NS_RECEIVER, JSONObject().put("type", "GET_STATUS")).optJSONObject("status")?.optJSONObject("volume") ?: return
         Log.i(CastConnection.TAG, "device volume $now, starting limit $max")
-        if (now.optDouble("level", 0.0) > max) c.request("receiver-0", CastConnection.NS_RECEIVER, JSONObject().put("type", "SET_VOLUME").put("volume", JSONObject().put("level", max)))
+        fixed = now.optString("controlType") == "fixed"
+        // A fixed volume cannot be limited, and the stream starts at the level the stereo is set to.
+        if (!fixed && now.optDouble("level", 0.0) > max) c.request("receiver-0", CastConnection.NS_RECEIVER, JSONObject().put("type", "SET_VOLUME").put("volume", JSONObject().put("level", max)))
     }
 
     /** Stops the song and closes the player, so the TV goes back to what it showed before. Never starts a player. */
     override fun stop() {
+        chosenStream.remove(host) // the next cast starts at the full stream level
         val c = runCatching { connected() }.getOrNull() ?: return
         val transport = transportId
         val media = mediaSessionId
@@ -337,5 +372,7 @@ class CastSession(val host: String, val port: Int) : CastTarget {
         const val DEFAULT_RECEIVER = "CC1AD845"
         /** The MediaVerse Studio receiver (registered 2026-11-06). */
         const val MEDIAVERSE_RECEIVER = "0E81A85C"
+        /** Stream levels chosen during a cast, by device address: new songs on the same device keep them. */
+        private val chosenStream = java.util.concurrent.ConcurrentHashMap<String, Double>()
     }
 }
