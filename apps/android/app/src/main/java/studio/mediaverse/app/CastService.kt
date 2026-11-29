@@ -71,8 +71,12 @@ class CastService : Service() {
     private fun startVolumeSession() {
         startSilence()
         if (remote != null) return
-        val volume = object : VolumeProvider(VOLUME_CONTROL_ABSOLUTE, 100, Math.round((CastHub.activeVolume() ?: 0.3) * 100).toInt()) {
+        val shown = CastHub.activeVolume()?.let { Math.round(it * 100).toInt() } ?: CastVolume.UNKNOWN_SHOWN
+        val volume = object : VolumeProvider(VOLUME_CONTROL_ABSOLUTE, 100, shown) {
+            private var pressedAt = -CastVolume.RUN_MS
+
             override fun onSetVolumeTo(volume: Int) {
+                if (CastHub.activeVolume() == null) return // the device has not said its level yet
                 android.util.Log.i(CastConnection.TAG, "phone volume key: set to $volume")
                 currentVolume = volume.coerceIn(0, 100)
                 CastHub.setActiveVolume(currentVolume / 100.0)
@@ -80,8 +84,10 @@ class CastService : Service() {
 
             override fun onAdjustVolume(direction: Int) {
                 android.util.Log.i(CastConnection.TAG, "phone volume key: adjust $direction")
-                if (direction == 0) return
-                onSetVolumeTo(currentVolume + if (direction > 0) 5 else -5)
+                val now = android.os.SystemClock.elapsedRealtime()
+                val next = CastVolume.afterKey(CastHub.activeVolume(), currentVolume, now - pressedAt, direction) ?: return
+                pressedAt = now
+                onSetVolumeTo(next)
             }
         }
         provider = volume
