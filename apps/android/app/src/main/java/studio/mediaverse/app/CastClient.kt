@@ -150,7 +150,6 @@ class CastSession(val host: String, val port: Int) : CastTarget {
     private var transportId: String? = null
     private var mediaSessionId: Int? = null
     private var appId: String = MEDIAVERSE_RECEIVER
-    private var polls = 0
     @Volatile private var deviceVolume = -1.0
     // Counts the changes made, so a reading that was under way during one is dropped: it may be the old level.
     private var volumeChanges = 0
@@ -162,13 +161,38 @@ class CastSession(val host: String, val port: Int) : CastTarget {
      */
     @Volatile private var fixed = false
 
+    @Volatile private var volumeListener: ((Double) -> Unit)? = null
+    private var loggedVolume = ""
+
+    override fun listenVolume(heard: (Double) -> Unit) { volumeListener = heard }
+
+    /** The level in a receiver volume status (0 when muted), or -1; also notes whether the volume is fixed. */
+    private fun levelOf(v: JSONObject): Double {
+        if (v.toString() != loggedVolume) {
+            loggedVolume = v.toString()
+            Log.i(CastConnection.TAG, "device volume: $v")
+        }
+        fixed = v.optString("controlType") == "fixed"
+        return if (v.optBoolean("muted", false)) 0.0 else v.optDouble("level", -1.0)
+    }
+
     /** The device volume from the receiver status (not the media stream volume, which TVs leave at 1). */
     private fun readDeviceVolume(c: CastConnection): Double = runCatching {
         val v = c.request("receiver-0", CastConnection.NS_RECEIVER, JSONObject().put("type", "GET_STATUS")).optJSONObject("status")?.optJSONObject("volume") ?: return -1.0
-        Log.i(CastConnection.TAG, "device volume: $v")
-        fixed = v.optString("controlType") == "fixed"
-        if (v.optBoolean("muted", false)) 0.0 else v.optDouble("level", -1.0)
+        levelOf(v)
     }.getOrDefault(-1.0)
+
+    /** A receiver status the device sent without being asked: its volume may have been changed there. */
+    private fun volumeSent(data: JSONObject) {
+        if (data.optString("type") != "RECEIVER_STATUS" || data.optInt("requestId", 0) != 0) return
+        val level = levelOf(data.optJSONObject("status")?.optJSONObject("volume") ?: return)
+        if (fixed || level < 0) return // a fixed device's controls follow the music stream instead
+        synchronized(volumeLock) {
+            volumeChanges++
+            deviceVolume = level
+        }
+        volumeListener?.invoke(level)
+    }
 
     @Synchronized
     private fun connected(): CastConnection {
@@ -179,6 +203,7 @@ class CastSession(val host: String, val port: Int) : CastTarget {
         transportId = null
         mediaSessionId = null
         fresh.listeners += { namespace, data ->
+            if (namespace == CastConnection.NS_RECEIVER) volumeSent(data)
             if (namespace == CastConnection.NS_MEDIA && data.optString("type") == "MEDIA_STATUS") {
                 data.optJSONArray("status")?.optJSONObject(0)?.optInt("mediaSessionId", 0)?.takeIf { it != 0 }?.let { mediaSessionId = it }
             }
@@ -317,11 +342,10 @@ class CastSession(val host: String, val port: Int) : CastTarget {
             "PLAYING" -> "PLAYING"; "PAUSED" -> "PAUSED_PLAYBACK"; "BUFFERING" -> "TRANSITIONING"; else -> "STOPPED"
         }
         val media = now.optJSONObject("media")
-        if (polls++ % 4 == 0) {
-            val before = synchronized(volumeLock) { volumeChanges }
-            val reading = readDeviceVolume(c)
-            synchronized(volumeLock) { if (volumeChanges == before) deviceVolume = reading }
-        }
+        // Read every time: the devices answer this in a few milliseconds, and not every one may say when it changes.
+        val before = synchronized(volumeLock) { volumeChanges }
+        val reading = readDeviceVolume(c)
+        synchronized(volumeLock) { if (volumeChanges == before) deviceVolume = reading }
         val stream = now.optJSONObject("volume")
         val volume = when {
             !fixed -> if (deviceVolume >= 0) deviceVolume else -1.0
@@ -349,7 +373,9 @@ class CastSession(val host: String, val port: Int) : CastTarget {
         }
     }
 
+    /** Called only as a new cast starts. */
     override fun limitVolume(max: Double) {
+        chosenStream.remove(host) // an earlier cast that ended by itself may have left its stream level
         val c = connected()
         val now = c.request("receiver-0", CastConnection.NS_RECEIVER, JSONObject().put("type", "GET_STATUS")).optJSONObject("status")?.optJSONObject("volume") ?: return
         Log.i(CastConnection.TAG, "device volume $now, starting limit $max")

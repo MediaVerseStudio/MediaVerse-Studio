@@ -86,7 +86,11 @@ function standIn(controlType) {
       release();
     };
   };
-  return { cast, volumes, sent, hold };
+  /** The device sends its status without being asked. */
+  const push = (level) => {
+    for (const heard of connection.listeners) heard(NS.receiver, { type: "RECEIVER_STATUS", requestId: 0, status: { volume: { controlType, level, muted: false } } });
+  };
+  return { cast, volumes, sent, hold, push };
 }
 const SONG = { url: "http://192.168.1.5/a.mp3", mime: "audio/mpeg", title: "Song" };
 
@@ -115,7 +119,6 @@ test("changing a device's volume is one request, and a reading under way does no
   const { cast, sent, hold } = standIn("master");
   await cast.load("tv", SONG);
   assert.equal((await cast.status("tv")).volume, 0.4);
-  for (let i = 0; i < 3; i++) await cast.status("tv"); // the next one reads the volume again
   const release = hold();
   const reading = cast.status("tv");
   await new Promise((resolve) => setImmediate(resolve));
@@ -125,4 +128,26 @@ test("changing a device's volume is one request, and a reading under way does no
   assert.deepEqual(sent.slice(before).map((m) => m.type), ["SET_VOLUME"]);
   release();
   assert.equal((await reading).volume, 0.1);
+});
+
+test("a volume the device sends unasked counts, and an older reading under way does not replace it", async () => {
+  const { cast, hold, push } = standIn("master");
+  await cast.load("tv", SONG);
+  await cast.status("tv");
+  const release = hold();
+  const reading = cast.status("tv");
+  await new Promise((resolve) => setImmediate(resolve));
+  push(0.7); // turned up with the device's own remote
+  release();
+  assert.equal((await reading).volume, 0.7);
+});
+
+test("a new cast to a fixed-volume device forgets the stream level of one that ended by itself", async () => {
+  const { cast, volumes } = standIn("fixed");
+  await cast.limitVolume("tv", 0.2);
+  await cast.load("tv", SONG);
+  await cast.setVolume("tv", 0.3);
+  await cast.limitVolume("tv", 0.2); // the next cast
+  await cast.load("tv", SONG);
+  assert.deepEqual(volumes(NS.media), [0.3]);
 });

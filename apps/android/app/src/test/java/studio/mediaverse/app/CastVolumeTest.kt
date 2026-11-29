@@ -20,7 +20,19 @@ class CastVolumeTest {
     }
 
     @Test
-    fun keysStepByOneFromTheDevicesOwnLevelAndStayInRange() {
+    fun keysMoveOnePointWhenQuietAndTwoFromTwentyUp() {
+        assertEquals(19, CastVolume.step(18, true))
+        assertEquals(20, CastVolume.step(19, true))
+        assertEquals(22, CastVolume.step(20, true))
+        assertEquals(20, CastVolume.step(22, false))
+        assertEquals(19, CastVolume.step(20, false))
+        assertEquals(19, CastVolume.step(21, false))
+        assertEquals(100, CastVolume.step(99, true))
+        assertEquals(0, CastVolume.step(0, false))
+    }
+
+    @Test
+    fun keysStepFromTheDevicesOwnLevelAndStayInRange() {
         assertTrue(volume.heard(0.08))
         volume.press(1)
         assertEquals(9, percent())
@@ -36,9 +48,9 @@ class CastVolumeTest {
     @Test
     fun oldReadingsDoNotMoveTheLevelWhileItIsBeingChanged() {
         // The owner's test on a TV (2026-11-28): taps going down, each answered late, with old levels heard in between.
-        volume.heard(0.27)
-        var expected = 27
-        var onDevice = 27
+        volume.heard(0.19)
+        var expected = 19
+        var onDevice = 19
         repeat(12) { tap ->
             volume.press(-1)
             expected -= 1
@@ -58,14 +70,14 @@ class CastVolumeTest {
 
     @Test
     fun pressesMadeWhileOneIsOnItsWayAreSentAsOne() {
-        volume.heard(0.30)
+        volume.heard(0.15)
         volume.press(-1)
-        assertEquals(0.29, volume.takeToSend()!!, 0.0001)
+        assertEquals(0.14, volume.takeToSend()!!, 0.0001)
         repeat(3) { volume.press(-1) }
-        assertFalse(volume.heard(0.29))
+        assertFalse(volume.heard(0.14))
         volume.answered(true)
-        assertFalse(volume.heard(0.29)) // one is still waiting
-        assertEquals(0.26, volume.takeToSend()!!, 0.0001)
+        assertFalse(volume.heard(0.14)) // one is still waiting
+        assertEquals(0.11, volume.takeToSend()!!, 0.0001)
         assertNull(volume.takeToSend())
     }
 

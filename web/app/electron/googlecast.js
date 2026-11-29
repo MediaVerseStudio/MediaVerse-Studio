@@ -386,6 +386,8 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
       entry.transportId = null;
       entry.mediaSessionId = null;
       entry.connection.listeners.add((namespace, data) => {
+        // A receiver status sent unasked: the volume may have been changed on the device (its own remote, another app).
+        if (namespace === NS.receiver && data.type === "RECEIVER_STATUS" && !data.requestId && data.status?.volume) takeVolume(entry, data.status.volume, true);
         if (namespace === NS.media && data.type === "MEDIA_STATUS" && data.status?.[0]?.mediaSessionId) entry.mediaSessionId = data.status[0].mediaSessionId;
       });
     }
@@ -436,6 +438,11 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
    * does nothing, so the volume controls then set the level of the music stream, which can only be quieter than the
    * stereo is set.
    */
+  function takeVolume(entry, volume, unasked = false) {
+    entry.fixed = volume.controlType === "fixed";
+    if (unasked) entry.volumeChanges = (entry.volumeChanges ?? 0) + 1; // newer than any reading under way
+    entry.volume = volume.muted ? 0 : (volume.level ?? -1);
+  }
   async function deviceVolume(entry, connection) {
     const volume = (await connection.request("receiver-0", NS.receiver, { type: "GET_STATUS" })).status?.volume;
     if (volume) entry.fixed = volume.controlType === "fixed";
@@ -485,7 +492,6 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
       const transportId = await launched(entry);
       entry.queueActive = false;
       // The volume is read afresh: it may have been changed on the device since it was last asked.
-      entry.polls = 0;
       delete entry.volume;
       if (entry.queueSupported !== false) {
         try {
@@ -549,6 +555,7 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
     /** Turns the device down to `max` (0 to 1) when it is louder; never up, and a muted device stays muted. */
     async limitVolume(id, max) {
       const entry = entryFor(id);
+      delete entry.stream; // called as a new cast starts: an earlier one that ended by itself may have left a level
       const connection = await connected(entry);
       const now = await deviceVolume(entry, connection);
       // A fixed volume cannot be limited, and the stream starts at the level the stereo is set to.
@@ -577,13 +584,12 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
       const reply = await connection.request(transportId, NS.media, { type: "GET_STATUS" });
       const now = reply.status?.[0];
       const state = !now ? "STOPPED" : now.playerState === "PLAYING" ? "PLAYING" : now.playerState === "PAUSED" ? "PAUSED_PLAYBACK" : now.playerState === "BUFFERING" ? "TRANSITIONING" : "STOPPED";
-      // The device volume (not the media stream volume, which TVs leave at 1) is read every fourth time.
-      if ((entry.polls = (entry.polls ?? 0) + 1) % 4 === 1) {
-        const before = entry.volumeChanges;
-        const volume = await deviceVolume(entry, connection).catch(() => null);
-        // A reading that was under way during a change may be the old level.
-        if (volume && entry.volumeChanges === before) entry.volume = volume.muted ? 0 : (volume.level ?? -1);
-      }
+      // The device volume (not the media stream volume, which TVs leave at 1). Read every time: the devices answer in a
+      // few milliseconds, and not every one may say when it changes.
+      const before = entry.volumeChanges;
+      const volume = (await connection.request("receiver-0", NS.receiver, { type: "GET_STATUS" }).catch(() => null))?.status?.volume;
+      // A reading that was under way during a change may be the old level.
+      if (volume && entry.volumeChanges === before) takeVolume(entry, volume);
       return { state, position: now?.currentTime ?? 0, duration: now?.media?.duration ?? 0, uri: now?.media?.contentId ?? "", itemId: now?.currentItemId ?? 0, volume: (entry.fixed ? streamLevel(now) : (entry.volume ?? -1)) };
     },
     close() {

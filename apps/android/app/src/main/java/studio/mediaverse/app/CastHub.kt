@@ -22,6 +22,8 @@ interface CastTarget {
     fun setVolume(level: Double) {}
     /** Turns the device down to [max] when it is louder; never up, and a muted device stays muted. */
     fun limitVolume(max: Double) {}
+    /** [heard] is told the device's volume when the device sends it unasked (changed with its own remote). */
+    fun listenVolume(heard: (Double) -> Unit) {}
     /** True when the device can be told which song follows the one playing, and then starts it by itself (no gap). */
     val canPreload: Boolean get() = false
     /** Tells the device the song that follows the current one. Only called when [canPreload]. */
@@ -240,6 +242,16 @@ object CastHub {
         @Volatile private var lastPosition = 0.0
         @Volatile private var lastDuration = 0.0
         val volume = VolumeState(android.os.SystemClock::elapsedRealtime)
+
+        init {
+            target.listenVolume { level ->
+                if (!stopped && volume.heard(level)) {
+                    remember(level)
+                    state?.let { state = JSONObject(it.toString()).put("volume", level) }
+                    onChange()
+                }
+            }
+        }
         // Gapless: the device was told which song follows (`nextUrl`), and starts it by itself. `itemAtLoad` is the device's
         // own number for the song loaded last (a different number later means it moved on); the links say which song is which.
         @Volatile private var currentUrl = ""

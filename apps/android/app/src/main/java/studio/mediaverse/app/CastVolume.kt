@@ -2,8 +2,14 @@ package studio.mediaverse.app
 
 /** The volume rules for casting to a TV or speaker. */
 object CastVolume {
-    /** One point of the device's own scale, as its remote does: bigger steps are too coarse on a loud speaker. */
-    const val STEP = 1
+    /** Below this percentage a key moves one point, for fine control when quiet; from here up it moves two. */
+    const val FINE_BELOW = 20
+
+    /** The percentage one key press leads to from [percent]: one point up to 20, two above it. */
+    fun step(percent: Int, up: Boolean): Int {
+        val size = if (percent > FINE_BELOW || (up && percent == FINE_BELOW)) 2 else 1
+        return (percent + if (up) size else -size).coerceIn(0, 100)
+    }
     /** Shown by the system's volume panel until the device has said its level. Never sent to the device. */
     const val UNKNOWN_SHOWN = 20
     /** How long after the device has answered a change before what it reports is believed again. */
@@ -35,8 +41,7 @@ class VolumeState(private val clock: () -> Long) {
     @Synchronized
     fun press(direction: Int): Double? {
         if (shown < 0 || direction == 0) return null
-        val percent = Math.round(shown * 100).toInt() + if (direction > 0) CastVolume.STEP else -CastVolume.STEP
-        return choose(percent / 100.0)
+        return choose(CastVolume.step(Math.round(shown * 100).toInt(), direction > 0) / 100.0)
     }
 
     /** A level the person picked, now waiting to be sent. */
