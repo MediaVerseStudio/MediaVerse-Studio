@@ -11,7 +11,7 @@ this file is the newer word: fix the other one.
 | **Goal** | A **public release and a beta test** on Windows, Android and Samsung TVs, then Google TV and Linux, listed in the Microsoft Store, Google Play and Samsung's TV app store (`docs/beta-testing.md`). The repository is planned to go public **very soon** (the owner's wish: this week); the website already invites testers. |
 | **Branches** | `main` = stable and tested, `develop` = the next release being tested, `feat/` and `fix/` branches per issue (D179, `docs/workflow.md`). On 2026-11-23 the owner approved merging `develop` into `main` after testing the builds. |
 | **Installed** | PC: the build of 2026-11-23 17:43 from develop (D180 to D185). Pixel: the build of 15:57 (artist list, square tick boxes). Both Samsung TVs: the build of 2026-11-23 afternoon. |
-| **Version** | `0.9.0` (a beta; 1.0 will mean "ripped and tested by other people"), set everywhere on 2026-11-24 (D196) using `docs/version-bump-checklist.md`; builds are also told apart by the commit shown in Settings > About. The outside registrations (AcoustID first) must be updated to 0.9.0 before a build is shared. |
+| **Version** | `0.9.2` (a beta; 1.0 will mean "ripped and tested by other people"), set on 2026-11-28 (D225) following `docs/version-bump-checklist.md`; builds are also told apart by the commit shown in Settings > About. The outside registrations (AcoustID first) must be updated to 0.9.2 before a build is shared. |
 | **Tests** | `cargo test --workspace`, `npm test` (400+) and `npm run test:electron` (53) pass; `cargo fmt --check` clean. `tools/check-before-public.ps1` ends with "nothing found" (2026-11-23). |
 | **Repository** | Private, organisation `MediaVerseStudio`. Licence GPL-3.0-or-later (D81); name protected by `TRADEMARKS.md`. Website: the public repository `MediaVerseStudio/mediaverse.studio` (GitHub Pages). |
 | **Newest work** | Jellyfin as the shared hub and as the whole PC library (D170, D173), the lyrics editor with playback and AI timing (D172), the player's own controls and in-memory songs (D174), silent-song detection, the re-rip list and a varied lucky reel (D175); none of the newest was yet tried by the owner in the running program (`docs/outstanding.md`). |
@@ -65,8 +65,29 @@ true before it is done. Items marked **(owner)** need a decision or an approval 
 - TV and casting: the Den TV "no capability tags" test; the Living Room Amp; PC casting to the S95Fs; gapless casting; PC cast volume, seek, shuffle, repeat.
 - **(owner)** Publish the MediaVerse Google Cast receiver (small fee, Google account) so any Cast device gets the lyrics page; later the Samsung and Google Play stores.
 
-- **New-user setup wizard (owner, 2026-11-26; later):** on first run, on the PC and the phone, set up the library
-  (music folder), then find a Jellyfin server on the home network if there is one, sign in and choose what to sync.
+- **Full volume control for TVs with external speakers (owner, 2026-11-28, D219; wishlist):** a Google Cast TV that plays
+  through a stereo or soundbar can report a "fixed" volume; the apps then only turn the music stream down from the level
+  the TV is set to (the owner saw a similar limit casting from the YouTube app). Wanted: up and down on the real volume.
+  Ideas, untested: the MediaVerse TV app calling Samsung's volume up and down (its documentation says nothing about
+  external speakers); a TV's network remote-control protocol (needs the owner's approval first); the same check on a
+  Google TV with a soundbar.
+- **AcoustID submissions with the person's own user API key (owner, 2026-11-28, D221; not built):** sending
+  fingerprints back to AcoustID needs a **user API key**, separate from the program's application key. Beside its entry
+  field, a question-mark button explains in a sentence or two what it is for, that it is optional and free, and links to
+  <https://acoustid.org/api-key> (sign in there to get one). The same question-mark pattern as the setup wizard plan.
+
+- **Cast volume, to check on real devices (2026-11-28):** the list under "Not tried on any device" in
+  [`cast-volume-review.md`](cast-volume-review.md); by ear, how the fixed-volume TV's stream level sounds at 25, 50 and
+  75% before any volume curve is chosen.
+
+- **New-user setup wizard (owner, 2026-11-26, extended 2026-11-28, D218; later):** plan in [`setup-wizard.md`](setup-wizard.md). On Windows, in order:
+  language (English UK and US as the first choices), library type (this computer only, or networked), music folder, Jellyfin (connect, skip, or its setup
+  guide), highlight and background colors, optional AI downloads each explained in one line. On the phone: the library, then find a Jellyfin server on the
+  home network if there is one, sign in and choose what to sync.
+- **Shorter wording (owner, 2026-11-28):** short labels everywhere; longer explanations behind **?** icons. File names and paths stay in Settings, each with a
+  suggested default or a short line on where it should point.
+- **Real language selection (owner, 2026-11-28):** English split into en-GB and en-US, then Spanish, Swedish, French, German, Italian and more.
+- **Jellyfin connection wizard (owner, 2026-11-28; after the setup wizard):** can be launched at any time once a server is set up.
 
 ### Step 5: platforms and distribution (see `docs/distribution-plan.md`, `docs/linux-plan.md`)
 - **Windows, two downloads:** without a model, and with the music-lyrics model included; Whisper (about 1.6 GB) stays a separate download.

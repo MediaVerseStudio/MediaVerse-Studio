@@ -128,7 +128,7 @@ fn keep_draft(review: &crate::lyrics_review::LyricsReview, path: &str, result: &
     let key = crate::lyrics_review::key_of(path);
     let mut candidates = vec![json!({
         "id": Value::Null, "track": result["title"], "artist": "Lyric AI draft (from listening)", "album": result["album"], "duration": Value::Null,
-        "plain": result["lrc"].as_str().map(|l| lyric_lines(l).join("\n")), "synced": result["lrc"],
+        "plain": result["lrc"].as_str().map(|l| mediaverse_ripper::lrc::parse(l).plain), "synced": result["lrc"],
         "confidence": result["confidence"], "source": "whisper-draft",
         "other_version": false, "other_artist": false, "length_unknown": false,
     })];

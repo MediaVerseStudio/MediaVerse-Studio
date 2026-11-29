@@ -1842,3 +1842,5 @@ body[data-library="jellyfin"] [data-settings-section="review"] { display: none; 
 .profile-field { display: flex; align-items: center; gap: 0.6rem; }
 .profile-field > span { min-width: 12rem; }
 .profile-field input, .profile-field select { min-width: 16rem; }
+/* A verse break in time-stamped lyrics: space above the line (the blank line itself is never shown or highlighted). */
+.np-lyric-line.np-gap { margin-top: 1.6em; }

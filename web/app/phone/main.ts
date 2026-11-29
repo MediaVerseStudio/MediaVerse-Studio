@@ -37,7 +37,7 @@ import { sendPlays, syncFavorites } from "./profile-sync.ts";
 import { cleanManifest } from "./home-sync.ts";
 import { openProfile, shareFlagLists } from "../src/jellyfin-profiles.ts";
 import { createHomeSync, type PickLevel } from "./home-sync-ui.ts";
-import { currentLine, plainLines, sortedLines, type TrackLyrics } from "../src/lyrics-format.ts";
+import { currentLine, plainLines, shownLines, type ShownLine, type TrackLyrics } from "../src/lyrics-format.ts";
 import { count, LETTERS, letterStarts, playWindow, positionNow, queueInPlayOrder, rowForLetter, songsAndLength, visibleRange } from "./phone-logic.ts";
 
 type Tab = "artists" | "genres" | "albums" | "songs" | "favorites" | "playlists" | "queue" | "settings";
@@ -330,7 +330,7 @@ function onMessage(message: FromApp): void {
     }
     case "lyrics":
       if (message.id === lyricsAsked) {
-        lyricsData = message.lyrics.lines.length ? { ...message.lyrics, lines: sortedLines(message.lyrics.lines) } : message.lyrics;
+        lyricsData = message.lyrics.lines.length ? { ...message.lyrics, lines: shownLines(message.lyrics.lines, message.lyrics.plain) } : message.lyrics;
         lyricsLine = -2;
         renderLyrics();
       }
@@ -1443,7 +1443,7 @@ function renderLyrics(): void {
   if (lyricsData.synced && lyricsData.lines.length) {
     box.classList.remove("is-plain");
     box.replaceChildren(...lyricsData.lines.map((line, index) => {
-      const p = el("p", undefined, line.text || "♪");
+      const p = el("p", (line as ShownLine).gap ? "is-gap" : undefined, line.text);
       p.dataset.index = String(index);
       return p;
     }));
@@ -1564,6 +1564,7 @@ function updateVolume(): void {
   // Cast devices always take volume; a DLNA device only when it has reported one (it has a RenderingControl service).
   const cast = !!onTv && (onTv.id.startsWith("cast:") || (onTv.id.startsWith("dlna:") && level !== undefined));
   row.hidden = !cast;
+  npVolume.disabled = level === undefined; // until the device says its level, a touch could make it suddenly loud
   if (cast && level !== undefined && performance.now() - volumeTouched > 2000) npVolume.value = String(Math.round(level * 100));
 }
 const npFavorite = $<HTMLButtonElement>("#np-favorite");

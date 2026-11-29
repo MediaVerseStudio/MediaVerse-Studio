@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { currentLine, plainLines, sortedLines, sourceLabel } from "./lyrics-format.ts";
+import { currentLine, shownLines, plainLines, sortedLines, sourceLabel } from "./lyrics-format.ts";
 
 const lines = [
   { ms: 1000, text: "one" },
@@ -27,4 +27,13 @@ test("the source is named in words", () => {
   assert.match(sourceLabel("tag"), /tags/);
   assert.match(sourceLabel("lrc_file"), /\.lrc/);
   assert.equal(sourceLabel(null), "");
+});
+
+test("players show only the lines of words, with the verse breaks as space before them", () => {
+  const timed = [{ ms: 1000, text: "one" }, { ms: 2000, text: "" }, { ms: 9000, text: "two" }, { ms: 12_000, text: "\u266a" }, { ms: 20_000, text: "" }];
+  const shown = shownLines(timed);
+  assert.deepEqual(shown.map((l) => [l.text, l.gap]), [["one", false], ["two", true], ["\u266a", false]]);
+  assert.deepEqual([1500, 5000, 30_000].map((ms) => shown[currentLine(shown, ms)]!.text), ["one", "one", "\u266a"], "a blank line is never the current one");
+  assert.deepEqual(shownLines([{ ms: 1000, text: "one" }, { ms: 9000, text: "two" }], "[Verse]\nOne!\n\nTwo").map((l) => l.gap), [false, true], "breaks from the plain words");
+  assert.deepEqual(shownLines(shown), shown, "doing it twice changes nothing");
 });

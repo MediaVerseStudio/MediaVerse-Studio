@@ -90,3 +90,12 @@ test("undo and redo step back through the changes; typing in one line is one ste
   history.record(state);
   assert.equal(history.canRedo, false, "a new change forgets the redo steps");
 });
+
+test("a verse break added or removed never takes or loses a line's time", () => {
+  const added = splitLine(song, { row: 1, col: 0 });
+  assert.deepEqual(words(added.lines), ["Hey ho", "", "Let's go", "Hey ho"]);
+  assert.deepEqual(times(added.lines), [1000, null, 3000, 5000]);
+  const removed = joinWithPrevious(added.lines, 2);
+  assert.deepEqual(words(removed.lines), ["Hey ho", "Let's go", "Hey ho"]);
+  assert.deepEqual(times(removed.lines), [1000, 3000, 5000]);
+});

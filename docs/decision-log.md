@@ -2837,3 +2837,116 @@ in 0.9.0 a song that became available on a device after its playlist had synced 
 playlist at the next sync; a record made by 0.9.0 removes nothing for its first round. "Not now" to the first
 profile question is now remembered. Wi-Fi sync, profiles and the Jellyfin plugin have had little use on real
 devices; the release notes say so. The fix alone is kept on the branch `hotfix/playlist-removal`.
+
+## D217 (2026-11-27): a first Linux test build
+
+The owner asked for a basic Linux build so that a test version can be offered. Built on branch `feat/linux-build`:
+
+- **What it is:** a `.deb` for Ubuntu 24.04 and newer, and the same program as a `.tar.gz` for other distributions (untested). Built on Ubuntu 24.04 so that it runs on
+  that release and later ones.
+- **Changed from the plan (to be confirmed by the owner):** `.deb` and `.tar.gz` come first instead of an AppImage. Both are made with tools Ubuntu already has, so no
+  new packaging tool is added, and the `.deb` can set up Chromium's sandbox properly, which Ubuntu 24.04 restricts. The sandbox stays on. AppImage and Flatpak stay on
+  the plan.
+- **TLS (the open question in `linux-plan.md`, to be confirmed by the owner):** the existing `native-tls` uses the system's OpenSSL on Linux. Nothing new is added to
+  `Cargo.lock` and no cryptography library is shipped.
+- **Left out for now:** the CD helper, LAME and conversion to MP3 (no decoder yet; Symphonia stays the choice, D137), and the Lyric AI and photo reader downloads.
+- **Checked by:** the workflow `Linux test build`, which installs the `.deb` on a clean machine, starts it, imports two generated test tones, reads one through the
+  player, switches sharing on and saves screenshots. This is not a test by a person on a Linux computer.
+
+## D218 (2026-11-28): a setup wizard, shorter wording and real languages
+
+- **Owner:** the first-run wizard goes: language, library type, music folder, Jellyfin, colors, AI downloads. Short, simple text, so experienced people are not
+  slowed down and new people are not lost in technical detail; longer explanations behind **?** icons.
+- **Owner:** file names and paths stay in Settings, with a suggested default or a short line on where each should point.
+- **Owner:** start with a link to Jellyfin's setup guide; consider a connection wizard that can be launched again once a server is set up.
+- **Owner:** the language step comes first from the start, with English (UK and US) as placeholders; Spanish, Swedish, French, German, Italian and more later.
+- Nothing is built. Plan and open points: [`setup-wizard.md`](setup-wizard.md).
+
+## D219 (2026-11-28): cast volume
+
+- **Owner:** a new cast starts at 20% at most, or at the level last used on that device when that was lower. A "low"
+  volume default is 20% or less.
+- Casting controls act on the device's own volume and send nothing until it is known.
+- A device reporting a fixed volume (a TV playing through a stereo) gets the music stream's level instead: only quieter
+  than the TV is set, with no starting limit. Heard working on a Samsung TV with an eARC stereo.
+- **Owner:** that limitation is accepted for now as better than nothing; a better solution stays on the wishlist.
+- **Owner:** build the changes proposed after the research: keys move one point up to 20% and two above; the apps
+  follow changes made on the device. Review notes: [`cast-volume-review.md`](cast-volume-review.md).
+
+## D220 (2026-11-28): tools and packages brought up to date
+
+- **Owner:** keep tools and packages at current releases; update everything except the NVIDIA driver (serious bugs
+  reported in the newest ones), then rebuild and test the apps.
+- In the project: Electron 45.5.0, Vite 8.4, TypeScript 7.0, Gradle 9.9.3, Android Gradle Plugin 9.5.3, Android
+  compile SDK 37.2, and Rust packages within their allowed versions.
+- **Owner (after the licence comparison):** move libcdio to `50b9fad`, libcdio-paranoia to `89b42f2`, and record the
+  MSYS2 libiconv 1.19.1-1 that the CD helper now links. Licence files and notices compared as noted in
+  `third_party/provenance.toml`. **To test:** reading and ripping a real disc.
+- Not moved, waiting for the owner: ONNX Runtime 1.22 (a newer one needs CUDA 13 libraries and code changes) and Rust
+  packages whose newer versions are outside the allowed range (lofty, md-5, notify, rusqlite, ureq, windows).
+
+## D221 (2026-11-28): AcoustID keys; project folder cleanup
+
+- **Owner:** the AcoustID **application key is not a secret**; it is meant to be built into the program. Wording that
+  treated it as secret or private is corrected (this supersedes the "private" and "never in documentation or tests"
+  handling in D11 and D197). How it reaches a build is unchanged: supplied at build time, not in the source.
+- **Owner:** the **user API key**, for submitting to AcoustID, is a different key that belongs to a person. When
+  submissions are built, explain it and link to it from a question-mark button beside its field (`roadmap.md`).
+- Also corrected: the Settings page text, which said lookups by sound were not built and that the key came from the
+  person's own registration.
+- **Owner:** old builds, duplicate installers and the lyric lab's Python environment removed from the project folder;
+  earlier history moved to `MediaVerse\Archive`, with a list of the removed installers and their checksums.
+
+## D222 (2026-11-28): lyric timing highlight jumping to blank lines
+
+- **Owner:** in the timing editor the highlight skipped to blank lines early, also after timing again.
+- **Cause:** downloaded suggestions carry times on blank lines. "Lyric AI: time the lines" re-times only the sung lines, and
+  blank lines show no time, so the old ones stayed, unseen. A sung line the AI could not place also kept its old time even
+  when that no longer fitted, which could save the words out of order.
+- **Fix:** the highlight never rests on a blank line; the AI's run removes old times from blank lines and replaces old
+  times that no longer fit (unplaced lines, section labels). Hand-timed lines are never moved. Checked with the saved
+  suggestions on the owner's PC and simulated AI answers, not with a new run of the AI on audio.
+
+## D223 (2026-11-28): blank lines in lyrics are layout, never timed
+
+- **Owner:** lyrics are essentially poetry. Blank lines visually separate verses and choruses; they are not timed and are
+  invisible to the timing of the song. A music note or a line saying "instrumental" marks a real musical break, and those
+  are fine to time.
+- **Saved in a song:** the plain words (USLT) keep the blank lines; the timed lines (SYLT) never hold one. This also holds
+  for blank lines that arrive with a time stamp (downloaded or imported lyrics). Closes the "not done" item of D168.
+- **Players** (PC, phone, TV) show a verse break as space above the next line; it is never highlighted. Breaks come from
+  the plain words, or from blank timed lines in files written earlier, so those files display correctly unchanged.
+- **Editor:** blank lines open and save without a time; splitting, joining and pasting never give one a time or lose the
+  time of a line of words; pressing "now" on a blank line times the next line of words.
+- **Lyric AI:** the verse breaks of the words it timed are put back into its result. A break marker is not searched for in
+  the singing: it is placed where the line above ends (a hand-set time stays) and does not count in the timing check.
+- **Casting:** blank lines are left out of what is sent. The Cast TV page therefore shows no space between verses until
+  that page (website repository) learns to show it.
+- **Not changed:** no music file is rewritten by this. Files saved earlier by the editor or the Lyric AI may have lost
+  their verse breaks, which cannot be recovered from the file itself. Removing old timed blank lines from files is a
+  separate step for the owner to approve.
+
+## D224 (2026-11-28): a tool to remove the times from blank lines across the library
+
+- **Owner:** asked for a tool in the lyrics review that strips the time stamps from blank lines across the library. After
+  trying a first version (check, 20-song trial, Undo): "I don't care for the undo function, or the listing, it just needs
+  to work."
+- **Where:** Review > Lyrics, "Tidy up · Times on blank lines": one button, a confirmation, progress and Stop.
+- **What is written:** only a song's time-stamped lyrics, without the blank lines. Words, other tags and audio stay.
+- **Left alone:** a song whose verse breaks exist only in its timing, one with more than one set of timed lyrics, and one
+  whose other lines would not come out exactly as before.
+- **Safety:** no Undo button. The old timing is still journalled like other bulk changes to songs.
+- **Checked:** a read-only check of the owner's library (13,852 songs) found 7,058 songs with 15,686 timed blank lines,
+  none to be left alone or unreadable. The first version's 20-song trial and its undo worked on the owner's network
+  library (20 files rewritten, blank-line times back afterwards).
+
+## D225 (2026-11-28): version 0.9.2
+
+- **Owner:** "start 0.9.2", after the merge of the cast volume fixes (D219) and the lyric and update work (D220 to D224).
+- Version numbers raised everywhere the checklist names; the Android `versionCode` is 4.
+- The AcoustID registration constant follows: the owner was asked to change the registration on acoustid.org first.
+- **Owner:** "do what you have to to get the 0.9.2 build published", and put the builds on the phone and both TVs. This
+  approves the pushes, the merges into `develop` and `main`, the tag `v0.9.2`, the GitHub pre-release and the website's
+  download page.
+- A restart test that failed now and then was fixed first (test code only): a dropped `Host` kept its folder watcher.
+- Released without the clean virtual machine installer test and without a person having tried the 0.9.2 builds.

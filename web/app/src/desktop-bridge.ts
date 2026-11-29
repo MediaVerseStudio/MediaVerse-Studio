@@ -106,7 +106,7 @@ type ElectronBridge = {
     castLoad?(id: string, filePath: string, startSeconds: number): Promise<{ ok: boolean; queued?: boolean }>;
     castPreload?(id: string, filePath: string): Promise<{ ok: boolean }>;
     /** `value`: the place in seconds for "seek", the level 0 to 1 for "volume". */
-    castControl?(id: string, action: "play" | "pause" | "stop" | "seek" | "volume", value?: number): Promise<unknown>;
+    castControl?(id: string, action: "play" | "pause" | "stop" | "seek" | "volume" | "limitVolume", value?: number): Promise<unknown>;
     castStatus?(id: string): Promise<CastStatus>;
   };
   invoke<T>(command: string, arguments_: Record<string, unknown> | undefined): Promise<Envelope<T>>;

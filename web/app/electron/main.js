@@ -18,7 +18,7 @@ const { createJellyfinStream, songIdOf } = require("./jellyfin-stream");
 const jellyfin = createJellyfinHelper({ log: (message) => console.warn(message) });
 /** Songs of a Jellyfin server played and cast when the server alone is the library (D173). */
 const jellyfinStream = createJellyfinStream();
-const JELLYFIN_DOWNLOAD_PAGE = "https://jellyfin.org/downloads/windows";
+const JELLYFIN_DOWNLOAD_PAGE = `https://jellyfin.org/downloads/${process.platform === "win32" ? "windows" : "server"}`;
 const { pathToFileURL } = require("node:url");
 const { resolveAllowedAudio, mimeTypeFor } = require("./media-access");
 const { createLibraryShare, parseRange } = require("./library-share");
@@ -186,6 +186,7 @@ const allowedCommands = new Set([
   "delete_playlist",
   "update_track_media",
   "undo_picture_batch",
+  "blank_timing_remove",
   "set_metadata_settings",
   "tag_editor_choices_command",
   "write_track_tags",
@@ -261,7 +262,8 @@ function createWindow() {
     minHeight: Math.min(MIN_SIZE.height, bounds.height),
     show: false,
     // Title bar and taskbar icon (D86). brand/ holds the sources; tools/make-brand-assets.ps1 remakes it.
-    icon: path.join(__dirname, "icon.ico"),
+    // Windows takes the .ico (several sizes); elsewhere an .ico is not read, so the PNG is used.
+    icon: path.join(__dirname, process.platform === "win32" ? "icon.ico" : "icon.png"),
     backgroundColor: "#050404",
     webPreferences: {
       contextIsolation: true,
@@ -342,7 +344,7 @@ function folderDialogTitle(title) {
   return clean || "Choose a folder";
 }
 
-const CHANGES_LIBRARY = new Set(["import_collection", "write_track_tags", "update_track_media", "undo_picture_batch", "rename_artist", "undo_artist_rename", "apply_mb_ids", "undo_mb_ids", "align_album", "undo_album_align", "write_wiki_photos", "apply_tag_repair", "undo_tag_repair", "standardize_id3", "tag_untagged", "convert_to_mp3"]);
+const CHANGES_LIBRARY = new Set(["import_collection", "write_track_tags", "update_track_media", "undo_picture_batch", "blank_timing_remove", "rename_artist", "undo_artist_rename", "apply_mb_ids", "undo_mb_ids", "align_album", "undo_album_align", "write_wiki_photos", "apply_tag_repair", "undo_tag_repair", "standardize_id3", "tag_untagged", "convert_to_mp3"]);
 
 function registerBridge() {
   ipcMain.handle("mediaverse:choose-folder", async (event, title) => {
@@ -531,7 +533,7 @@ function registerBridge() {
     if (String(id).startsWith("cast:")) {
       const found = await sidecar.invoke("track_lyrics", { path: String(filePath) }).catch(() => null);
       if (found && (found.plain || found.lines?.length)) {
-        lyrics = { synced: !!found.synced, lines: (found.lines ?? []).slice(0, 400).map((l) => ({ ms: l.ms, text: String(l.text ?? "").slice(0, 200) })), plain: String(found.plain ?? "").slice(0, 20_000) };
+        lyrics = { synced: !!found.synced, lines: (found.lines ?? []).filter((l) => String(l.text ?? "").trim() !== "").slice(0, 400).map((l) => ({ ms: l.ms, text: String(l.text ?? "").slice(0, 200) })), plain: String(found.plain ?? "").slice(0, 20_000) };
       }
     }
     return { url: link.audio, mime: link.mime, title: track.title, artist: track.artist, album: track.album, cover: link.cover, seconds: (track.length_ms ?? 0) / 1000, lyrics };
@@ -564,6 +566,7 @@ function registerBridge() {
       if (action === "stop") return caster.stop(device);
       if (action === "seek") return caster.seek(device, Number(seconds) || 0);
       if (action === "volume") return caster.setVolume(device, Math.min(1, Math.max(0, Number(seconds) || 0))); // `seconds` carries the level, 0 to 1
+      if (action === "limitVolume") return caster.limitVolume(device, Math.min(1, Math.max(0, Number(seconds) || 0))); // the same, as a ceiling
       throw new Error("Unknown command.");
     }),
   );

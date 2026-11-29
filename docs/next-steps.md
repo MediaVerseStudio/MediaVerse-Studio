@@ -1,6 +1,6 @@
 # Where we stopped (2026-11-20, afternoon)
 
-**`lyric-sync` is merged into `main` (pull request #4, D154); history rewritten to the no-reply address and force-pushed; all of today's work is on `main`.** Hashes in older entries are pre-rewrite; the old history is in `Developer\MediaVerse\repo-backup-before-history-rewrite-2026-11-20.git`.
+**`lyric-sync` is merged into `main` (pull request #4, D154); history rewritten to the no-reply address and force-pushed; all of today's work is on `main`.** Hashes in older entries are pre-rewrite; the old history is in `Developer\MediaVerse\Archive\repo-backup-before-history-rewrite-2026-11-20.git`.
 - **Done today (D150 to D154):** doubtful-line flags recalibrated (D150); owner's answers recorded and the **music-lyrics reader is now the default** (D151); the **library-wide wrong-lyrics check** (D152: Review > Lyrics, new card under Step 2, with a tick box for songs marked instrumental; found and fixed a slice panic in the readers on the way); the **phone's "Pair a TV or speaker" step** (D153, APK built, not installed on the phone, not tried with a TV); merge, rewrite and scrub (D154); `docs/version-bump-checklist.md` (0.1.0 to 0.9.0, including Google and Samsung/Tizen) and `docs/google-play-beta-testing-guide.md`; Whisper and Sylla download design in `docs/lyric-models.md`.
 - **To try on the PC (installed build):** Review > Lyrics > "Check the lyrics already in your songs" (start with the box for instrumental songs both ways); Step 3 pages and Step 2 tick boxes (still not seen on a screen); Settings > Lyrics > Lyric AI should show the music reader chosen.
 - **Open for the owner:** author names in the history (full name; only emails were rewritten); whether to ask GitHub Support to purge `refs/pull/*` or publish a fresh history before going public; removing `lyric-sync` from the remote; whether to put the new phone build on the phone.
@@ -52,7 +52,7 @@ the whole library and **Identify by listening** in Fix tags, titles written with
 - **The second batch is installed** (since the late evening of 2026-11-16; to install a build: close the app, run
   `tools\make-installer.ps1 -SkipSource`, then `dist-installer\MediaVerse-Studio-Setup.exe /Q`, relaunch). The Audio check tab loads (seen
   empty); it has not been run over albums (needs AcoustID), and no real disc has been ripped with naming/ID writing yet.
-- **Lyrics handoff for a new Claude project** (private, outside the repo): `C:\Users\<you>\Developer\MediaVerse\MediaVerse-Lyrics-Sync\` (`HANDOFF.md`
+- **Lyrics handoff for a new Claude project** (private, outside the repo): `C:\Users\<you>\Developer\MediaVerse\Archive\MediaVerse-Lyrics-Sync\` (`HANDOFF.md`
   first, then the two lists and the JSON). 3,647 MP3s missing lyrics (1,958 with stored candidates), 2,853 with untimed lyrics. Four open
   questions for the owner are at the end of `HANDOFF.md`. Never commit or upload that folder (library paths).
   **Result: the owner reported that giving it to another session to confirm/synchronise/find lyrics was completely unsuccessful** (cause
@@ -333,7 +333,8 @@ See `docs/tv-apps.md`. Done: developer-mode research, fixed TV addresses, Tizen 
 ## Standing rules
 
 Ask before every `git push` and before approving third-party components (log in the decision log); never put
-the AcoustID key or a personal email in the repository; downloaded files are untrusted; update the AcoustID
+secret keys or a personal email in the repository (the AcoustID application key is not a secret, D221; it is added when
+building); downloaded files are untrusted; update the AcoustID
 registration with every version change (`docs/release-checklist.md`).
 
 **2026-11-06 morning (D69):** TV app on the bedroom TV: lyrics layout redesigned (small corner cover, two-line
@@ -360,6 +361,7 @@ Committed on `lyric-sync` (**pushed and installed on 2026-11-18**). Read D133 be
 ## Session 2026-11-18 (later): D133 reviewed, built, installed; folders tidied
 - Tests all green (one `drives_mp3` test failed once inside the full-workspace run and passed on 4 reruns: a timing flake, watch for it). Built and installed build `1b450e2`: PC (Setup /Q), phone (`build-android.ps1 -Install`), both S95F TVs (`package-tv.ps1 -SkipBuild -Install <ip>`, one TV per call: the `-Install` list does not accept two addresses at once). **Every TV must be paired again** (Settings > TV > Pair a TV) because the key is no longer in addresses.
 - **Folder layout.** All MediaVerse material lives under `C:\Users\<you>\Developer\MediaVerse\`: `MediaVerse-Studio` (this repo), `mediaverse.studio` (website repo), `Installers`, `MediaVerse-Demo-Library`, `MediaVerse-Lyric-Sync-Lab`, `MediaVerse-Lyrics-Sync`, `rip-test`, `Jellyfin-Test-Server` (was `Developer\tools`; the scheduled task "Jellyfin (MediaVerse test server)" was repointed) and `Reference` (Zune, Windows Media Player, Musicolet and Android Auto pictures). Other projects stay directly in `Developer`.
+- **Folder layout since 2026-11-28 (D221), replacing the line above:** under `Developer\MediaVerse\` are `MediaVerse-Studio-new` (this repo), `mediaverse.studio`, `Installers`, `MediaVerse-Demo-Library`, `MediaVerse-Lyric-Sync-Lab`, `Jellyfin-Test-Server` and `Archive` (the earlier project copy and history, test rips, reference pictures, backups and test helpers; see its `README.md`).
 - **Repo moved (2026-11-18):** after `cargo clean` the repo was copied (robocopy, file and byte counts verified equal) to `Developer\MediaVerse\MediaVerse-Studio`, because a program still held the old folder open and a plain move failed. An empty `Developer\MediaVerse-Studio` folder may remain until that program closes or the PC restarts; delete it then.
 - **Phone server fix (after the D133 review).** D133 moved the key to a header and added media tickets on the computer's share server, but the phone's own server (`ShareServer.kt`) still read `?key=` and its CORS preflight refused `Authorization`, so a TV could not have used a phone's library. `ShareServer.kt` now accepts the key as `Authorization: Bearer` or `X-MediaVerse-Key`, issues and accepts the same media tickets, and allows and exposes the new headers. It compiles; **not yet built into the APK, installed, or tried with a TV.** The phone server has no "Pair a TV" arming step (the computer has one); that is a separate choice.
 

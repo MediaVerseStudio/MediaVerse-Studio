@@ -65,9 +65,10 @@ $fileBad = @($hits | Where-Object { $_ -match '^[^:]+:\d+:(.+)$' } | ForEach-Obj
 if ($fileBad.Count -eq 0) { Ok "no personal-looking addresses in tracked files" }
 foreach ($email in $fileBad) { Finding "a tracked file contains the address $email" }
 
-Write-Host "4. The real keys saved in your settings, searched for in files and history"
+Write-Host "4. Values saved in your settings that do not belong in files or history"
 if (Test-Path $SettingsFile) {
     $settings = Get-Content $SettingsFile -Raw | ConvertFrom-Json
+    # The AcoustID application key is not a secret (D221). It is searched for only because it is added at build time, not kept in the source (D197).
     $secrets = @($settings.acoustid.api_key, $settings.gracenote.client_id, $settings.gracenote.user_id) | Where-Object { $_ -and $_.ToString().Length -ge 6 }
     $contact = $settings.identity.contact
     if ($contact -and $contact -match '@' -and -not (Is-Allowed $contact)) { $secrets += $contact }

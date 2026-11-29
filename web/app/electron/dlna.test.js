@@ -88,6 +88,13 @@ test("a renderer is told to play, pause, seek and asked where it is", async () =
     await dlna.setVolume(device.id, 0.2);
     const set = calls.find((c) => c.action === "SetVolume");
     assert.ok(set && set.url === "/rc" && set.body.includes("<DesiredVolume>20</DesiredVolume>"), "the volume goes to RenderingControl, 0 to 100");
+    const sets = () => calls.filter((c) => c.action === "SetVolume");
+    const before = sets().length;
+    await dlna.limitVolume(device.id, 0.5); // the device says 35: already quieter
+    assert.equal(sets().length, before, "never turned up");
+    await dlna.limitVolume(device.id, 0.2);
+    assert.match(sets().at(-1).body, /<DesiredVolume>20<\/DesiredVolume>/);
+    assert.equal(sets().length, before + 1);
     assert.equal(dlna.canPreload(device.id), false);
     await dlna.pause(device.id);
     assert.equal((await dlna.status(device.id)).state, "PAUSED_PLAYBACK");

@@ -14,7 +14,7 @@ import type { PlaylistStore } from "./playlists";
 import { el } from "./dom";
 import { makeFlipTile, startTurning } from "./cover-flip";
 import { serverLibrary } from "./library-mode";
-import { NO_LYRICS, NO_LYRICS_SERVER, type TrackLyrics, currentLine, plainLines, sortedLines, sourceLabel } from "./lyrics-format";
+import { NO_LYRICS, NO_LYRICS_SERVER, type ShownLine, type TrackLyrics, currentLine, plainLines, shownLines, sourceLabel } from "./lyrics-format";
 import type { PlayableTrack } from "./play-queue";
 import type { Player } from "./player";
 
@@ -136,9 +136,9 @@ export function initNowPlaying(
     // no timing to follow, so they are an ordinary list that the person scrolls.
     lyricsView.classList.toggle("is-plain", !(found.synced && found.lines.length > 0));
     if (found.synced && found.lines.length > 0) {
-      lines = sortedLines(found.lines);
+      lines = shownLines(found.lines, found.plain);
       lines.forEach((line, index) => {
-        const row = el("p", "np-lyric-line", line.text === "" ? "♪" : line.text);
+        const row = el("p", (line as ShownLine).gap ? "np-lyric-line np-gap" : "np-lyric-line", line.text);
         row.dataset.index = String(index);
         row.addEventListener("click", () => player.seek(line.ms / 1000));
         lyricsLines.append(row);

@@ -284,6 +284,7 @@ pub fn judge_song(
     let errors: Vec<(f64, f64)> = if own.len() == aligned.len() {
         own.iter()
             .zip(&aligned)
+            .filter(|(_, a)| !is_break_marker(&a.text))
             .filter_map(|((at, _), a)| Some((*at, a.start? * 1000.0 - at * 1000.0)))
             .collect()
     } else {
@@ -331,7 +332,13 @@ pub fn judge_song(
     result["corroborated"] = json!(corroborated);
     result["verdict"] = json!("timed");
     result["lines"] = lines_json(&finished);
-    result["lrc"] = json!(to_lrc(&finished));
+    result["lrc"] = json!(with_breaks(
+        &to_lrc(&finished),
+        chosen["plain"]
+            .as_str()
+            .or(chosen["synced"].as_str())
+            .unwrap_or("")
+    ));
     // A `*` written by itself could be the aligner's mistake, so a song with a marked line is first looked at by a person.
     result["first_line_stuck"] = json!(super::first_line_stuck(&aligned)); // recorded only (D149)
     result["need"] = json!(
@@ -835,7 +842,7 @@ fn promote(review: &crate::lyrics_review::LyricsReview, key: &str, path: &str, r
         "track": result["identity"]["candidate"]["track"].as_str().map_or_else(|| result["title"].clone(), |t| json!(t)),
         "artist": result["identity"]["candidate"]["artist"].as_str().map_or_else(|| result["artist"].clone(), |a| json!(a)),
         "album": result["album"], "duration": Value::Null,
-        "plain": result["lrc"].as_str().map(|l| lyric_lines(l).join("\n")), "synced": result["lrc"],
+        "plain": result["lrc"].as_str().map(|l| lrc::parse(l).plain), "synced": result["lrc"],
         "confidence": ai_confidence(result), "source": "lyric-ai", "other_version": false, "other_artist": false, "length_unknown": false,
     });
     let mut candidates = vec![picked];

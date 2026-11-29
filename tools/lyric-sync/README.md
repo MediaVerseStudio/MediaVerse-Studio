@@ -7,6 +7,7 @@ song**: results are staged. If it proves itself and the licences allow, it is me
 Started 2026-11-17 (owner: "create a branch build that can be merged back if/when it proves successful and the licensing works out;
 if not, still try it in a personal capacity"). The Python environment and downloaded models live **outside the repo** in
 `C:\Users\<you>\Developer\MediaVerse\MediaVerse-Lyric-Sync-Lab\` (Python 3.12 venv made with `uv`, PyTorch 2.8 + CUDA 12.6 on the RTX 4090).
+The venv (`.venv`) was removed on 2026-11-28 to save space; recreate it from the lab's `requirements-freeze.txt` before running the lab scripts.
 
 ## How it works
 

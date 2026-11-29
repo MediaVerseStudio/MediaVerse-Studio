@@ -28,8 +28,9 @@ $bundle = Join-Path $root "dist-app\installer"
 $out = Join-Path $root "dist-installer"
 $tar = Join-Path $env:SystemRoot "System32\tar.exe"
 
-# The project's AcoustID application key goes into the program at build time, from the environment or from a private file outside the repository
-# (never from the source). Without one the build starts with no key and the Settings page asks (see BUILT_IN_ACOUSTID_KEY in crates/disc-metadata).
+# The project's AcoustID application key is built into the program. It is not a secret (D221): it identifies the program to AcoustID. It is taken from the
+# environment or from %USERPROFILE%\.mediaverse\acoustid-key.txt. Without it the build starts with no key and the Settings page asks (see
+# BUILT_IN_ACOUSTID_KEY in crates/disc-metadata). It is not the AcoustID user API key, which belongs to a person.
 if (-not $env:MEDIAVERSE_ACOUSTID_KEY) {
     $keyFile = Join-Path $env:USERPROFILE ".mediaverse\acoustid-key.txt"
     if (Test-Path $keyFile) { $env:MEDIAVERSE_ACOUSTID_KEY = (Get-Content $keyFile -Raw).Trim() }

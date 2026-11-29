@@ -242,8 +242,10 @@ function createDlna({ log = () => {}, http: send = request, addresses = localAdd
       body: soapBody(service, action, { InstanceID: 0, ...args }),
     });
     if (reply.status !== 200) {
-      const why = tag(reply.body, "errorDescription") || tag(reply.body, "faultstring") || `error ${reply.status}`;
-      throw new Error(`${renderer.name} refused ${action}: ${why}`);
+      const errorCode = tag(reply.body, "errorCode");
+      const why = tag(reply.body, "errorDescription") || tag(reply.body, "faultstring") || `HTTP ${reply.status}`;
+      const detail = errorCode ? ` (UPnP ${errorCode})` : "";
+      throw new Error(`${renderer.name} refused ${action}: ${why}${detail}`);
     }
     return reply.body;
   }
@@ -264,6 +266,12 @@ function createDlna({ log = () => {}, http: send = request, addresses = localAdd
     name: (id) => renderers.get(id)?.name ?? null,
     /** Plays one song: {url, mime, title, artist, album, cover, seconds} from `startSeconds`. */
     async load(id, song, startSeconds = 0) {
+      // The volume is read afresh: it may have been changed on the device since it was last asked.
+      const known = renderers.get(id);
+      if (known) {
+        known.polls = 0;
+        delete known.volume;
+      }
       await act(id, "Stop").catch(() => {}); // some renderers refuse a new song while one plays
       await act(id, "SetAVTransportURI", { CurrentURI: song.url, CurrentURIMetaData: didl(song) });
       await act(id, "Play", { Speed: 1 });
@@ -285,6 +293,16 @@ function createDlna({ log = () => {}, http: send = request, addresses = localAdd
       const percent = Math.round(Math.min(1, Math.max(0, level)) * 100);
       await act(id, "SetVolume", { Channel: "Master", DesiredVolume: percent }, true);
       await act(id, "SetMute", { Channel: "Master", DesiredMute: 0 }, true).catch(() => {});
+      const renderer = renderers.get(id);
+      renderer.volumeChanges = (renderer.volumeChanges ?? 0) + 1;
+      renderer.volume = percent / 100;
+    },
+    /** Turns the device down to `max` (0 to 1) when it is louder; never up, and a muted device stays muted. */
+    async limitVolume(id, max) {
+      if (!renderers.get(id)?.rendering) return;
+      const percent = Math.round(Math.min(1, Math.max(0, max)) * 100);
+      const reading = tag(await act(id, "GetVolume", { Channel: "Master" }, true), "CurrentVolume");
+      if (reading !== null && Number(reading) > percent) await act(id, "SetVolume", { Channel: "Master", DesiredVolume: percent }, true);
     },
     /** {state: "PLAYING" | "PAUSED_PLAYBACK" | "STOPPED" | "TRANSITIONING" | "NO_MEDIA_PRESENT", position, duration, uri}. */
     async status(id) {
@@ -292,9 +310,11 @@ function createDlna({ log = () => {}, http: send = request, addresses = localAdd
       // The volume is read every fourth time (it is a second request, to another service).
       const renderer = renderers.get(id);
       if (renderer?.rendering && (renderer.polls = (renderer.polls ?? 0) + 1) % 4 === 1) {
+        const before = renderer.volumeChanges;
         const reading = tag(await act(id, "GetVolume", { Channel: "Master" }, true).catch(() => ""), "CurrentVolume");
         const muted = tag(await act(id, "GetMute", { Channel: "Master" }, true).catch(() => ""), "CurrentMute") === "1";
-        if (reading !== null && Number.isFinite(Number(reading))) renderer.volume = muted ? 0 : Number(reading) / 100;
+        // A reading that was under way during a change may be the old level.
+        if (renderer.volumeChanges === before && reading !== null && Number.isFinite(Number(reading))) renderer.volume = muted ? 0 : Number(reading) / 100;
       }
       return {
         volume: renderer?.volume ?? -1,

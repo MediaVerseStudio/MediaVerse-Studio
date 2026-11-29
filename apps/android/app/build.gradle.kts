@@ -4,15 +4,19 @@ plugins {
 
 android {
     namespace = "studio.mediaverse.app"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "studio.mediaverse.app"
         // Android 11: MediaStore gives genres, album artists and disc numbers directly.
         minSdk = 30
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.9.1"
+        versionCode = 4
+        versionName = "0.9.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

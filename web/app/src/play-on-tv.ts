@@ -15,6 +15,7 @@ import { el } from "./dom";
 import { setIconButton } from "./icons";
 import type { PlayableTrack } from "./play-queue";
 import type { Player } from "./player";
+import { RemoteVolume, startLimit } from "./remote-volume";
 
 const SEARCH_KEY = "mediaverse.cast.search";
 const SEARCH_EVERY_MS = 2 * 60_000;
@@ -40,8 +41,8 @@ type Casting =
       /** The device's own number for the song it plays (a different one later means it moved on by itself). */
       itemAtLoad: number;
       stoppedPolls: number;
-      /** The device volume, 0 to 1, or -1 when unknown. */
-      volume: number;
+      /** The device's own volume, which the player bar controls while casting. */
+      volume: RemoteVolume;
     };
 
 export function searchAllowed(): boolean {
@@ -114,6 +115,8 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
   function end(): void {
     window.clearTimeout(poll);
     poll = undefined;
+    if (casting?.kind === "dlna") casting.volume.close();
+    player.controls.setRemoteVolume(null);
     casting = null;
     show();
   }
@@ -128,7 +131,7 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
     }
   }
 
-  async function control(id: string, action: "play" | "pause" | "stop" | "seek" | "volume", value?: number): Promise<void> {
+  async function control(id: string, action: "play" | "pause" | "stop" | "seek" | "volume" | "limitVolume", value?: number): Promise<void> {
     try {
       await share!.castControl!(id, action, value);
     } catch (thrown) {
@@ -146,6 +149,24 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
     player.pause();
     show();
     note(`Playing on ${casting.name}. Use the TV button for its controls, or play here to take the music back.`);
+  }
+
+  // The level last heard on each device, which a new cast to it does not exceed (when below the 20% limit).
+  const volumeKey = (id: string) => `mediaverse.castVolume.${id}`;
+  function lastVolume(id: string): number | null {
+    try {
+      const kept = localStorage.getItem(volumeKey(id));
+      return kept === null ? null : Number(kept);
+    } catch {
+      return null;
+    }
+  }
+  function keepVolume(id: string, level: number): void {
+    try {
+      localStorage.setItem(volumeKey(id), String(level));
+    } catch {
+      // the next cast then starts at the usual limit
+    }
   }
 
   // ---- A Google Cast or DLNA TV or speaker: this computer sends the songs and follows the device ----
@@ -214,6 +235,7 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
   async function handOffDlna(device: CastDevice): Promise<void> {
     const view = player.view();
     if (!view.tracks.length) return note("Choose something to play first, then send it to the TV or speaker.");
+    const already = casting?.id === device.id; // new songs on the same device keep the level chosen there
     const target: Dlna = {
       kind: "dlna",
       id: device.id,
@@ -227,12 +249,29 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
       nextIndex: null,
       itemAtLoad: 0,
       stoppedPolls: 0,
-      volume: -1,
+      volume: new RemoteVolume(
+        async (level) => {
+          try {
+            await share!.castControl!(device.id, "volume", level);
+          } catch (thrown) {
+            note(plain(thrown));
+            throw thrown;
+          }
+        },
+        Date.now,
+        (level) => keepVolume(device.id, level),
+      ),
     };
+    if (casting?.kind === "dlna") casting.volume.close();
     casting = target;
+    player.controls.setRemoteVolume(target.volume);
     player.pause();
     show();
-    await playOn(target, target.queue.index, audio.currentTime || 0);
+    const from = audio.currentTime || 0;
+    // Before the first song, so it is never heard louder.
+    if (!already) await control(device.id, "limitVolume", startLimit(lastVolume(device.id)));
+    if (casting !== target) return;
+    await playOn(target, target.queue.index, from);
     schedule(target);
   }
 
@@ -257,7 +296,7 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
       return; // a missed answer; try again next time
     }
     if (casting !== target) return;
-    if (typeof status.volume === "number" && status.volume >= 0) target.volume = status.volume;
+    if (typeof status.volume === "number") target.volume.report(status.volume);
     if (status.state === "PLAYING" || status.state === "PAUSED_PLAYBACK" || status.state === "TRANSITIONING") {
       target.stoppedPolls = 0;
       const item = status.itemId ?? 0;
@@ -289,9 +328,7 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
 
   /** Louder or quieter by a tenth (the device's own volume). */
   function nudgeVolume(target: Dlna, change: number): void {
-    const level = Math.min(1, Math.max(0, (target.volume >= 0 ? target.volume : 0.3) + change));
-    target.volume = level;
-    void control(target.id, "volume", level);
+    target.volume.set(target.volume.level + change);
   }
 
   function skip(target: Dlna, seconds: number): void {
@@ -370,8 +407,8 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
           note(`Repeat ${target.queue.repeat} on ${target.name}.`);
           reloadHere(target);
         } },
-        { label: target.volume >= 0 ? `Louder (now ${Math.round(target.volume * 100)}%)` : "Louder", action: () => nudgeVolume(target, 0.1) },
-        { label: "Quieter", action: () => nudgeVolume(target, -0.1) },
+        { label: target.volume.known ? `Louder (now ${Math.round(target.volume.level * 100)}%)` : "Louder", action: () => nudgeVolume(target, 0.1), disabled: !target.volume.known },
+        { label: "Quieter", action: () => nudgeVolume(target, -0.1), disabled: !target.volume.known },
         "separator",
         { label: "Bring the music back here", action: bringBack },
         { label: `Stop on ${target.name}`, action: () => {

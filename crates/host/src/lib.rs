@@ -1053,6 +1053,17 @@ mod tests {
         fn emit(&self, _event: &str, _payload: Value) {}
     }
 
+    /// Closes a host the way ending the program does: its folder watcher goes and any sync it started finishes.
+    /// Dropping a `Host` does neither, so an earlier one could write to the database a later one is reading.
+    fn close(host: Host) {
+        drop(host.state.watcher.lock().unwrap().take());
+        while host.state.sync_pending.load(Ordering::Acquire)
+            || host.state.sync_requested.load(Ordering::Acquire)
+        {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
     #[test]
     fn a_resync_with_nothing_changed_sends_nothing_and_ids_stay_put() {
         let base = std::env::temp_dir().join(format!("mv-host-incremental-{}", std::process::id()));
@@ -1133,6 +1144,7 @@ mod tests {
                 serde_json::json!({ "root": root.to_string_lossy() }),
             )
             .unwrap_or_else(|e| panic!("{}", e.message));
+            close(host);
         }
         {
             // Started again with nothing changed: every file is already known, so nothing is read or sent.
@@ -1144,6 +1156,7 @@ mod tests {
                     .unwrap_or_else(|e| panic!("{}", e.message))
                     .is_none()
             );
+            close(host);
         }
         // One song changes and one arrives while the program is closed.
         std::fs::write(album.join("02 Two.mp3"), b"second, now longer").unwrap();
@@ -1155,6 +1168,7 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{}", e.message))
                 .expect("the changes were found");
             assert_eq!(changed.snapshot.tracks.len(), 3);
+            close(host);
         }
         // And those are remembered in turn; a song deleted meanwhile leaves the library.
         std::fs::remove_file(album.join("01 One.mp3")).unwrap();
@@ -1166,11 +1180,12 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{}", e.message))
                 .expect("the removal was found");
             assert_eq!(changed.snapshot.tracks.len(), 2);
+            close(host);
         }
         let host =
             Host::open(&data, Arc::new(NoEvents)).unwrap_or_else(|e| panic!("{}", e.message));
         assert_eq!(host.state.known_files.lock().unwrap().len(), 2);
-        drop(host);
+        close(host);
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -1269,11 +1284,20 @@ mod tests {
         );
     }
 
+    /// A path written the Windows way, in this system's own form (`C:\Music` becomes `/C/Music` elsewhere).
+    fn native(path: &str) -> String {
+        if cfg!(windows) {
+            path.to_owned()
+        } else {
+            format!("/{}", path.replace(':', "").replace('\\', "/"))
+        }
+    }
+
     #[test]
     fn suggests_artist_from_a_file_name_when_the_path_has_no_artist_folder() {
         let suggestions = path_suggestions(
-            Path::new(r"C:\Music"),
-            r"C:\Music\Miscellaneous\Alice In Chains - Rotten Apple.mp3",
+            Path::new(&native(r"C:\Music")),
+            &native(r"C:\Music\Miscellaneous\Alice In Chains - Rotten Apple.mp3"),
             "Track 1",
             Some("Unknown artist"),
             None,
@@ -1289,8 +1313,8 @@ mod tests {
     #[test]
     fn suggests_artist_when_the_selected_root_is_an_artist_folder() {
         let suggestions = path_suggestions(
-            Path::new(r"C:\Music\Alice In Chains"),
-            r"C:\Music\Alice In Chains\Dirt\01 Them Bones.mp3",
+            Path::new(&native(r"C:\Music\Alice In Chains")),
+            &native(r"C:\Music\Alice In Chains\Dirt\01 Them Bones.mp3"),
             "Track 1",
             Some("Unknown artist"),
             Some("Unknown album"),
@@ -1305,8 +1329,8 @@ mod tests {
     #[test]
     fn suggests_missing_metadata_from_a_standard_library_path() {
         let suggestions = path_suggestions(
-            Path::new(r"C:\Music"),
-            r"C:\Music\Alice In Chains\Jar Of Flies [EP]\01 Rotten Apple.mp3",
+            Path::new(&native(r"C:\Music")),
+            &native(r"C:\Music\Alice In Chains\Jar Of Flies [EP]\01 Rotten Apple.mp3"),
             "Track 1",
             Some("Unknown artist"),
             Some("Unknown album"),
