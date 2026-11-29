@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aiRequest, takeAiTimes, candidateKind, carryTimes, clearTimes, lineAt, linesOf, nextUntimed, isSectionLabel, nudge, sameSungWords, shiftAll, stamp, stampText, textToSave, timedCount, withoutLabels } from "./lyrics-sync.ts";
+import { aiRequest, isBreakMarker, takeAiTimes, candidateKind, carryTimes, clearTimes, lineAt, linesOf, nextUntimed, isSectionLabel, nudge, sameSungWords, shiftAll, stamp, stampText, textToSave, timedCount, withoutLabels } from "./lyrics-sync.ts";
 
 test("time-stamped lyrics become timed lines; header tags are skipped", () => {
   const lines = linesOf("[ar:Band]\n[00:12.50]First line\n[00:15.2]Second\n[01:02.345][01:30.00]Chorus", "ignored");
@@ -173,4 +173,34 @@ test("an answer that places nothing changes nothing", () => {
 test("clearing the times also forgets which lines were timed by hand", () => {
   const cleared = clearTimes(stamp(linesOf(null, "a a\nb b"), 0, 500));
   assert.deepEqual(cleared, [{ text: "a a", ms: null }, { text: "b b", ms: null }]);
+});
+
+test("blank lines never have a time, wherever they come from", () => {
+  // Downloaded lyrics stamp their blank lines.
+  assert.deepEqual(linesOf("[00:01.00]one\n[00:02.00]\n[00:09.00]two\n[00:20.00]", null), [{ text: "one", ms: 1000 }, { text: "", ms: null }, { text: "two", ms: 9000 }]);
+  // A song timed without them still shows the verse breaks of its plain words.
+  assert.deepEqual(linesOf("[00:01.00]one\n[00:09.00]two", "One\n\nTwo").map((l) => [l.text, l.ms]), [["one", 1000], ["", null], ["two", 9000]]);
+});
+
+test("saving keeps the verse breaks as empty lines without a time", () => {
+  const lines = linesOf("[00:01.00]one\n\n[00:09.00]two", null);
+  assert.deepEqual(textToSave(lines), { text: "[00:01.00]one\n\n[00:09.00]two", synced: true });
+  assert.deepEqual(linesOf(textToSave(lines).text, null), lines, "and they come back when it is opened again");
+});
+
+test("music notes and instrumental lines are timed; other labels and blank lines are not", () => {
+  for (const marker of ["\u266a", "\u266b \u266b", "...", "(Instrumental)", "[Guitar Solo]", "Instrumental break", "(Break)"]) assert.equal(isBreakMarker(marker), true, marker);
+  for (const words of ["", "Break", "Solo", "(Ooh, ooh)", "\u266a la la \u266a", "[Chorus]"]) assert.equal(isBreakMarker(words), false, words);
+  const request = aiRequest(linesOf(null, "[Chorus]\nfirst line\n\n\u266a\n(Instrumental)\nsecond line"));
+  assert.deepEqual(request.lines.map((l) => l.text), ["first line", "\u266a", "(Instrumental)", "second line"]);
+});
+
+test("a song's own timing opens with the verse breaks of its words, and they stay when it is saved and opened again", () => {
+  // As the editor does for a song's own lyrics: timed lines without blank entries, the breaks only in the plain words.
+  const timed = "[00:01.00]one\n[00:09.00]two";
+  const shown = linesOf(timed, "[Verse]\none\n\ntwo").map((l) => l.text).join("\n");
+  assert.equal(shown, "one\n\ntwo");
+  const lines = linesOf(timed, shown);
+  assert.equal(textToSave(lines).text, "[00:01.00]one\n\n[00:09.00]two");
+  assert.equal(sameSungWords(lines, shown), true, "blank lines do not count as changed words");
 });

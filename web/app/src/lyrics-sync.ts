@@ -5,23 +5,45 @@
 /** `mine`: the person timed this line by hand (a tap, now, a nudge). The Lyric AI keeps such a line where it is and times the others around it (D172). */
 export type SyncLine = { text: string; ms: number | null; mine?: boolean };
 
+import { versesBefore } from "./lyrics-format.ts";
+
 const STAMP = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
 
-/** The lines of a candidate: its time-stamped lyrics when it has them, else its plain words without times. */
+/**
+ * The lines of a candidate: its time-stamped lyrics when it has them, else its plain words without times. A blank line separates verses and never has a time,
+ * wherever it came from: a stamped or empty line of the time-stamped text, or a break in the plain words.
+ */
 export function linesOf(synced: string | null, plain: string | null): SyncLine[] {
   if (synced && synced.trim()) {
-    const lines: SyncLine[] = [];
+    const found: { text: string; ms: number }[] = [];
+    let above = 0; // an empty line without a stamp stays after the line above it
     for (const raw of synced.replace(/\r\n?/g, "\n").split("\n")) {
       const stamps = [...raw.matchAll(STAMP)];
-      if (stamps.length === 0) continue; // [ar:…] and similar header tags, or stray text
+      if (stamps.length === 0) {
+        if (raw.trim() === "" && found.length > 0) found.push({ text: "", ms: above });
+        continue; // [ar:…] and similar header tags, or stray text
+      }
       const text = raw.replace(STAMP, "").trim();
-      for (const stamp of stamps) {
+      stamps.forEach((stamp, n) => {
         const fraction = stamp[3] ?? "0";
         const ms = Number(stamp[1]) * 60_000 + Number(stamp[2]) * 1000 + Math.round(Number(`0.${fraction}`) * 1000);
-        lines.push({ text, ms });
+        if (n === 0) above = ms;
+        found.push({ text, ms });
+      });
+    }
+    const timed: { line: SyncLine; gap: boolean }[] = [];
+    let blank = false;
+    for (const line of found.sort((a, b) => a.ms - b.ms)) {
+      if (line.text === "") blank = true;
+      else {
+        timed.push({ line, gap: blank });
+        blank = false;
       }
     }
-    if (lines.length > 0) return lines.sort((a, b) => (a.ms ?? 0) - (b.ms ?? 0));
+    if (timed.length > 0) {
+      const breaks = versesBefore(timed.map((t) => t.line.text), plain);
+      return timed.flatMap(({ line, gap }, i) => (i > 0 && (gap || breaks[i]) ? [{ text: "", ms: null }, line] : [line]));
+    }
   }
   const words = (plain ?? "").replace(/\r\n?/g, "\n").split("\n").map((t) => t.trim());
   while (words.length && words[0] === "") words.shift();
@@ -29,7 +51,7 @@ export function linesOf(synced: string | null, plain: string | null): SyncLine[]
   return words.map((text) => ({ text, ms: null }));
 }
 
-const sung = (line: SyncLine): boolean => line.text !== "";
+const sung = (line: SyncLine): boolean => line.text.trim() !== "";
 
 const LABEL_WORDS = new Set(["chorus", "verse", "bridge", "intro", "outro", "instrumental", "solo", "guitar solo", "refrain", "pre-chorus", "pre chorus", "hook", "interlude", "break"]);
 
@@ -42,6 +64,23 @@ export function isSectionLabel(line: string): boolean {
   if (/^\[.*\]$/.test(t)) return true;
   const inner = /^\((.*)\)$/.exec(t)?.[1] ?? t;
   return LABEL_WORDS.has(inner.trim().replace(/[\d\s:]+$/, "").toLowerCase());
+}
+
+/**
+ * Whether a line marks a break in the singing instead of words: music notes or other signs alone, or a word such as "instrumental" or "(Guitar solo)". Such a
+ * line is timed. The same rule as the Lyric AI's aligner.
+ */
+export function isBreakMarker(line: string): boolean {
+  const t = line.trim();
+  if (t === "") return false;
+  if (!/[\p{L}\p{N}]/u.test(t)) return true;
+  const word = t
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")
+    .replace(/[\d\s:]+$/, "")
+    .toLowerCase();
+  if (["instrumental", "instrumental break", "guitar solo", "interlude"].includes(word)) return true;
+  // Words that could be sung on their own count only when set off by brackets or signs.
+  return ["solo", "break", "music", "music break"].includes(word) && !/^[\p{L}\p{N}]/u.test(t);
 }
 
 /** The words with the section labels taken out (blank lines between verses stay). */
@@ -76,12 +115,12 @@ export function clearTimes(lines: SyncLine[]): SyncLine[] {
   return lines.map(({ text }) => ({ text, ms: null }));
 }
 
-/** What the Lyric AI is asked: the sung lines (not blank, not a section label) with their numbers in `lines`, and which were timed by hand. `all`: ignore the hand timing. */
+/** What the Lyric AI is asked: the sung lines and break markers (not blank lines, not other section labels) with their numbers in `lines`, and which were timed by hand. `all`: ignore the hand timing. */
 export function aiRequest(lines: SyncLine[], all = false): { at: number[]; lines: { text: string; ms: number | null; mine: boolean }[] } {
   const at: number[] = [];
   const sent: { text: string; ms: number | null; mine: boolean }[] = [];
   lines.forEach((line, i) => {
-    if (line.text.trim() === "" || isSectionLabel(line.text)) return;
+    if (line.text.trim() === "" || (isSectionLabel(line.text) && !isBreakMarker(line.text))) return;
     at.push(i);
     sent.push({ text: line.text.trim(), ms: line.ms, mine: !all && line.mine === true && line.ms !== null });
   });
@@ -160,14 +199,23 @@ export function timedCount(lines: SyncLine[]): { timed: number; total: number } 
 }
 
 /**
- * The text to save into the song: .lrc text (in time order, without the blank lines between verses) when every sung
- * line has a time, otherwise the plain words with their verse breaks.
+ * The text to save into the song: .lrc text (in time order) when every sung line has a time, otherwise the plain words. Either way the blank lines between
+ * verses are kept as empty lines without a time: the song's plain words keep them, and they never become timed lines.
  */
 export function textToSave(lines: SyncLine[]): { text: string; synced: boolean } {
   const { timed, total } = timedCount(lines);
   if (total > 0 && timed === total) {
-    const ordered = lines.filter(sung).sort((a, b) => (a.ms ?? 0) - (b.ms ?? 0));
-    return { text: ordered.map((l) => `[${stampText(l.ms ?? 0)}]${l.text}`).join("\n"), synced: true };
+    const rows: { line: SyncLine; gap: boolean }[] = [];
+    let blank = false;
+    for (const line of lines) {
+      if (!sung(line)) blank = true;
+      else {
+        rows.push({ line, gap: blank });
+        blank = false;
+      }
+    }
+    rows.sort((a, b) => (a.line.ms ?? 0) - (b.line.ms ?? 0));
+    return { text: rows.map((r, i) => `${r.gap && i > 0 ? "\n" : ""}[${stampText(r.line.ms ?? 0)}]${r.line.text}`).join("\n"), synced: true };
   }
   return { text: lines.map((l) => l.text).join("\n"), synced: false };
 }

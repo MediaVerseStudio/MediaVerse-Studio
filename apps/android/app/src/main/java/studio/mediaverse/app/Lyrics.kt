@@ -32,7 +32,7 @@ object Lyrics {
          */
         fun toCastJson(): JSONObject = JSONObject()
             .put("synced", synced)
-            .put("lines", JSONArray().also { array -> lines.take(400).forEach { array.put(JSONObject().put("ms", it.ms).put("text", it.text.take(200))) } })
+            .put("lines", JSONArray().also { array -> lines.filter { it.text.isNotBlank() }.take(400).forEach { array.put(JSONObject().put("ms", it.ms).put("text", it.text.take(200))) } })
             .put("plain", (plain ?: "").take(20_000))
     }
 

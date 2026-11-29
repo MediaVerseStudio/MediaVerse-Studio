@@ -2906,3 +2906,22 @@ The owner asked for a basic Linux build so that a test version can be offered. B
 - **Fix:** the highlight never rests on a blank line; the AI's run removes old times from blank lines and replaces old
   times that no longer fit (unplaced lines, section labels). Hand-timed lines are never moved. Checked with the saved
   suggestions on the owner's PC and simulated AI answers, not with a new run of the AI on audio.
+
+## D223 (2026-11-28): blank lines in lyrics are layout, never timed
+
+- **Owner:** lyrics are essentially poetry. Blank lines visually separate verses and choruses; they are not timed and are
+  invisible to the timing of the song. A music note or a line saying "instrumental" marks a real musical break, and those
+  are fine to time.
+- **Saved in a song:** the plain words (USLT) keep the blank lines; the timed lines (SYLT) never hold one. This also holds
+  for blank lines that arrive with a time stamp (downloaded or imported lyrics). Closes the "not done" item of D168.
+- **Players** (PC, phone, TV) show a verse break as space above the next line; it is never highlighted. Breaks come from
+  the plain words, or from blank timed lines in files written earlier, so those files display correctly unchanged.
+- **Editor:** blank lines open and save without a time; splitting, joining and pasting never give one a time or lose the
+  time of a line of words; pressing "now" on a blank line times the next line of words.
+- **Lyric AI:** the verse breaks of the words it timed are put back into its result. A break marker is not searched for in
+  the singing: it is placed where the line above ends (a hand-set time stays) and does not count in the timing check.
+- **Casting:** blank lines are left out of what is sent. The Cast TV page therefore shows no space between verses until
+  that page (website repository) learns to show it.
+- **Not changed:** no music file is rewritten by this. Files saved earlier by the editor or the Lyric AI may have lost
+  their verse breaks, which cannot be recovered from the file itself. Removing old timed blank lines from files is a
+  separate step for the owner to approve.

@@ -532,7 +532,7 @@ function registerBridge() {
     if (String(id).startsWith("cast:")) {
       const found = await sidecar.invoke("track_lyrics", { path: String(filePath) }).catch(() => null);
       if (found && (found.plain || found.lines?.length)) {
-        lyrics = { synced: !!found.synced, lines: (found.lines ?? []).slice(0, 400).map((l) => ({ ms: l.ms, text: String(l.text ?? "").slice(0, 200) })), plain: String(found.plain ?? "").slice(0, 20_000) };
+        lyrics = { synced: !!found.synced, lines: (found.lines ?? []).filter((l) => String(l.text ?? "").trim() !== "").slice(0, 400).map((l) => ({ ms: l.ms, text: String(l.text ?? "").slice(0, 200) })), plain: String(found.plain ?? "").slice(0, 20_000) };
       }
     }
     return { url: link.audio, mime: link.mime, title: track.title, artist: track.artist, album: track.album, cover: link.cover, seconds: (track.length_ms ?? 0) / 1000, lyrics };

@@ -5,7 +5,7 @@ use crate::drives::Drives;
 use crate::helper::Canceller;
 use crate::library_cover::resolve_in_library;
 use mediaverse_host::EventSink;
-use mediaverse_lyric_ai::align::LineTime;
+use mediaverse_lyric_ai::align::{LineTime, is_break_marker};
 use mediaverse_lyric_ai::check::{Fit, to_lrc, verdict};
 use mediaverse_lyric_ai::identity::{FitLimits, Verdict, choose_by_fit};
 use mediaverse_lyric_engine::models::Provider;
@@ -13,6 +13,7 @@ use mediaverse_lyric_engine::pipeline::{
     Engine, EngineConfig, Listening, ReaderModel, model_files,
 };
 use mediaverse_lyric_engine::whisper::{Whisper, WhisperFiles};
+use mediaverse_ripper::lrc::{self, with_breaks};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -498,6 +499,7 @@ pub fn analyse_song(
         let errors: Vec<(f64, f64)> = timed
             .iter()
             .zip(&aligned)
+            .filter(|(_, a)| !is_break_marker(&a.text))
             .filter_map(|((at, _), a)| Some((*at, a.start? * 1000.0 - at * 1000.0)))
             .collect();
         let Some(v) = verdict(&errors) else {
@@ -524,7 +526,7 @@ pub fn analyse_song(
         };
         if matches!(v.fit, Fit::Shifted | Fit::Drifts) {
             result["lines"] = lines_json(&aligned);
-            result["lrc"] = json!(to_lrc(&aligned));
+            result["lrc"] = json!(with_breaks(&to_lrc(&aligned), plain));
         }
         result["need"] = json!(match need {
             Need::Nothing => "nothing",
@@ -535,6 +537,7 @@ pub fn analyse_song(
     }
 
     // 2. words and no timing, or 3. no words at all
+    let mut found_words = String::new();
     let (lines, source, identity_json, words_sure) = if plain.split_whitespace().count() >= 8 {
         let lines = lyric_lines(plain);
         let fit = engine.fit(&listening, plain);
@@ -648,6 +651,11 @@ pub fn analyse_song(
             Verdict::Likely(i, fit) | Verdict::Sure(i, fit) => {
                 let sure = matches!(choice, Verdict::Sure(..));
                 let c = &candidates[i];
+                found_words = c["plain"]
+                    .as_str()
+                    .or(c["synced"].as_str())
+                    .unwrap_or("")
+                    .to_owned();
                 (
                     lyric_lines(&texts[i]),
                     "found",
@@ -670,7 +678,12 @@ pub fn analyse_song(
     }
     result["verdict"] = json!("timed");
     result["lines"] = lines_json(&aligned);
-    result["lrc"] = json!(to_lrc(&aligned));
+    // The verse breaks of the words that were timed go with the timing (they are layout, not timed lines).
+    let words = match source {
+        "file" => plain.to_owned(),
+        _ => found_words,
+    };
+    result["lrc"] = json!(with_breaks(&to_lrc(&aligned), &words));
     let stuck = first_line_stuck(&aligned);
     result["first_line_stuck"] = json!(stuck);
     result["need"] = json!(match decide(words_sure, aligned.len(), flagged) {
@@ -1014,7 +1027,7 @@ impl Drives {
     fn lyric_ai_to_review(&self, path: &str, result: &Value) {
         let candidate = json!({
             "id": result["identity"]["candidate"]["id"], "track": result["title"], "artist": result["artist"], "album": result["album"], "duration": Value::Null,
-            "plain": result["lrc"].as_str().map(|l| lyric_lines(l).join("\n")), "synced": result["lrc"],
+            "plain": result["lrc"].as_str().map(|l| mediaverse_ripper::lrc::parse(l).plain), "synced": result["lrc"],
             "confidence": judge::ai_confidence(result), "source": "lyric-ai", "other_version": false, "other_artist": false, "length_unknown": false,
             "band_words": result["band_words"] == true,
         });

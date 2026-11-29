@@ -31,6 +31,56 @@ export function sortedLines(lines: LyricLine[]): LyricLine[] {
   return [...lines].sort((a, b) => a.ms - b.ms);
 }
 
+/** A time-stamped line as it is shown while a song plays; `gap`: a verse break comes before it. */
+export type ShownLine = LyricLine & { gap?: boolean };
+
+const lineKey = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "") || text.trim();
+
+/**
+ * For each of `texts` (lines of words, in order): whether the plain words have a blank line before it. Lines are matched in order, looking a few ahead, so a label
+ * or a line one copy lacks does not lose the place.
+ */
+export function versesBefore(texts: string[], plain: string | null | undefined): boolean[] {
+  const source: { key: string; gap: boolean }[] = [];
+  let gap = false;
+  for (const line of plainLines(plain ?? "")) {
+    if (line.trim() === "") gap = true;
+    else {
+      source.push({ key: lineKey(line), gap });
+      gap = false;
+    }
+  }
+  let next = 0;
+  return texts.map((text, n) => {
+    const key = lineKey(text);
+    for (let i = next; i < Math.min(source.length, next + 8); i += 1) {
+      if (source[i]!.key !== key) continue;
+      const found = n > 0 && source.slice(next, i + 1).some((line) => line.gap);
+      next = i + 1;
+      return found;
+    }
+    return false;
+  });
+}
+
+/**
+ * The lines a player shows for time-stamped lyrics: only lines of words (and music notes and the like), in time order. A blank line separates verses: it is
+ * shown as space before the next line and is never highlighted (owner, 2026-11-28). The breaks come from blank timed lines and from the plain words.
+ */
+export function shownLines(lines: ShownLine[], plain?: string | null): ShownLine[] {
+  const sung: ShownLine[] = [];
+  let blank = false;
+  for (const line of sortedLines(lines) as ShownLine[]) {
+    if (line.text.trim() === "") blank = true;
+    else {
+      sung.push({ ...line, gap: sung.length > 0 && (blank || line.gap === true) });
+      blank = false;
+    }
+  }
+  const breaks = versesBefore(sung.map((line) => line.text), plain);
+  return sung.map((line, i) => ({ ...line, gap: line.gap === true || breaks[i] === true }));
+}
+
 /** Plain lyrics split into display lines, keeping blank lines between verses. */
 export function plainLines(plain: string): string[] {
   return plain.replace(/\r\n?/g, "\n").split("\n");

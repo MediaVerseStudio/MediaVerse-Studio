@@ -2,7 +2,7 @@
 // with a TV remote. Runs as a Samsung Tizen web app (config.xml in tv/public) and, for testing, in any
 // Chromium window at 1920 x 1080 with the keyboard (arrows, Enter, Escape/Backspace, space).
 
-import { currentLine, plainLines, sortedLines, type TrackLyrics } from "../src/lyrics-format.ts";
+import { currentLine, plainLines, shownLines, type ShownLine, type TrackLyrics } from "../src/lyrics-format.ts";
 import { audioUrl, coverUrl, discover, fetchLibrary, fetchLyrics, fetchPlaylists, type ServerPlaylist, finishPairing, hello, neighbours, postRemoteState, savedConnection, saveConnection, ShareError, startPairing, waitForCommands, type Connection, type Found, type RemoteCommand } from "./api.ts";
 import { readSavedPosition, readSavedQueue, restoreQueue, snapshotQueue, type SavedPosition, type SavedQueue } from "./queue-memory.ts";
 import { allSongs, buildAlbums, buildArtists, buildGenres, buildGuestArtists, clock, indexLetter, searchLibrary, shuffledOrder, type Album, type Artist, type Genre, type ServerTrack } from "./library.ts";
@@ -2394,7 +2394,7 @@ function startTrack(): void {
   window.setTimeout(settle, 5_000); // a slow or silent source: decide without lyrics
   trackLyrics(track)
     .then((found) => {
-      if (nowPlaying()?.id === asked) lyrics = found.lines.length ? { ...found, lines: sortedLines(found.lines) } : found;
+      if (nowPlaying()?.id === asked) lyrics = found.lines.length ? { ...found, lines: shownLines(found.lines, found.plain) } : found;
     })
     .catch(() => undefined)
     .finally(settle);
@@ -2819,9 +2819,10 @@ function renderLyrics(): void {
   box.append(inner);
   if (!lyrics || !has) return;
   if (lyrics.synced && lyrics.lines.length) {
-    for (const line of lyrics.lines) {
+    for (const line of lyrics.lines as ShownLine[]) {
       const p = document.createElement("p");
-      p.textContent = line.text || "♪";
+      if (line.gap) p.className = "is-gap";
+      p.textContent = line.text;
       inner.append(p);
       lyricLines.push(p);
     }

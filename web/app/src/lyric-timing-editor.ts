@@ -290,8 +290,11 @@ export function createTimingEditor(options: TimingEditorOptions): TimingEditor {
       const ms = options.nowMs();
       const row = caretNow().row;
       if (ms === null || !lines[row]) return;
-      stampRow(row, ms);
-      const next = lines.findIndex((l, i) => i > row && l.text !== "");
+      // A blank line separates verses and is never timed: the time goes to the next line of words.
+      const target = lines.findIndex((l, i) => i >= row && l.text.trim() !== "");
+      if (target < 0) return;
+      stampRow(target, ms);
+      const next = lines.findIndex((l, i) => i > target && l.text.trim() !== "");
       if (next >= 0) setCaret({ row: next, col: 0 });
     }
   });
