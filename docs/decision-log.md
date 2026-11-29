@@ -2879,8 +2879,8 @@ The owner asked for a basic Linux build so that a test version can be offered. B
   reported in the newest ones), then rebuild and test the apps.
 - In the project: Electron 45.5.0, Vite 8.4, TypeScript 7.0, Gradle 9.9.3, Android Gradle Plugin 9.5.3, Android
   compile SDK 37.2, and Rust packages within their allowed versions.
-- Not moved, waiting for the owner: ONNX Runtime 1.22 (a newer one needs CUDA 13 libraries and code changes), the
-  libcdio and libcdio-paranoia pins, and Rust packages whose newer versions are outside the allowed range (lofty, md-5,
-  notify, rusqlite, ureq, windows).
-- **Before the next release:** `third_party/provenance.toml` and the source bundle still name libiconv 1.19-1, while a
-  CD helper built on an updated MSYS2 links 1.19.1-1.
+- **Owner (after the licence comparison):** move libcdio to `50b9fad`, libcdio-paranoia to `89b42f2`, and record the
+  MSYS2 libiconv 1.19.1-1 that the CD helper now links. Licence files and notices compared as noted in
+  `third_party/provenance.toml`. **To test:** reading and ripping a real disc.
+- Not moved, waiting for the owner: ONNX Runtime 1.22 (a newer one needs CUDA 13 libraries and code changes) and Rust
+  packages whose newer versions are outside the allowed range (lofty, md-5, notify, rusqlite, ureq, windows).

@@ -81,9 +81,9 @@ needed by these scripts.)
 Sources are **not** in git (`third_party/source/` is ignored). Download only the archives named in `third_party/provenance.toml` and check their SHA-256 with
 `tools\verify-native-source.ps1`:
 
-- `libcdio-68ea374f83d5e63122168e4e182b15ba10e0d2eb.tar.gz`
-- `libcdio-paranoia-384f4dac7e211cce67a14f3df53fc596965b6c94.tar.gz`
-- `mingw-w64-libiconv-1.19-1.src.tar.zst` (the source for the GPL notice; the MSYS2 package source)
+- `libcdio-50b9fad33cb64d788413c50a02872b02e0c0bf02.tar.gz`
+- `libcdio-paranoia-89b42f2b0225ce20ac325a3c14b298bb5af6f79c.tar.gz`
+- `mingw-w64-libiconv-1.19.1-1.src.tar.zst` (the source for the GPL notice; the MSYS2 package source)
 - `lame-4.0.tar.gz` (SHA-256 `3DF5124D5AD3A98312FFD7BA6A9B36230E4F8A3E66D3CE0F425E336C32D216EB`)
 
 Then, from the repository root:

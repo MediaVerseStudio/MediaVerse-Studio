@@ -11,8 +11,8 @@ set -euo pipefail
 ROOT=$(pwd)
 SRC=$ROOT/third_party/source
 B=$ROOT/third_party/build/libcdio-native
-CDIO_REV=68ea374f83d5e63122168e4e182b15ba10e0d2eb
-PARANOIA_REV=384f4dac7e211cce67a14f3df53fc596965b6c94
+CDIO_REV=50b9fad33cb64d788413c50a02872b02e0c0bf02
+PARANOIA_REV=89b42f2b0225ce20ac325a3c14b298bb5af6f79c
 
 rm -rf "$B"; mkdir -p "$B/src/libcdio" "$B/src/libcdio-paranoia" "$B/prefix"
 P=$(cd "$B/prefix" && pwd)
