@@ -2939,3 +2939,10 @@ The owner asked for a basic Linux build so that a test version can be offered. B
 - **Checked:** a read-only check of the owner's library (13,852 songs) found 7,058 songs with 15,686 timed blank lines,
   none to be left alone or unreadable. The first version's 20-song trial and its undo worked on the owner's network
   library (20 files rewritten, blank-line times back afterwards).
+
+## D225 (2026-11-28): version 0.9.2
+
+- **Owner:** "start 0.9.2", after the merge of the cast volume fixes (D219) and the lyric and update work (D220 to D224).
+- Version numbers raised everywhere the checklist names; the Android `versionCode` is 4.
+- The AcoustID registration constant follows: the owner was asked to change the registration on acoustid.org first.
+- `main`, the tag and the GitHub release wait for the owner's yes.
