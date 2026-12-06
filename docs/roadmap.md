@@ -10,6 +10,47 @@ D225; the local checkout has a `develop` branch. References below to a private r
 go-live or pre-release steps are historical snapshots, not current instructions to repeat them. Verify live
 GitHub settings and release status before relying on them.
 
+## Current investigation priorities (owner, 2026-12-06)
+
+Use these as context for relevant work, not as a requirement to interrupt a different task. Establish a
+baseline, investigate the actual platform and signal path, compare alternatives, and record what was measured
+and what still needs real-device testing. Do not assume a framework or a single cause is at fault.
+
+1. **Android Auto audio quality.** The owner hears occasional fuzzy glitches or minor clipping in the car.
+   The phone's native Media3/ExoPlayer service handles playback (`apps/android/.../PlaybackService.kt`), and
+   Android's per-output equalizer can affect the player (`OutputEq.kt`); Electron is not the car's playback
+   engine. Reproduce safely while parked or with a passenger, noting app version, phone/Android version,
+   connection route (wired or wireless), song format and where in the song it happens. Compare the same
+   locally stored track on the phone and in the car, with the per-output EQ off and on and at matched,
+   safe volume. Where practical compare another player and connection route. Investigate decoding,
+   gain/headroom, effects, output routing, buffering, transitions and device/transport behavior; collect
+   non-sensitive diagnostics. Distinguish clipping from dropouts rather than presuming a cause. Test changes
+   with generated test audio and automated checks where possible, then verify on the actual phone and car;
+   do not claim a fix from emulator tests alone.
+2. **Samsung TV glow with lyrics.** The owner often uses the bottom glow while lyrics play and notices lag.
+   In `web/app/tv/main.ts` the visualizer updates 38 band levels before combining bass and body into a glow;
+   `web/app/tv/spectrum.ts` separately fetches and decodes audio for analysis because the TV's audio pipeline
+   could not be analysed directly in the prior test. Check whether fewer bands, a simpler glow-specific
+   analysis, lower update rates, precomputed analysis, less drawing or a low-power option materially help;
+   do not assume any one is the bottleneck. Measure CPU, memory, frame responsiveness and song-start impact
+   before and after on a real TV, including long tracks, lyrics, pause/resume and network sources. Preserve
+   musical responsiveness, lyric playback, user choice and the existing OLED screen-saver behavior; compare
+   the visible result with the owner. See `docs/tv-performance.md`.
+3. **Upstream improvements.** During related investigations and releases, and periodically while actively
+   maintaining the project (roughly monthly), check relevant upstream release notes, issues and security
+   advisories against the versions actually used: Android Media3/ExoPlayer and Android Auto, Android System
+   WebView, Electron/Chromium, Tizen TV runtimes and SDKs, Rust, and relevant codecs and libraries such as
+   LAME and libcdio. Start with official sources and the existing pinned manifests; distinguish an app
+   dependency update from an OS-provided runtime update. Record the date, current and candidate versions,
+   relevant fixes and risks. Evaluate compatibility, provenance, licences, changelogs and regression tests
+   before adopting changes; do not upgrade just because a version is newer. Check for relevant known bugs,
+   not only security alerts. Existing LAME review notes are in `docs/next-steps.md`.
+
+   As checked on 2026-12-06, GitHub vulnerability alerts and automated security fixes are enabled. These are
+   security mechanisms, not evidence that all performance and bug-fix releases are tracked. The repository
+   has no Dependabot version-update or Renovate configuration and no scheduled workflow in `.github`; do not
+   assume a general recurring upstream review runs automatically. Recheck live settings when needed.
+
 ## 0. Where the project stands (2026-11-23)
 
 | | |
