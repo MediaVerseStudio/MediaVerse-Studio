@@ -1,7 +1,10 @@
 # Documentation index
 
-Start with **[`roadmap.md`](roadmap.md)**: the plan (roadmap, testing plan, going public, decisions waiting for the owner). The rules for working in the project are in
-[`../AGENTS.md`](../AGENTS.md) and the [Guiding Documents](../Guiding%20Documents/); if a document here disagrees with the roadmap, the roadmap is the newer word.
+Start with [`../AGENTS.md`](../AGENTS.md) for current contributor and agent instructions, and the
+[Guiding Documents](../Guiding%20Documents/) for product and architecture context. [`roadmap.md`](roadmap.md)
+contains plans and dated snapshots, not automatic precedence over current instructions. Decision records and older
+plans preserve historical context; later accepted decisions can supersede them. Verify current status against the
+code, Git and release evidence. Flag substantive conflicts rather than silently treating an old plan as current.
 
 | Document | What it is | Updated |
 |---|---|---|
@@ -27,5 +30,6 @@ Start with **[`roadmap.md`](roadmap.md)**: the plan (roadmap, testing plan, goin
 | [`design-inspiration.md`](design-inspiration.md), [`gnudb-registration.md`](gnudb-registration.md) | Design references; the gnudb registration | 2026-11 |
 | [`architecture/`](architecture/) | Architecture decision records 0001 to 0009 | 2026-11 |
 
-**Keeping this consistent:** when a decision or priority changes, update the roadmap first, then the decision log, then the document that describes the feature. Statements such as "not installed" or
-"not pushed" belong in the diary and the outstanding list with a date; a plan document says what is built and points to the roadmap for what is next.
+**Keeping this consistent:** update the documents actually affected when architecture, product commitments,
+contributor instructions or release information materially change. Record material decisions with dates; no fixed
+update order is required. Date status claims and verify them before relying on them.

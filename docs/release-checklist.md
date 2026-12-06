@@ -19,7 +19,8 @@ Steps to do whenever the program's version number changes (`version` under `[wor
    Settings page asks. People's own keys (the AcoustID user API key, Discogs, TheAudioDB, Fanart.tv) and MusicBrainz
    contact details are secrets or private: they are entered in Settings and never go into the source or a build.
 5. Published binaries need their corresponding source, patches, build instructions and notices
-   (`third_party/README.md`).
+   (`third_party/README.md`). Review and record unresolved rights, licence, service and platform questions;
+   recommend qualified advice when a material question cannot be resolved from reliable sources.
 6. **Personal data check.** Run `pwsh tools/check-before-public.ps1` (it automates most of this; see also GitHub issue #3). Before the repository is made public or a build is shared: confirm the
    repository visibility; run `git log --all --format='%ae' | sort -u` and make sure no personal
    email address appears (use the GitHub no-reply address; set `git config user.email` for this

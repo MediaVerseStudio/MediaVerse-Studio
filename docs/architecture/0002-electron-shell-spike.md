@@ -26,7 +26,8 @@ build) and no Android version, so Android needs its own shell (see the playback 
 
 ## Casting boundary
 
-Electron does not include Google's Cast sender. Do not use Chrome-extension APIs,
-`navigator.presentation` or other unsupported workarounds. A separate proof must validate a supported
-sender route, local delivery, session lifecycle, seeking, metadata and recovery on real receivers before
-the app claims Cast support.
+Electron does not include Google's Cast sender. The current implementation does not use Chrome-extension
+APIs or `navigator.presentation`; the Windows Cast protocol implementation is described in the playback
+guide. Alternatives can be investigated against current platform documentation, security, compatibility
+and migration needs. Validate the chosen sender route, local delivery, session lifecycle, seeking, metadata
+and recovery on real receivers before claiming Cast support.

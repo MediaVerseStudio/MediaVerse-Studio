@@ -53,15 +53,16 @@ aligner on any other GPU; the CPU always works, slower). Quantised (float16/int8
   (NVIDIA GPU: separator on CUDA; any GPU: aligner on DirectML; otherwise CPU). "Add a model from a file..." takes any ONNX file with a description
   file (letters in order, which one is "nothing", sample rate, language); it runs a self-test on a bundled sample and only then offers Apply.
 - Licences: wav2vec2 (MIT); Demucs code (MIT, weights' licence not stated separately: to confirm before it is offered by default; the manifest can
-  list another separator); ONNX Runtime (MIT); MMS (CC-BY-NC): offered only with a clear non-commercial note, never required.
+  list another separator); ONNX Runtime (MIT). MMS (CC-BY-NC) is not currently offered: assess its exact licence,
+  intended use and distribution route before proposing an offer, and disclose any restrictions.
 
 ## Build order
 
 1. **Engine crate `crates/lyric-ai` (pure logic, tested against the Python results):** text preparation and variants, CTC forced alignment, line flags,
    letter-4-gram identity score and the decision rule, instrumental test. (Started 2026-11-17.)
 2. **Audio and models:** decode (Media Foundation, already used for conversions), resample, the Demucs STFT/ISTFT, chunked ONNX inference through the `ort`
-   crate (dynamic loading), the reading of letters; golden-file tests against the Python outputs. Needs the owner's approval of the `ort` and `rustfft`
-   crates (AGENTS.md) when reached.
+   crate (dynamic loading), the reading of letters; golden-file tests against the Python outputs. Review the `ort` and `rustfft`
+   crates under the third-party guide and escalate material or unresolved questions.
 3. **Sidecar commands and jobs** (`lyric_ai_*`): model status/download/remove/add, analyse a song or a folder as a cancellable job with progress, staged results.
 4. **Interface:** Settings > Lyrics AI (models, hardware, thresholds); Review > Lyrics: "Find and time lyrics" for an album or the whole library with a report;
    confident results applied through `update_track_media` with a batch id (Undo), the rest into To review; the instrumental list.
