@@ -21,7 +21,7 @@ Risk: the player is used every day and during rips; each step lands behind a Set
 
 ## Stage 2: native output (only if wanted afterwards)
 
-WASAPI exclusive mode and ASIO need a native output in the Rust sidecar: a decoder crate (candidate: Symphonia, MPL-2.0) and a device layer (candidates: the `wasapi` crate for exclusive mode, or `cpal`, which I have not confirmed supports exclusive mode). I did not verify these licences and capabilities beyond the project pages; each needs a provenance and licence record and the owner's approval before it is added (`Guiding Documents/Third-Party Software and Licensing.md`). Stage 2 would replace the `<audio>` decks with the native engine behind the same player interface.
+WASAPI exclusive mode and ASIO need a native output in the Rust sidecar: a decoder crate (candidate: Symphonia, MPL-2.0) and a device layer (candidates: the `wasapi` crate for exclusive mode, or `cpal`, which was not confirmed to support exclusive mode). Verify their licences, provenance and capabilities under `Guiding Documents/Third-Party Software and Licensing.md`; escalate material or unresolved questions. Stage 2 would replace the `<audio>` decks with the native engine behind the same player interface, a major architectural change for the owner to decide.
 
 ## Decision for the owner
 

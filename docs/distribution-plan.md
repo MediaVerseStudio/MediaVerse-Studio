@@ -13,8 +13,7 @@ included**. A **Linux build** is a future roadmap goal (the owner's friends most
 - **Same program in both.** The second installer differs only by the model files and their licence texts, so there is one build, one source bundle, one set of tests.
 - **Which model is bundled:** the best-ranked model whose licence is compatible with the program (GPL-3.0-or-later, free, non-commercial stance), whose weights may be
   redistributed, and whose origin is acceptable. Today that is `mrfakename/w2v-bert-2.0-music-lyrics-ctc` (MIT; the owner accepted its undocumented training data, D136). Whisper (about 1.6 GB) is a separate download in both
-  versions (D137). A GPL-3.0 model (Sylla) is a separate download only (D137): its weights are a GPL-3.0-*only* grant next to a "GPL-3.0-or-later" program, to be checked before it is ever bundled. A non-commercial model (MMS,
-  CC-BY-NC) is never bundled or listed by default.
+  versions (D137). Sylla is currently a separate download (D137); a bundling proposal requires checking the exact licences and distribution arrangement and the owner's approval. MMS (CC-BY-NC) is not currently bundled or offered: assess restricted-use models case by case, including intended use and distribution, before proposing any change.
 - **Size:** the released weights are 2.3 GB (fp32). Half precision is about 1.2 GB and 8-bit about 0.6 GB; the accuracy of each is **to be measured** before one is chosen
   (the benchmark in `docs/lyric-models.md` does it). A GitHub release file is limited to 2 GB, so fp16 or int8 fits as one file; fp32 would not.
 - **GPU:** the installer carries only the CPU runtime. NVIDIA acceleration (CUDA libraries, about 1 GB) stays an optional download in Settings, as planned in

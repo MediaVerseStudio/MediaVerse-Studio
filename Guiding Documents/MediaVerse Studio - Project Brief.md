@@ -22,7 +22,7 @@ Windows desktop is the first and primary platform (D21). A Samsung TV app (Tizen
 ### Lyrics and playback
 
 - Look for embedded lyrics first, then a `.lrc` file beside the song, then offer online lookup (D5, D28).
-- LRCLIB is the online lyrics source (D29). Other sources are optional, and websites are never scraped without a separate product, policy and legal review.
+- LRCLIB is the current online lyrics source (D29). Other sources and access methods may be researched and, where permitted, prototyped after checking the relevant rights, provider terms, access method, rate limits and privacy. Escalate unresolved questions and consequential product or release choices to the owner.
 - Show artwork and lyrics during playback. Support plain and time-stamped lyrics, manual edits, and timing adjustments where the format permits them.
 - Save lyric and tag changes only after user confirmation.
 - Optional audio visualization while music plays, inspired by Winamp (see the Feature Roadmap). It is decoration and never replaces the artwork and lyrics view.

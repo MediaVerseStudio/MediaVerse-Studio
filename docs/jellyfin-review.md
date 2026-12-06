@@ -79,8 +79,8 @@ Look on Jellyfin.
 1. **MusicBrainz IDs in the tags** (`MUSICBRAINZ_ARTISTID` and friends as ID3 `TXXX` frames). Jellyfin's `artist.nfo` already holds
    them, Fix tags already finds the release, and with an ID two spellings of one artist are provably one. This would also let
    Jellyfin, Navidrome and Picard agree with us. Small to medium.
-2. **A stand-alone photo source**, so artist photos do not depend on a server. Options, each needs the owner's approval before
-   any code (the third-party rule):
+2. **A stand-alone photo source**, so artist photos do not depend on a server. Evaluate options under the current
+   third-party guide, including rights, service terms and privacy; escalate material or unresolved questions:
    - *Wikimedia Commons via MusicBrainz → Wikidata* (image property P18): free, no key, open licences (attribution needed);
      MusicBrainz asks for about 1 request a second and a User-Agent naming the program and a contact address; many bands have no image.
    - *TheAudioDB*: the source Jellyfin uses; a shared free key exists for low-volume use (about 30 requests a minute), a paid key

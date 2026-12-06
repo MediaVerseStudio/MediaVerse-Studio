@@ -1,12 +1,12 @@
 # Decision Log
 
 Accepted design decisions for MediaVerse Studio, newest last. Each entry names the document that
-holds the detail. Update this file whenever a decision is made or reversed. Entries keep their
-original wording as a dated record; where a later decision changed one, its **Status** line says so.
+holds the detail. Record material accepted decisions and reversals here. Entries keep their
+original wording as a dated record; check later entries for decisions that supersede them.
 
-## Current state in brief (updated 2026-11-02)
+## Historical state in brief (2026-11-02)
 
-| Topic | Decision now in force | Entries |
+| Topic | Decision at that time | Entries |
 |---|---|---|
 | Shell | Electron with a Rust sidecar; Tauri archived | D1, D19 |
 | CD reading | libcdio + libcdio-paranoia in a separate CD helper; CDex/CDRip.dll, fre:ac's CD route and libcdio-sys rejected | D4, D6, D7, D8 |
@@ -2950,3 +2950,22 @@ The owner asked for a basic Linux build so that a test version can be offered. B
   download page.
 - A restart test that failed now and then was fixed first (test code only): a dropped `Host` kept its folder watcher.
 - Released without the clean virtual machine installer test and without a person having tried the 0.9.2 builds.
+
+## D226 (2026-12-06): guidance review and room for alternatives
+
+- **Owner:** approved the guidance review proposals 2-12, and wants MediaVerse Studio itself to remain free;
+  proposal 1 was not approved. The licence is unchanged.
+- Routine, low-risk dependencies for requested work need not each wait for a separate decision after provenance,
+  licensing and risk review. Escalate unresolved rights, meaningful product or distribution risks, costs and
+  consequential tradeoffs. The owner-approval gate for native source `approved_for_build` remains.
+- Previously rejected components and architecture can be reconsidered with evidence; replacing a major component
+  remains an owner decision. Current code, security safeguards and release process are unchanged.
+- A direct owner request or existing approval authorizes focused issue work; summaries and owner decisions remain
+  appropriate for material scope, risk and unresolved choices. Ask before each push and retain owner approval for
+  releases to `main`.
+- Lyrics sources and restricted-use models are assessed by exact use, rights, terms and distribution rather than
+  blanket legal conclusions. Sylla's separate-download decision remains in force; bundling requires a fresh
+  review and owner approval. These guidance changes do not approve any new integration or distribution.
+- Dated plans and earlier entries remain historical records. Current instructions, verified status and later
+  decisions should be distinguished; update affected documentation and record material decisions without a fixed
+  update order.

@@ -1,6 +1,6 @@
 # Third-Party Software and Licensing
 
-MediaVerse Studio is GPL-3.0-or-later (D81). Every outside component is either **in use** (reviewed, pinned and recorded in `third_party/provenance.toml`), **rejected**, or a **reference only** (studied for ideas; no code, binaries or assets copied).
+MediaVerse Studio is GPL-3.0-or-later (D81). Outside components below are **in use**, **previously rejected**, or **references only**. Native components are recorded in `third_party/provenance.toml`; other dependencies are pinned and documented as appropriate to their use.
 
 Studying a project, running it as a separate program, linking its library, copying source and bundling a compiled binary are different choices with different obligations. A public repository is not permission to redistribute.
 
@@ -30,7 +30,11 @@ Studying a project, running it as a separate program, linking its library, copyi
 
 Online services in use, each with its own terms: MusicBrainz and the Cover Art Archive, Discogs (with the user's own token; D50), gnudb, AccurateRip, LRCLIB, iTunes and Deezer search (D106), and AcoustID (the project's application is registered; song lookups by sound are off until the person switches them on). Their rules are summarized in `docs/architecture/0006-disc-metadata-lookup.md` and D29. Artwork may be fetched from the Cover Art Archive and from an iTunes or Deezer cover address those search replies already include (D133). Discogs images are not fetched; Discogs is opened in the browser with the required credit. Genius, AZLyrics, Musixmatch, Amazon and Bandcamp are not scraped.
 
-## Rejected
+## Previously rejected
+
+These are not in the current build. Their reasons are evidence, not permanent prohibitions: reassess an
+option when its version, evidence or requirements change. Resolve provenance and licensing questions,
+and obtain an owner decision before replacing a major architectural component.
 
 | Component | Why |
 |---|---|
@@ -56,13 +60,13 @@ These shape behaviour and design. Their code, SDKs, binaries, artwork, icons, fo
 4. Confirm the route is compatible with GPL-3.0-or-later (that is, usable under GPL-3.0) and with how the program is distributed.
 5. Pin the version and checksum, and keep the notices and source-offer obligations.
 6. Keep the adapter narrow so the component can be replaced.
-7. Ask the owner before setting `approved_for_build = true`, and log the decision in `docs/decision-log.md`.
+7. Routine, low-risk additions for a requested task can proceed after this review. Escalate unresolved rights, meaningful product or distribution risks, costs and consequential tradeoffs to the owner. For native sources, still ask the owner before setting `approved_for_build = true` and record that decision.
 
 Never download a binary from an unverified site or copy one from an installed program. Keep unsafe FFI in one small module and validate everything that crosses it.
 
 ## Releasing binaries
 
-The installer (`docs/installer.md`) bundles LAME, libcdio, libcdio-paranoia, libiconv and Electron. Every release carries the corresponding source bundle (`tools/make-installer.ps1` makes it from the same commit: the program's source, the local patches, the exact third-party archives and the build instructions) and the licence notices (`third_party/README.md`, `THIRD_PARTY_NOTICES.md`), and the app has a licence screen. Get legal advice before a wider release.
+The installer (`docs/installer.md`) bundles LAME, libcdio, libcdio-paranoia, libiconv and Electron. Every release carries the corresponding source bundle (`tools/make-installer.ps1` makes it from the same commit: the program's source, the local patches, the exact third-party archives and the build instructions) and the licence notices (`third_party/README.md`, `THIRD_PARTY_NOTICES.md`), and the app has a licence screen. Review and record unresolved rights, licence, service and platform questions before release. Recommend qualified advice when a material question cannot be resolved from reliable sources; the owner decides how to proceed, subject to applicable obligations.
 
 ## Credentials
 
