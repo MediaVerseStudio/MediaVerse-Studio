@@ -19,6 +19,7 @@ One shared web front end for library browsing and playback, running in Electron 
 ## Windows desktop
 
 - The shell is **Electron** with secure defaults (context isolation, sandboxed renderer, no Node in the renderer, an allowlisted IPC bridge; ADR 0002). The Rust core runs as a sidecar process (ADR 0003).
+- This is the current baseline, not a ban on alternatives. Investigate and propose alternatives with security, compatibility, migration and real-device tests; obtain an owner decision before replacing a major component.
 - Electron bundles its own Chromium, so the UI does not depend on the system WebView. The cost is a larger download (the installer is about 160 MB).
 - Packaging: `tools/package-windows.ps1` and `tools/make-installer.ps1` (`docs/installer.md`). Proven on the development PC and on a clean Windows 11 virtual machine (2026-11-24).
 
@@ -48,7 +49,7 @@ Implement casting through provider adapters, not one generic "Chromium cast" ass
 
 ### Google Cast
 
-- Electron does not include Google's Cast sender, and Chrome-extension APIs or `navigator.presentation` workarounds are not used. **Changed (D80):** on Windows the project speaks the Cast protocol itself (as widely used open-source clients do) rather than through an SDK, because no official sender exists for Electron or Node. On Android, use the official native Cast SDK.
+- Electron does not include Google's Cast sender, and Chrome-extension APIs or `navigator.presentation` workarounds are not used in the current implementation. **Changed (D80):** on Windows the project speaks the Cast protocol itself (as widely used open-source clients do) rather than through an SDK, because no official sender exists for Electron or Node. On Android, the current plan uses the official native Cast SDK. Alternatives may be evaluated against current platform documentation, security, compatibility and real-device tests.
 - Custom receiver: "MediaVerse Studio", App ID `0E81A85C`, page at `https://mediaverse.studio/cast/receiver.html` (registered 2026-11-06; unpublished until tested on the registered Den TV).
 - Confirm device discovery, session lifecycle, media formats and local-network permission behaviour in the shipped Windows and Android apps.
 - A TV cannot read the sender's files directly; the library share serves them (above).

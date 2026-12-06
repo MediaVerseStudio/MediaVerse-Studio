@@ -56,13 +56,13 @@ timing editor (play, nudge lines, Tap to time plain words). Test: `npx electron 
 ## Sources considered and why not (yet)
 
 - **LRCLIB**: community-made, open API, no key, asks only for a User-Agent and a pause. In use.
-- **Genius**: the official API gives song pages but not the lyrics; getting them means scraping the web pages,
-  which its terms forbid. Not used.
-- **Musixmatch**: lyrics only under a paid commercial licence. Not used.
-- **AZLyrics, Lyrics.com and similar sites**: no API; their terms forbid automated copying. Not used.
-- Lyrics are copyrighted words. A free, non-commercial program fetching them for one person's own library from a
-  service that offers them for that use (LRCLIB) is fine; copying them from sites that forbid it is not, however the
-  program is built. Ask the owner before adding any other source (AGENTS.md: online services need his approval).
+- **Genius**: the official API was found to provide song pages but not lyrics; page scraping was not adopted.
+- **Musixmatch**: a paid commercial licence was identified as a possible route. Not used.
+- **AZLyrics, Lyrics.com and similar sites**: no API was identified in the earlier review. Not used.
+- Lyrics may be protected by copyright. The current integration uses LRCLIB; its use is not a blanket legal
+  conclusion. Research future sources and permitted prototypes against current rights, provider terms, applicable
+  laws, access method, rate limits and privacy. Record uncertainty and escalate unresolved rights or consequential
+  product and release choices. Do not bypass access controls or assume permission to copy or redistribute lyrics.
 
 ## Syncing lyrics automatically (owner question 2026-11-17; planned, not built)
 
@@ -74,5 +74,7 @@ throwaway prototype that scores methods; the product feature belongs in the side
 2. **Time plain lyrics (forced alignment):** vocal separation, then a speech aligner with word timestamps, lines made from words.
 3. **Draft lyrics for songs nobody has (transcription):** to Review only, never saved automatically.
 **Ground truth:** the library's ~7,146 timed songs score any method (per-line error in ms) before it touches anything.
-**Needs the owner's OK first (AGENTS.md):** each model and its licence (Whisper and Demucs are MIT; non-commercial-licence aligners are out),
-the 1-3 GB download, and whether results go straight into tags or are staged for review.
+**Review before use:** the model's exact licence and provenance (Demucs code is MIT, but its weights' licence is
+unstated), the download and distribution route, and whether results go straight into tags or are staged for review.
+Assess restricted-use models case by case; escalate unresolved rights, meaningful download costs and consequential
+behaviour changes to the owner.

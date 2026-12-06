@@ -55,9 +55,9 @@ Built in-house as recommended (`electron/dlna.js`); research on the libraries is
 
 ## 3. Proposed after: Google Cast (Chromecast, Google TV, Nest speakers)
 
-- Electron has no Cast sender (guiding document). The route is the Cast protocol from Node with a maintained
-  open-source library (for example `castv2-client`, MIT licence). **That is a new dependency and needs the
-  owner's approval** (licence and provenance check per the third-party guide).
+- Electron has no Cast sender (guiding document). This older proposal considered a maintained open-source
+  library (for example `castv2-client`); the Windows implementation instead speaks the protocol in-house
+  (D80). Evaluate any future dependency under the current third-party guide and escalate material or unresolved questions.
 - **With Google's Default Media Receiver:** song, cover, title, progress and controls work with no Google account
   setup.
 - **The TV-app look on a Chromecast:** this would need a custom Cast receiver, a web page in the TV app's style

@@ -1,8 +1,14 @@
 # Roadmap, testing plan and going public (kept by Claude; written 2026-11-19)
 
-This is the one plan. `docs/outstanding.md` is the detailed list of things to try by hand; `docs/next-steps.md` is the diary of where each session stopped;
-`docs/decision-log.md` holds the decisions and their reasons (D1 to D142); the Guiding Documents are the product rules. When this file and another disagree,
-this file is the newer word: fix the other one.
+This plan includes dated snapshots and historical go-live notes, not a guarantee of current status.
+`docs/outstanding.md` is the detailed list of things to try by hand; `docs/next-steps.md` is the diary of where each session stopped;
+`docs/decision-log.md` holds dated decisions and their reasons. Follow current instructions in `AGENTS.md`;
+verify status against code, Git and release evidence, and flag substantive conflicts rather than assuming this plan wins.
+
+**Status note (2026-12-06):** the 0.9.0 public beta and 0.9.2 release are recorded in the project brief and
+D225; the local checkout has a `develop` branch. References below to a private repository, a future initial
+go-live or pre-release steps are historical snapshots, not current instructions to repeat them. Verify live
+GitHub settings and release status before relying on them.
 
 ## 0. Where the project stands (2026-11-23)
 
@@ -22,7 +28,8 @@ the Samsung TV app, the Android app, casting (TV app, DLNA, Google Cast), TV sha
 ## 1. Roadmap
 
 Order of work follows the owner's priorities (D49): tag fixing, album art and band photos, lyrics; then the phone app; Google TV later. Each step says what has to be
-true before it is done. Items marked **(owner)** need a decision or an approval first (AGENTS.md: dependencies, models, online services, every push).
+true before it is done. Items marked **(owner)** reflect the decision needed when the item was written;
+follow current `AGENTS.md` for escalation and push approval.
 
 ### Step 1: finish the Lyric AI round (now)
 1. **Look at the pass** the owner started (the first thing next session): General review should list the AI's picks with percentages, drafts for songs nobody has,
@@ -132,7 +139,7 @@ The repository is private and is planned to open very soon. These must be true f
 
 **Licences and notices** (`THIRD_PARTY_NOTICES.md`, `third_party/`, Guiding Document "Third-Party Software and Licensing")
 - [ ] Every bundled or downloadable model has its licence text and origin in `licenses`: music-lyrics reader (MIT, training data undocumented, accepted D136), Whisper (MIT),
-  Sylla (GPL-3.0, separate download only). A non-commercial model is never bundled or listed by default.
+  Sylla (GPL-3.0, currently a separate download). Restricted-use models are assessed case by case before being offered or bundled; see `docs/lyric-models.md`.
 - [ ] Setup is shared together with its source bundle (GPL parts: libcdio, LAME, libiconv); `make-installer.ps1` makes both from a clean commit.
 - [x] The Demucs weights' licence is "not stated" (decided 2026-11-24, D200): the separator is **not in the default path** (the music-lyrics reader and the Whisper rows do not need it and were as good or better on the full mix), it is **never bundled or in the installer**, and the speech reader that needs it stays a selectable option with files the person supplies. If an in-app download is added later it is offered as optional with a plain disclaimer (the code is MIT; the weights' licence is not stated and they were trained on a research dataset; personal, non-commercial use).
 

@@ -32,8 +32,8 @@ MediaVerse Studio is looking for beta testers on Windows 11, Android, Samsung TV
 ## For AI agents and contributors
 
 > Read [`AGENTS.md`](AGENTS.md) and the [`Guiding Documents`](Guiding%20Documents/) before implementing
-> anything. Do not add frameworks, native dependencies, third-party binaries or online services without
-> asking first.
+> anything. Evaluate dependencies and services for provenance, licensing and risk as described there;
+> escalate material or unresolved questions, and retain the native source approval gate.
 
 1. [`AGENTS.md`](AGENTS.md): project rules
 2. [`Project Brief`](Guiding%20Documents/MediaVerse%20Studio%20-%20Project%20Brief.md): scope, boundaries, status
