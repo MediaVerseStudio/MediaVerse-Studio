@@ -3,6 +3,11 @@
 Status: started 2026-11-04 (D57). Runs on an Android 17 emulator (Pixel 9 Pro profile); not yet on the owner's
 Pixel 11 Pro or in a car.
 
+**Newer owner report (2026-12-06):** Android Auto in the car occasionally sounds fuzzy or clips. This supersedes
+the old "not yet in a car" status above, but the cause and affected connection routes are not yet established.
+The playback-quality investigation and real-device comparison plan are in `docs/roadmap.md`, "Current
+investigation priorities".
+
 ## Goals (owner, 2026-11-04)
 
 - A media player for the owner's Pixel 11 Pro, playing music **stored on the phone**, held upright.

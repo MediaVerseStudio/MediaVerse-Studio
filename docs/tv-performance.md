@@ -3,6 +3,17 @@
 Owner, 2026-11-05: the TV app should stay smooth on older Samsung TVs and a future Google TV port with weaker
 processors, and should not heat the TV when it is left running all day.
 
+## Current focus: glow with lyrics (2026-12-06)
+
+The owner reports that the visualizer can lag, especially in the bottom-glow mode used with lyrics, and asks
+whether its detail exceeds what is visible. `main.ts` currently updates 38 levels and then combines bass and
+body for the glow; `spectrum.ts` fetches and decodes a separate copy for analysis. These are hypotheses, not
+measured causes. Compare a glow-specific lower-band or lower-rate analysis, reduced drawing, precomputed data
+and a low-power option against the current behavior. Measure frame responsiveness, CPU, peak memory and
+song-start impact on a real TV; check lyrics, visual responsiveness, long tracks, network playback and
+pause/resume. Preserve the screen-saver behavior documented in `docs/tv-screen-saver.md` and let the owner
+compare the appearance. The current cross-platform investigation priorities are in `docs/roadmap.md`.
+
 ## Done
 
 - **First pass (earlier):** visualizer smoothing measured in time, colours blended only while they change, nothing

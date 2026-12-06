@@ -1,5 +1,8 @@
 # MediaVerse Studio - AI Project Guidance
 
+At the start of a session, review "Current investigation priorities" in `docs/roadmap.md` for the
+owner's latest concerns. Use them as context, not as a reason to interrupt or expand an unrelated request.
+
 Before changing code, read:
 
 1. `Guiding Documents/MediaVerse Studio - Project Brief.md`
