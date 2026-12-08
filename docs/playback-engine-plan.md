@@ -42,5 +42,12 @@ Cross-platform: a native engine is one more audio stack to keep alive per platfo
 
 ## Update 2026-11-23 (D186): exclusive output is built, as a switch
 
-The owner chose to build it (off by default) after the recommendation above. It needed no new dependency: Windows' audio through the windows crate already in the program, FLAC through claxon and MP3 through 
-anomp3. Details, limits and checks are in D186 in the decision log. Still open from the table: ASIO, a resampler for rates a card refuses, and more formats.
+The owner chose to build it (off by default) after the recommendation above. It needed no new dependency: Windows' audio through the `windows` crate already in the program, FLAC through `claxon` and MP3 through `nanomp3`. Details, limits and checks are in D186 in the decision log.
+
+## 2026-12-08 review: resolving the Web Audio vs. WASAPI split and clipping risk (D227)
+
+Real-world review (`2026-12-08`) identified two structural issues in the current split playback design:
+
+1. **Headroom & ReplayGain (`levelling_tags.rs`, `audio-graph.ts`):** Writing upward-only `-12 LUFS` ReplayGain tags (`max(0, -12 - loudness)`, omitting `REPLAYGAIN_REFERENCE_LOUDNESS`) without a peak limiter leaves hot `-6 LUFS` masters un-attenuated and risks clipping when combined with EQ boosts (`±12 dB`). Next: target standard ReplayGain 2.0 (`-18 LUFS` with proper attenuation and reference tag) and add a Web Audio limiter / headroom stage before `ctx.destination`.
+2. **MP3 gapless & unified Rust audio engine:** The library remains **MP3-focused** (LAME `-V0` / `-b 320`), so LAME 4.0 should write/preserve `Info`/`Xing` delay and padding headers for exact trimming. Meanwhile, `<audio>` + Web Audio buffers whole tracks in RAM (up to 600 MB in `audio-cache.ts`) and cannot trim headerless MP3 encoder delay, while WASAPI exclusive (`native-output.ts`) disables EQ, levelling, crossfade, playback speed, and the visualizer.
+   - **Recommended next architecture (pending owner sign-off):** evaluate unifying decoding (`symphonia`), DSP (10-band EQ, `-18 LUFS` ReplayGain + peak limiter, sample-exact gapless/crossfade), FFT telemetry, and WASAPI shared/exclusive output inside `apps/sidecar` (`cpal` / `wasapi`), eliminating the two-engine tradeoff and freeing Chromium from holding whole-file audio blobs.

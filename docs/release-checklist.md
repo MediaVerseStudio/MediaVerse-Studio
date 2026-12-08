@@ -10,9 +10,10 @@ Steps to do whenever the program's version number changes (`version` under `[wor
    constant is updated, so the step cannot be forgotten silently.
 2. Check that the other services' terms still match what `docs/architecture/0006-disc-metadata-lookup.md`
    records: MusicBrainz rate limit and User-Agent rules, AcoustID rate limit (3 requests per second)
-   and non-commercial terms, and the gnudb application-registration requirement.
-3. Run every test suite: `cargo test --workspace`, and in `web/app`
-   `npm test` and `npm run test:electron`.
+   and non-commercial terms, LRCLIB pace, and gnudb notes (D200/D202).
+3. Run every test suite: `cargo fmt --all --check`, `cargo test --workspace`, in `web/app`
+   `npm test`, `npm run build`, `npm run tv:build`, `npm run phone:build`, and `npm run test:electron`,
+   and in `apps/android` `.\gradlew.bat testDebugUnitTest` (plus Android Auto checks when Android changes).
 4. **Keys.** The project's AcoustID application key is **not a secret** (D221): it identifies the program and is meant to
    be built into it. Make sure the release has it: `tools\make-installer.ps1` reads it from `MEDIAVERSE_ACOUSTID_KEY` or
    `%USERPROFILE%\.mediaverse\acoustid-key.txt` and says which it did. Without it the program starts with no key and the
@@ -30,6 +31,6 @@ Steps to do whenever the program's version number changes (`version` under `[wor
 7. **FLAC reference check.** Run `pwsh tools/fetch-flac-reference.ps1` once, then
    `cargo test -p mediaverse_ripper --test reference_decoder -- --nocapture`. It must not say SKIPPED. It
    tests our FLAC files with Xiph's own decoder in strict mode (ADR 0005).
-8. **Installer.** Run `tools\make-installer.ps1` and test `dist-installer\MediaVerse-Studio-Setup.exe` on a clean virtual machine (see docs/installer.md) before sharing a build; the shipped bundle must also carry the source and notices required by the third-party licences.
-9. **CI on the commit being released.** CI runs for pushes to main and for pull requests into main (not for every push to a long-lived branch). Open a pull request, or start the workflow by hand from the Actions tab, and wait for it to be green before a build is shared or a branch is merged.
-10. **Going public** has its own gates (privacy of the history, licences and notices, signing, services, accounts): docs/roadmap.md, section 3. Run pwsh tools/check-before-public.ps1 last; it must end with "nothing found".
+8. **Windows installer & Android release bundle:** Run `tools\make-installer.ps1` and test `dist-installer\MediaVerse-Studio-Setup.exe` on a clean virtual machine (see `docs/installer.md`) before sharing a Windows build; the shipped bundle must carry the source and notices required by third-party licences. For Android / Play Store releases, build a signed `.aab` (`bundleRelease`) with R8 enabled (`docs/google-play-beta-testing-guide.md`) and verify Play policy compliance (`docs/android-app.md`).
+9. **CI on the commit being released:** CI runs for pushes and pull requests targeting `main` and `develop` (`.github/workflows/ci.yml`); wait for green CI before merging or sharing a release build.
+10. **Pre-share hygiene check:** Run `pwsh tools/check-before-public.ps1` last to verify no private paths, addresses, or keys slipped into tracked files; it must end with `"nothing found"`.

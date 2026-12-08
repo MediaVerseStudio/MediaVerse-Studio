@@ -1,5 +1,9 @@
 # Windows CD Ripping and MP3 Policy
 
+## Why the playback library is MP3-focused
+
+The owner's explicit product choice (reaffirmed 2026-12-08, D227) is to keep the everyday **Main Media Library** MP3-focused. High-bitrate MP3s (LAME `-V0` VBR or CBR 320 kbps) are perceptually transparent for everyday listening while remaining compatible with virtually every player, phone, car stereo, TV, and legacy hardware device. Lossless FLAC masters are an optional archival output stored separately in the `Media Library Archive`, while user-imported non-MP3 files (FLAC, M4A, WAV, OGG, Opus) remain supported for playback, tagging, artwork, and lyrics.
+
 ## The meaning of "near-lossless"
 
 For this project, "near-lossless" means preserving the CD's decoded PCM samples accurately during extraction, before any lossy encoding. The application should aim for a bit-perfect PCM rip when the disc and drive permit it, and should report what it could and could not verify.
@@ -30,6 +34,7 @@ The MP3 encoder is LAME 4.0, built from a pinned, verified source archive (`tool
 
 - Default: **Variable Bit Rate, LAME `-V0`**.
 - Optional: **Constant Bit Rate, 320 kbps, LAME `-b 320`** (also known as `--preset insane`).
+- **Gapless MP3 headers:** Ensure LAME/Xing (`Info`/`Xing`) encoder delay and padding headers are written and preserved cleanly on both VBR `-V0` and CBR 320 kbps encodes (avoiding `-t`/header-stripping flags when supported by LAME 4.0) so gapless players can trim leading/trailing encoder silence accurately without leaving ~25 ms gaps.
 - Show these as user-understandable options and pass explicit, validated arguments to the encoder. Do not allow arbitrary UI text to become shell arguments.
 - Record the selected mode and encoder version in the rip job result. Do not imply that V0 produces a fixed bitrate; VBR bitrate varies with the content.
 - Preserve the lossless extraction if the user requests it, independent of which MP3 setting is selected.
