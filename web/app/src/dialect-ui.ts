@@ -6,7 +6,7 @@ import { type Dialect, DEFAULT_DIALECT, cleanDialect, convertText } from "./dial
 
 const KEY = "mediaverse.language.v1";
 /** Where the program's own text lives: the settings, the page names at the top, and the tooltips of the player bar. */
-const TEXT_SCOPES = "#settings-page, [data-page], header";
+const TEXT_SCOPES = "#settings-page, [data-page], header, .welcome, .help-popover";
 const ATTRIBUTE_SCOPES = `${TEXT_SCOPES}, .player-bar`;
 /** Inside those, what comes from the library or the person and must be left alone. */
 const SKIP = "input, textarea, script, style, code, [data-content], .organize-row, .organize-dup, #player-title, #player-detail, .pl-side";

@@ -264,37 +264,62 @@ pub fn unbase64(text: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Every embedded picture of an MP3 as (ID3 picture type, bytes), JPEG and PNG only.
+/// Every embedded picture of a song file as (ID3 picture type byte, bytes), JPEG and PNG only.
 pub(crate) fn embedded_pictures(file: &Path) -> Vec<(u8, Vec<u8>)> {
-    let read = || -> Option<Vec<(u8, Vec<u8>)>> {
-        let mut handle = std::fs::File::open(file).ok()?;
-        let mut header = [0u8; 10];
-        handle.read_exact(&mut header).ok()?;
-        if !header.starts_with(b"ID3") || header[6..10].iter().any(|b| b & 0x80 != 0) {
-            return None;
-        }
-        let length = 10
-            + header[6..10]
-                .iter()
-                .fold(0usize, |acc, &b| (acc << 7) | usize::from(b));
-        if length > MAX_TAG_BYTES {
-            return None;
-        }
-        let mut tag = header.to_vec();
-        tag.resize(length, 0);
-        handle.read_exact(&mut tag[10..]).ok()?;
-        let frames = id3::read_frames(&tag).ok()?;
-        Some(
-            frames
-                .iter()
-                .filter(|f| f.id == "APIC")
-                .filter_map(|f| id3::frame_picture(f).ok())
-                .filter(|(_, _, data)| mime_of(data).is_some())
-                .map(|(_, kind, data)| (kind, data))
-                .collect(),
-        )
+    if let Some(id3_pics) = read_id3_pictures(file) {
+        return id3_pics;
+    }
+    use lofty::file::TaggedFileExt;
+    use lofty::picture::PictureType;
+    let Ok(tagged) = lofty::read_from_path(file) else {
+        return Vec::new();
     };
-    read().unwrap_or_default()
+    let mut out = Vec::new();
+    for tag in tagged.tags() {
+        for pic in tag.pictures() {
+            let data = pic.data();
+            if mime_of(data).is_none() {
+                continue;
+            }
+            let kind = match pic.pic_type() {
+                PictureType::CoverFront => 3,
+                PictureType::CoverBack => 4,
+                PictureType::Artist => 8,
+                _ => 0,
+            };
+            out.push((kind, data.to_vec()));
+        }
+    }
+    out
+}
+
+fn read_id3_pictures(file: &Path) -> Option<Vec<(u8, Vec<u8>)>> {
+    let mut handle = std::fs::File::open(file).ok()?;
+    let mut header = [0u8; 10];
+    handle.read_exact(&mut header).ok()?;
+    if !header.starts_with(b"ID3") || header[6..10].iter().any(|b| b & 0x80 != 0) {
+        return None;
+    }
+    let length = 10
+        + header[6..10]
+            .iter()
+            .fold(0usize, |acc, &b| (acc << 7) | usize::from(b));
+    if length > MAX_TAG_BYTES {
+        return None;
+    }
+    let mut tag = header.to_vec();
+    tag.resize(length, 0);
+    handle.read_exact(&mut tag[10..]).ok()?;
+    let frames = id3::read_frames(&tag).ok()?;
+    Some(
+        frames
+            .iter()
+            .filter(|f| f.id == "APIC")
+            .filter_map(|f| id3::frame_picture(f).ok())
+            .filter(|(_, _, data)| mime_of(data).is_some())
+            .map(|(_, kind, data)| (kind, data))
+            .collect(),
+    )
 }
 
 /**
@@ -417,39 +442,14 @@ pub fn art_source(
     Ok(json!({ "mime": mime, "data_base64": base64(&data) }))
 }
 
-/// The embedded picture of an MP3, preferring the front cover, then any other.
+/// The embedded picture of a song file, preferring the front cover (type 3), then "Other" (type 0, used by M4A covr), then any other JPEG/PNG.
 fn embedded_picture(file: &Path) -> Option<Vec<u8>> {
-    let mut handle = std::fs::File::open(file).ok()?;
-    let mut header = [0u8; 10];
-    handle.read_exact(&mut header).ok()?;
-    if !header.starts_with(b"ID3") {
-        return None;
-    }
-    // The size field is four 7-bit bytes; the whole tag is that plus the 10-byte header.
-    if header[6..10].iter().any(|b| b & 0x80 != 0) {
-        return None;
-    }
-    let length = 10
-        + header[6..10]
-            .iter()
-            .fold(0usize, |acc, &b| (acc << 7) | usize::from(b));
-    if length > MAX_TAG_BYTES {
-        return None;
-    }
-    let mut tag = header.to_vec();
-    tag.resize(length, 0);
-    handle.read_exact(&mut tag[10..]).ok()?;
-    let frames = id3::read_frames(&tag).ok()?;
-    let mut best: Option<(u8, Vec<u8>)> = None;
-    for frame in frames.iter().filter(|f| f.id == "APIC") {
-        if let Ok((_, kind, data)) = id3::frame_picture(frame) {
-            let rank = if kind == 3 { 0 } else { 1 };
-            if mime_of(&data).is_some() && best.as_ref().is_none_or(|(r, _)| rank < *r) {
-                best = Some((rank, data));
-            }
-        }
-    }
-    best.map(|(_, data)| data)
+    let pics = embedded_pictures(file);
+    pics.iter()
+        .find(|(k, _)| *k == 3)
+        .or_else(|| pics.iter().find(|(k, _)| *k == 0))
+        .or_else(|| pics.first())
+        .map(|(_, data)| data.clone())
 }
 
 /// The picture file in the song's folder (`cover.jpg` and the like), with its bytes.

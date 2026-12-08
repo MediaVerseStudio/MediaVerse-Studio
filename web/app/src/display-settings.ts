@@ -5,6 +5,7 @@ import type { Ambient } from "./ambient";
 import { DRIFT_SWATCH, applyMask, loadMask, saveMask } from "../tv/background-mask.ts";
 import { ACCENT_CHOICES, type DisplayPrefs, LYRICS_SIZE_STEPS, type Motion, NOW_PLAYING_CHOICES, SLEEP_CHOICES, saveDisplayPrefs } from "./display-prefs";
 import { el } from "./dom";
+import { helpButton } from "./info-popup";
 
 const MOTION_CHOICES: { value: Motion; label: string; hint: string }[] = [
   { value: "full", label: "Full motion", hint: "The tint drifts, covers flip now and then, and a glow along the bottom moves with the music." },
@@ -83,7 +84,9 @@ export function renderDisplaySettings(root: HTMLElement, ambient: Ambient, showA
   // The highlight colour (D72): 16 bright 70s/80s/90s shades as swatches (radio buttons, so arrow keys move
   // between them). Now Playing uses the cover's colour instead.
   const colours = el("fieldset", "accent-choices");
-  colours.append(el("legend", "field-label", "Highlight colour"));
+  const colourLegend = el("legend", "field-label", "Highlight colour");
+  colourLegend.append(helpButton("Highlight colour", "Sets accents across menus, buttons, and progress bars. Now Playing takes its dynamic colour from each song's album cover instead."));
+  colours.append(colourLegend);
   const swatches = el("div", "accent-swatches");
   const chosenName = el("p", "field-hint accent-name");
   const nameOf = (hex: string): string => ACCENT_CHOICES.find((c) => c.hex === hex)?.name ?? "";

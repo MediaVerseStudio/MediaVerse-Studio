@@ -86,6 +86,58 @@ export function plainLines(plain: string): string[] {
   return plain.replace(/\r\n?/g, "\n").split("\n");
 }
 
+const LRC_TAG = /^\[([a-z]{1,8}):([^\]]*)\]$/i;
+const LRC_TIME = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+
+/** Parses `.lrc` (timed `[mm:ss.xx]` or plain) text into a `TrackLyrics` object. */
+export function parseLrc(raw: string, source: TrackLyrics["source"] = "lrc_file"): TrackLyrics {
+  const timed: LyricLine[] = [];
+  const plainOut: string[] = [];
+  let sawTimestamp = false;
+  for (const row of plainLines(raw)) {
+    const trimmed = row.trim();
+    if (!trimmed) {
+      if (sawTimestamp) timed.push({ ms: timed[timed.length - 1]!.ms, text: "" });
+      plainOut.push("");
+      continue;
+    }
+    if (LRC_TAG.test(trimmed)) continue;
+    LRC_TIME.lastIndex = 0;
+    const times: number[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = LRC_TIME.exec(row))) {
+      const minutes = Number(match[1]);
+      const seconds = Number(match[2]);
+      const frac = match[3] ? Number(match[3].padEnd(3, "0").slice(0, 3)) : 0;
+      times.push(minutes * 60_000 + seconds * 1_000 + frac);
+    }
+    const text = row.replace(LRC_TIME, "").trim();
+    if (times.length) {
+      sawTimestamp = true;
+      for (const ms of times) timed.push({ ms, text });
+      if (text) plainOut.push(text);
+    } else {
+      plainOut.push(trimmed);
+    }
+  }
+  const cleanPlain = plainOut.join("\n").trim();
+  const lines = shownLines(timed, cleanPlain || null);
+  if (lines.length) {
+    return {
+      plain: cleanPlain || lines.map((line) => line.text).join("\n"),
+      synced: true,
+      lines,
+      source,
+    };
+  }
+  return {
+    plain: cleanPlain || null,
+    synced: false,
+    lines: [],
+    source: cleanPlain ? source : null,
+  };
+}
+
 export function sourceLabel(source: TrackLyrics["source"]): string {
   return source === "tag" ? "From the song's tags" : source === "lrc_file" ? "From a .lrc file next to the song" : source === "server" ? "From the Jellyfin server" : "";
 }

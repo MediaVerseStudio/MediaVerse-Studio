@@ -106,15 +106,24 @@ impl Voice {
 impl Engine {
     pub fn load(config: &EngineConfig) -> Result<Engine, String> {
         if !config.library_folders.is_empty() {
-            let mut path = std::env::var_os("PATH").unwrap_or_default();
-            for folder in &config.library_folders {
-                let mut joined = std::ffi::OsString::from(folder.as_os_str());
-                joined.push(";");
-                joined.push(&path);
-                path = joined;
+            let env_key = if cfg!(windows) {
+                "PATH"
+            } else if cfg!(target_os = "macos") {
+                "DYLD_LIBRARY_PATH"
+            } else {
+                "LD_LIBRARY_PATH"
+            };
+            let existing = std::env::var_os(env_key).unwrap_or_default();
+            let combined: Vec<PathBuf> = config
+                .library_folders
+                .iter()
+                .cloned()
+                .chain(std::env::split_paths(&existing))
+                .collect();
+            if let Ok(joined) = std::env::join_paths(combined) {
+                // SAFETY: set before any model is loaded and before this engine starts its work; nothing else here reads the environment concurrently.
+                unsafe { std::env::set_var(env_key, joined) };
             }
-            // SAFETY: set before any model is loaded and before this engine starts its work; nothing else here reads the environment concurrently.
-            unsafe { std::env::set_var("PATH", path) };
         }
         init(&config.runtime)?;
         let (hearing, labels) = match &config.reader_model {

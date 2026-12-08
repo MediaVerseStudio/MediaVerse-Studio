@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyseOnPage, analyseSamples, BANDS, bandEdges, fft, frameAt, joinSpectra, spectrumOf } from "./spectrum.ts";
+import { analyseOnPage, analyseSamples, BANDS, bandEdges, fft, frameAt, GLOW_BANDS, GLOW_FPS, joinSpectra, spectrumOf } from "./spectrum.ts";
 
 test("the background thread's one-pass analysis matches the page's sliced one", async () => {
   // 50 seconds of stereo: a tone in one channel, a different one in the other, so mixing and slicing both count.
@@ -76,4 +76,20 @@ test("a low tone lights the low bands and a high tone the high bands", () => {
   assert.equal(spectrum.frames, Math.floor((rate - 1024) / (rate / 25)) + 1);
   assert.equal(frameAt(spectrum, 99).length, 0, "past the end");
   assert.ok(Math.max(...frameAt(spectrumOf(new Float32Array(rate), rate), 0.2)) === 0, "silence is zero");
+});
+
+test("glow analysis produces valid bands and lighter slices at 11,025 Hz", async () => {
+  const rate = 11_025;
+  const edges = bandEdges(GLOW_BANDS, 1024, rate);
+  assert.equal(edges.length, GLOW_BANDS);
+  for (const [from, to] of edges) assert.ok(from < to && to <= 512);
+  const samples = Float32Array.from({ length: rate * 12 }, (_, i) => 0.4 * Math.sin((2 * Math.PI * 90 * i) / rate));
+  const glow = await analyseOnPage([samples], rate, { stopped: false }, { fps: GLOW_FPS, bands: GLOW_BANDS });
+  assert.ok(glow);
+  assert.equal(glow.fps, GLOW_FPS);
+  assert.equal(glow.bands, GLOW_BANDS);
+  assert.ok(glow.frames > 0);
+  const frame = frameAt(glow, 1);
+  assert.equal(frame.length, GLOW_BANDS);
+  assert.ok(frame[0] > frame[GLOW_BANDS - 1], "90 Hz bass is strongest in the first glow band");
 });

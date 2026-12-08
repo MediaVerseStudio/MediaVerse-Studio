@@ -19,7 +19,7 @@ import { icon, type IconName } from "../src/icons.ts";
 import { bassBands, bodyEnd, css, DEFAULT_PALETTE, drawStyle, mixPalette, paletteFromPixels, STYLES, VIS_FRAME_MS, VIS_IDLE_FRAME_MS, type Palette, type Style } from "./visuals.ts";
 import { ACCENT_CHOICES, applyAccent, loadAccent, paletteFromHex, saveAccent } from "./accent-choices.ts";
 import { DRIFT_SWATCH, applyMask, loadMask, saveMask, type MaskPrefs } from "./background-mask.ts";
-import { cachedDrive, listDrives, rememberDrive, scanDrive, watchDrives, type Drive, type DriveLibrary } from "./usb.ts";
+import { cachedDrive, listDrives, readDriveTrackLyrics, rememberDrive, scanDrive, watchDrives, type Drive, type DriveLibrary } from "./usb.ts";
 import { fetchJellyfinLibrary,
   fetchJellyfinLyrics,
   JellyfinError,
@@ -139,6 +139,7 @@ const avplay = (window as unknown as { webapis?: { avplay?: AvPlay } }).webapis?
 let nativeClipPath: string | null = null;
 let nativeClip: "off" | "starting" | "on" | "failed" = avplay ? "off" : "failed";
 let nativeClipLastTime = -1;
+let nativeClipGen = 0;
 try {
   const fs = (window as unknown as { tizen?: { filesystem?: { resolve(where: string, ok: (dir: { toURI(): string }) => void, fail: () => void, mode: string): void } } }).tizen?.filesystem;
   if (avplay && fs) {
@@ -160,23 +161,35 @@ function nativeClipUsable(): boolean {
 
 function stopNativeClip(): void {
   if (!avplay || nativeClip === "off" || nativeClip === "failed") return;
-  try {
-    avplay.stop();
-  } catch {
-    // already stopped
-  }
-  try {
-    avplay.close();
-  } catch {
-    // already closed
-  }
   nativeClip = "off";
+  nativeClipGen += 1;
   nativeClipLastTime = -1;
+  let state = "";
+  try {
+    state = avplay.getState();
+  } catch {
+    state = "";
+  }
+  if (state === "PLAYING" || state === "PAUSED") {
+    try {
+      avplay.stop();
+    } catch {
+      // already stopped
+    }
+  }
+  if (state && state !== "NONE") {
+    try {
+      avplay.close();
+    } catch {
+      // already closed
+    }
+  }
 }
 
 function startNativeClip(): void {
   if (!avplay || !nativeClipPath || nativeClip === "starting" || nativeClip === "on" || nativeClip === "failed") return;
   const player = avplay;
+  const gen = ++nativeClipGen;
   nativeClip = "starting";
   try {
     try {
@@ -187,6 +200,7 @@ function startNativeClip(): void {
     player.open(nativeClipPath);
     player.setListener({
       onstreamcompleted: () => {
+        if (gen !== nativeClipGen) return;
         try {
           player.seekTo(0);
           player.play();
@@ -198,7 +212,7 @@ function startNativeClip(): void {
     player.setDisplayRect(0, 0, 1920, 1080);
     player.prepareAsync(
       () => {
-        if (nativeClip !== "starting") return; // stopped meanwhile
+        if (gen !== nativeClipGen || nativeClip !== "starting") return; // stopped meanwhile
         try {
           player.play();
           nativeClip = "on";
@@ -207,12 +221,14 @@ function startNativeClip(): void {
         }
       },
       () => {
+        if (gen !== nativeClipGen) return;
         nativeClip = "failed"; // the HTML clip takes over
         keepAwake();
       },
     );
   } catch {
     nativeClip = "failed";
+    keepAwake();
   }
 }
 
@@ -236,9 +252,16 @@ function checkNativeClip(): void {
 }
 
 document.addEventListener("visibilitychange", () => {
-  // Samsung's player must let go while the app is in the background; it comes back with the music.
-  if (document.hidden) stopNativeClip();
-  else keepAwake();
+  // Samsung's player must let go while the app is in the background; yield so Home presses never block on AVPlay.
+  if (document.hidden) {
+    if (nativeClip !== "off" && nativeClip !== "failed") {
+      window.setTimeout(() => {
+        if (document.hidden) stopNativeClip();
+      }, 0);
+    }
+  } else {
+    keepAwake();
+  }
 });
 
 let keepAwakeTimer: number | undefined;
@@ -459,9 +482,13 @@ function trackCover(track: ServerTrack, size: number): string | null {
 }
 
 function trackLyrics(track: ServerTrack): Promise<TrackLyrics> {
+  if (drive) {
+    const found = readDriveTrackLyrics(drive.library, track.id);
+    return Promise.resolve(found ?? { plain: null, synced: false, lines: [], source: null });
+  }
   if (jelly) return fetchJellyfinLyrics(jelly, track.id);
-  if (connection && !drive) return fetchLyrics(connection, track.id);
-  return Promise.reject(new Error("no lyrics on drives yet"));
+  if (connection) return fetchLyrics(connection, track.id);
+  return Promise.reject(new Error("no lyrics source"));
 }
 
 /** Signs in to a Jellyfin server with Quick Connect (or reuses this TV's earlier sign-in there). */
@@ -2076,6 +2103,22 @@ function renderSettings(): void {
     looks.append(choice);
   }
   box.append(looks);
+  // Low power visuals: skip audio decoding/spectrum maths and keep the cover wall still for older TVs or all-day play.
+  const powerRow = document.createElement("div");
+  powerRow.className = "actions settings-choice";
+  const powerLabel = document.createElement("span");
+  powerLabel.className = "settings-label";
+  powerLabel.textContent = "Low power visuals";
+  powerRow.append(powerLabel);
+  for (const [on, label] of [[false, "Standard"], [true, "Low power"]] as const) {
+    const choice = actionButton(label, () => {
+      setLowPower(on);
+      for (const other of powerRow.querySelectorAll<HTMLElement>(".action")) other.classList.toggle("is-main", other === choice);
+    });
+    if (lowPower === on) choice.classList.add("is-main");
+    powerRow.append(choice);
+  }
+  box.append(powerRow);
   // The highlight colour (D75): 20 swatches; OK picks one. Now Playing still follows the cover.
   const colours = document.createElement("div");
   colours.className = "settings-choice accent-choice";
@@ -2155,21 +2198,25 @@ function renderSettings(): void {
       foundComputers.clear();
       void showSources();
     }),
-    actionButton(jelly ? "Sign out of Jellyfin" : "Forget this computer", () => {
-      audio.pause();
-      if (jelly) {
-        saveJellyfin(null);
-        jelly = null;
-        serverProfiles = null;
-        serverProfile = null;
-      } else {
-        saveConnection(null);
-        connection = null;
-      }
-      foundComputers.clear();
-      void showSources();
-    }),
   );
+  if (jelly || (!drive && connection)) {
+    actions.append(
+      actionButton(jelly ? "Sign out of Jellyfin" : "Forget this computer", () => {
+        audio.pause();
+        if (jelly) {
+          saveJellyfin(null);
+          jelly = null;
+          serverProfiles = null;
+          serverProfile = null;
+        } else {
+          saveConnection(null);
+          connection = null;
+        }
+        foundComputers.clear();
+        void showSources();
+      }),
+    );
+  }
   box.append(actions);
   view.append(box);
 }
@@ -2806,6 +2853,9 @@ function renderLyrics(): void {
   // Still waiting for this song's lyrics: the layout stays as it was (the box is empty meanwhile).
   if (document.body.classList.contains("has-lyrics") !== has && !(lyricsPending && showLyrics)) {
     document.body.classList.toggle("has-lyrics", has);
+    if (!has && visualizerMode === "middle" && !lowPower && !audio.paused && (!spectrum || spectrum.bands !== BANDS)) {
+      analyseCurrent();
+    }
     // The two layouts differ a lot (small cover in a corner with lyrics): fade the new one in, not a jump.
     if (screen === "playing") {
       const fading = $("#np-stage");
@@ -2978,17 +3028,29 @@ function assembleWall(): void {
 let spectrum: Spectrum | null = null;
 let analysis: { stopped: boolean } | null = null;
 
+function isGlowMode(): boolean {
+  return document.body.classList.contains("has-lyrics") || visualizerMode === "glow";
+}
+
 /** Analyses the playing song for the visualizer (the TV's player cannot be listened to directly). */
 function analyseCurrent(): void {
   if (analysis) analysis.stopped = true;
   spectrum = null;
+  if (lowPower) return;
   const track = nowPlaying();
   const address = track && trackAudio(track);
   if (!track || !address) return;
   const mine = (analysis = { stopped: false });
-  void analyseSong(address, mine, (found) => {
-    if (!mine.stopped && nowPlaying()?.id === track.id) spectrum = found;
-  }, analyseInBackground);
+  const detail = isGlowMode() ? "glow" : "full";
+  void analyseSong(
+    address,
+    mine,
+    (found) => {
+      if (!mine.stopped && nowPlaying()?.id === track.id) spectrum = found;
+    },
+    analyseInBackground,
+    detail,
+  );
 }
 
 const canvas = $<HTMLCanvasElement>("#np-vis");
@@ -3008,10 +3070,12 @@ let chosenAccent = loadAccent(ACCENT_STORE);
 let chosenPalette: Palette = paletteFromHex(chosenAccent);
 applyAccent(document.documentElement, chosenAccent);
 function setAccent(hex: string): void {
+  const previous = chosenPalette;
   chosenAccent = hex;
   chosenPalette = paletteFromHex(hex);
   saveAccent(ACCENT_STORE, hex);
   applyAccent(document.documentElement, hex);
+  if (targetPalette === previous) targetPalette = chosenPalette;
 }
 /** The colour mask over the cover wall (owner, 2026-11-11): off shows the covers in their own colours (the TV's look). */
 const MASK_STORE = "mediaverse.tv.mask";
@@ -3025,7 +3089,7 @@ function setMask(next: MaskPrefs): void {
 let palette: Palette = chosenPalette;
 let targetPalette: Palette = chosenPalette;
 const playingScreen = $("#playing");
-let shownAccent = "";
+let shownAccent = css(palette.mid);
 
 /** The next visualizer style (with each new song, as the sides change). */
 function nextStyle(): void {
@@ -3049,6 +3113,9 @@ function paletteFromCover(image: HTMLImageElement): void {
 }
 
 function startVisualizer(): void {
+  if (!lowPower && !audio.paused && nowPlaying() && (!analysis || analysis.stopped) && (!spectrum || (!isGlowMode() && spectrum.bands !== BANDS))) {
+    analyseCurrent();
+  }
   if (!visFrame) visFrame = requestAnimationFrame(drawVisualizer);
 }
 
@@ -3073,6 +3140,30 @@ function setVisualizerMode(mode: VisualizerMode): void {
     localStorage.setItem(VISUALIZER_STORE, mode);
   } catch {
     // kept until the app closes
+  }
+  if (!lowPower && !isGlowMode() && !audio.paused && (!spectrum || spectrum.bands !== BANDS)) analyseCurrent();
+}
+
+const LOW_POWER_STORE = "mediaverse.tv.lowPower";
+let lowPower = false;
+try {
+  lowPower = localStorage.getItem(LOW_POWER_STORE) === "1";
+} catch {
+  // storage unavailable: default off
+}
+
+function setLowPower(on: boolean): void {
+  lowPower = on;
+  try {
+    localStorage.setItem(LOW_POWER_STORE, on ? "1" : "0");
+  } catch {
+    // kept until the app closes
+  }
+  if (on) {
+    if (analysis) analysis.stopped = true;
+    spectrum = null;
+  } else if (!audio.paused && nowPlaying()) {
+    analyseCurrent();
   }
 }
 
@@ -3109,29 +3200,20 @@ function samePalette(a: Palette, b: Palette): boolean {
 function drawVisualizer(now: number): void {
   visFrame = 0;
   if (screen !== "playing" || document.hidden) return;
-  const elapsed = lastDrawn ? now - lastDrawn : VIS_FRAME_MS; // the first frame is always drawn
-  // Nobody has pressed a button for a while (the controls have faded): 20 drawings a second are plenty.
-  const frameMs = document.body.classList.contains("controls-faded") ? VIS_IDLE_FRAME_MS : VIS_FRAME_MS;
-  if (elapsed < frameMs) {
+  const glowOnly = isGlowMode();
+  // Low power draws at ~8 fps without decoding; glow-only mode draws lighter (~20 fps active / ~12.5 fps faded).
+  const targetFrameMs = lowPower
+    ? 125
+    : glowOnly
+      ? (document.body.classList.contains("controls-faded") ? 80 : 48)
+      : (document.body.classList.contains("controls-faded") ? VIS_IDLE_FRAME_MS : VIS_FRAME_MS);
+  const elapsed = lastDrawn ? now - lastDrawn : targetFrameMs; // the first frame is always drawn
+  if (elapsed < targetFrameMs) {
     visFrame = requestAnimationFrame(drawVisualizer); // not time for the next one yet
     return;
   }
   lastDrawn = now;
   const steps = Math.min(elapsed, 100) / 16.7; // frames' worth of time at 60 per second (capped after a stall)
-  const rise = 1 - 0.4 ** steps;
-  const fall = 0.9 ** steps;
-  const peakFall = 0.006 * steps;
-  const frame = spectrum && !audio.paused ? frameAt(spectrum, audio.currentTime) : null;
-  let moving = false;
-  // With lyrics and no analysis yet (or none possible for this song), a slow gentle wave keeps the glow pulsing:
-  // with the sway, it is what stops the TV seeing a still picture.
-  const idleWave = !frame && !audio.paused && (document.body.classList.contains("has-lyrics") || visualizerMode === "glow");
-  for (let b = 0; b < BANDS; b++) {
-    const target = frame && frame.length ? frame[b] / 255 : idleWave ? 0.22 + 0.16 * Math.sin(now / 700 + b * 0.35) : 0;
-    levels[b] = target > levels[b] ? levels[b] + (target - levels[b]) * rise : levels[b] * fall;
-    peaks[b] = Math.max(levels[b], peaks[b] - peakFall);
-    if (levels[b] > 0.002 || peaks[b] > 0.002) moving = true;
-  }
   if (palette !== targetPalette) {
     // Colours change over about two seconds, then stay put (the same palette lets the drawing reuse gradients).
     palette = samePalette(palette, targetPalette) ? targetPalette : mixPalette(palette, targetPalette, 1 - 0.97 ** steps);
@@ -3147,16 +3229,24 @@ function drawVisualizer(now: number): void {
       }
     }
   }
-  if (document.body.classList.contains("has-lyrics") || visualizerMode === "glow") {
-    // Brighter than the first glow (0.15 to 0.85, too still for the S95F's screen saver), and swaying slowly from
-    // side to side about once every 40 s, so a quiet song still changes the picture.
-    let bass = 0;
-    let body = 0;
-    const low = bassBands(BANDS);
-    const high = bodyEnd(BANDS);
-    for (let b = 0; b < low; b++) bass += levels[b] / low;
-    for (let b = low; b < high; b++) body += levels[b] / (high - low);
-    glow = nextGlow(glow, Math.min(1, 0.85 * bass + 0.15 * body));
+  const frame = !lowPower && spectrum && !audio.paused ? frameAt(spectrum, audio.currentTime) : null;
+  let moving = false;
+  if (glowOnly) {
+    // Glow-only path skips the 38-band array smoothing and canvas draw completely.
+    let targetLevel = 0;
+    if (frame && frame.length) {
+      let bass = 0;
+      let body = 0;
+      const low = bassBands(frame.length);
+      const high = bodyEnd(frame.length);
+      for (let b = 0; b < low; b++) bass += frame[b] / 255 / low;
+      for (let b = low; b < high; b++) body += frame[b] / 255 / (high - low);
+      targetLevel = Math.min(1, 0.85 * bass + 0.15 * body);
+    } else if (!audio.paused) {
+      targetLevel = lowPower ? 0.35 + 0.12 * Math.sin(now / 1200) : 0.22 + 0.16 * Math.sin(now / 700);
+    }
+    glow = nextGlow(glow, targetLevel);
+    if (glow.out > 0.002) moving = true;
     const opacity = (0.3 + glow.out * 0.7).toFixed(2);
     if (opacity !== shownGlow) glowLayer.style.opacity = shownGlow = opacity;
     const sway = `translateX(${(Math.sin(now / 6400) * 9).toFixed(1)}%)`;
@@ -3164,6 +3254,20 @@ function drawVisualizer(now: number): void {
     if (shownAccent !== shownGlowColour) glowLayer.style.setProperty("--glow-colour", (shownGlowColour = shownAccent));
   } else {
     if (shownGlow) glowLayer.style.opacity = shownGlow = "";
+    const rise = 1 - 0.4 ** steps;
+    const fall = 0.9 ** steps;
+    const peakFall = 0.006 * steps;
+    const idleWave = !frame && !audio.paused && lowPower;
+    for (let b = 0; b < BANDS; b++) {
+      const target = frame && frame.length >= BANDS
+        ? frame[b] / 255
+        : idleWave
+          ? 0.14 + 0.08 * Math.sin(now / 900 + b * 0.35)
+          : 0;
+      levels[b] = target > levels[b] ? levels[b] + (target - levels[b]) * rise : levels[b] * fall;
+      peaks[b] = Math.max(levels[b], peaks[b] - peakFall);
+      if (levels[b] > 0.002 || peaks[b] > 0.002) moving = true;
+    }
     drawStyle(pen, style, levels, peaks, palette, now / 1000);
   }
   if (moving || (!audio.paused && nowPlaying())) visFrame = requestAnimationFrame(drawVisualizer);
@@ -3264,7 +3368,7 @@ function fillWall(): void {
 startTurning(
   () => [...document.querySelectorAll<HTMLElement>("#np-wall .flip-tile")],
   wallCovers,
-  () => screen === "playing" && !document.hidden && wallComplete, // no turning while the wall is still being built
+  () => screen === "playing" && !document.hidden && wallComplete && !lowPower, // no turning while the wall is still being built or Low power is on
 );
 
 for (const button of document.querySelectorAll<HTMLElement>("#np-controls [data-action]")) {

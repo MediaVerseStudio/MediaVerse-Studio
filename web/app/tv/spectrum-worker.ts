@@ -3,20 +3,20 @@
 // at the start of every song. Decoding stays on the page (the TV's audio decoder is not offered to workers);
 // the decoded channels come here, and the finished analysis goes back. It rests briefly between slices so the
 // TV's processor cores stay free for drawing the screen.
-import { analyseInSlices } from "./spectrum.ts";
+import { analyseInSlices, type SpectrumOptions } from "./spectrum.ts";
 
-type Job = { id: number; channels: Float32Array[]; sampleRate: number };
+type Job = { id: number; channels: Float32Array[]; sampleRate: number; options?: SpectrumOptions };
 
 const REST_MS = 12;
 /** Only the newest song matters: a new job stops the one before (it was for a song no longer playing). */
 let current = { stopped: false };
 
 self.onmessage = async (event: MessageEvent<Job>) => {
-  const { id, channels, sampleRate } = event.data;
+  const { id, channels, sampleRate, options } = event.data;
   current.stopped = true;
   const mine = (current = { stopped: false });
   try {
-    const spectrum = await analyseInSlices(channels, sampleRate, mine, REST_MS);
+    const spectrum = await analyseInSlices(channels, sampleRate, mine, REST_MS, options);
     if (!spectrum) throw new Error("stopped");
     (self as unknown as Worker).postMessage({ id, spectrum }, [spectrum.data.buffer]);
   } catch (error) {

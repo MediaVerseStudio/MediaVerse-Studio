@@ -202,7 +202,7 @@ impl LoudnessStore {
         Ok(out)
     }
 
-    /// Every measured album that would be turned up: its songs with their own gain and loudest sample, and the album's gain and loudest sample.
+    /// Every measured album that needs a gain adjustment (attenuation or boost) for ReplayGain 2.0 (-18 LUFS).
     pub fn boosted_albums(&self) -> std::io::Result<Vec<BoostedAlbum>> {
         let strength = Strength::parse(&self.mode());
         let connection = self.open()?;
@@ -221,20 +221,20 @@ impl LoudnessStore {
             let Some((rows, plan)) = self.plan_folder(&connection, &folder, strength)? else {
                 continue;
             };
-            if plan.album_gain_db <= 0.0 {
+            if plan.album_gain_db.abs() < 0.05 && plan.gains_db.iter().all(|g| g.abs() < 0.05) {
                 continue;
             }
+            let songs: Vec<(String, f64, f64)> = rows
+                .iter()
+                .zip(&plan.gains_db)
+                .map(|((p, l), g)| (p.clone(), *g, l.peak))
+                .collect();
             let album_peak = rows.iter().map(|(_, l)| l.peak).fold(0.0, f64::max);
             out.push(BoostedAlbum {
                 folder: folder.clone(),
                 album_gain_db: plan.album_gain_db,
                 album_peak,
-                songs: rows
-                    .iter()
-                    .zip(&plan.gains_db)
-                    .filter(|(_, g)| **g > 0.0)
-                    .map(|((p, l), g)| (p.clone(), *g, l.peak))
-                    .collect(),
+                songs,
             });
         }
         Ok(out)

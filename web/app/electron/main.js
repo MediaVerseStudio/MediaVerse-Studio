@@ -144,6 +144,7 @@ const allowedCommands = new Set([
   "set_lyrics_settings",
   "lookup_lyrics",
   "lyric_ai_status",
+  "lyric_ai_models",
   "lyric_ai_configure",
   "lyric_ai_analyse",
   "lyric_ai_judge",

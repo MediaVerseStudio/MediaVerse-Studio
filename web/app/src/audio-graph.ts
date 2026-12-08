@@ -23,6 +23,13 @@ export function cleanEq(value: unknown): EqSetting {
 /** Decibels to the multiplier Web Audio's gain nodes take. */
 export const dbToGain = (db: number): number => 10 ** (db / 20);
 
+/** Automatic pre-amp headroom attenuation (dB) so positive EQ band boosts do not clip downstream. */
+export function eqPreampDb(setting: EqSetting): number {
+  if (!setting.on || !setting.gains.length) return 0;
+  const maxBoost = Math.max(0, ...setting.gains);
+  return maxBoost > 0 ? -(maxBoost * 0.5) : 0;
+}
+
 type Deck = { element: HTMLAudioElement; fade: GainNode; level: GainNode };
 
 export type AudioGraph = {
@@ -46,12 +53,14 @@ export function createAudioGraph(): AudioGraph {
   const decks = new Map<HTMLAudioElement, Deck>();
   let context: AudioContext | null = null;
   let analyser: AnalyserNode | null = null;
+  let preamp: GainNode | null = null;
   let filters: BiquadFilterNode[] = [];
   let failed = false;
   let eq: EqSetting = { on: false, gains: EQ_BANDS.map(() => 0) };
   const levels = new Map<HTMLAudioElement, number>();
 
   function applyEq(): void {
+    if (preamp) preamp.gain.value = dbToGain(eqPreampDb(eq));
     filters.forEach((filter, i) => {
       filter.gain.value = eq.on ? (eq.gains[i] ?? 0) : 0;
     });
@@ -62,6 +71,7 @@ export function createAudioGraph(): AudioGraph {
     try {
       const ctx = new AudioContext();
       const bus = ctx.createGain();
+      preamp = ctx.createGain();
       filters = EQ_BANDS.map((frequency, i) => {
         const filter = ctx.createBiquadFilter();
         filter.type = i === 0 ? "lowshelf" : i === EQ_BANDS.length - 1 ? "highshelf" : "peaking";
@@ -69,18 +79,26 @@ export function createAudioGraph(): AudioGraph {
         filter.Q.value = 1.1;
         return filter;
       });
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -1.0;
+      limiter.knee.value = 6.0;
+      limiter.ratio.value = 12.0;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.08;
       analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
       analyser.smoothingTimeConstant = 0.45; // low enough that single beats come through
       // The default range (-100 to -30 dB) pins loud, compressed music at full scale; this leaves headroom.
       analyser.minDecibels = -90;
       analyser.maxDecibels = -10;
-      let last: AudioNode = bus;
+      bus.connect(preamp);
+      let last: AudioNode = preamp;
       for (const filter of filters) {
         last.connect(filter);
         last = filter;
       }
-      last.connect(analyser);
+      last.connect(limiter);
+      limiter.connect(analyser);
       analyser.connect(ctx.destination);
       for (const element of pending) {
         const fade = ctx.createGain();
@@ -97,6 +115,7 @@ export function createAudioGraph(): AudioGraph {
       failed = true;
       context = null;
       analyser = null;
+      preamp = null;
       decks.clear();
     }
   }

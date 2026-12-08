@@ -70,7 +70,10 @@ fn values(
 pub fn preview(store: &LoudnessStore, data_dir: &Path) -> Result<Value, String> {
     let albums = store.boosted_albums().map_err(|e| e.to_string())?;
     let songs: usize = albums.iter().map(|a| a.songs.len()).sum();
-    let largest = albums.iter().map(|a| a.album_gain_db).fold(0.0, f64::max);
+    let largest = albums
+        .iter()
+        .map(|a| a.album_gain_db.abs())
+        .fold(0.0, f64::max);
     Ok(json!({
         "albums": albums.len(),
         "songs": songs,

@@ -7,7 +7,7 @@ import { ISSUE_BOARD, SUPPORT_INTRO, SUPPORT_LINKS } from "./support-services";
 
 const CONTACT = "contact@mediaverse.studio";
 
-export async function renderAboutSettings(root: HTMLElement): Promise<void> {
+export async function renderAboutSettings(root: HTMLElement, onRerunWizard?: () => void): Promise<void> {
   root.className = "settings-block about-settings";
   const info = await aboutInfo().catch(() => null);
 
@@ -28,6 +28,12 @@ export async function renderAboutSettings(root: HTMLElement): Promise<void> {
   const parts = el("p", "field-hint", "It includes other people's work under their own licences: libcdio and libcdio-paranoia (GPL), LAME and libiconv (LGPL), Electron and Chromium, and Rust libraries under MIT, Apache and similar licences. The licences folder has every licence text, the notices, and how to get the complete source code.");
 
   const actions = el("div", "about-actions");
+  if (onRerunWizard) {
+    const rerun = el("button", "secondary", "Run Setup Wizard again…");
+    rerun.type = "button";
+    rerun.addEventListener("click", onRerunWizard);
+    actions.append(rerun);
+  }
   const show = el("button", "secondary", "Open the licences folder");
   show.type = "button";
   show.disabled = !info?.licences;
@@ -60,4 +66,5 @@ export async function renderAboutSettings(root: HTMLElement): Promise<void> {
     support.append(row);
   }
 
-  root.replaceChildren(heading, el("p", "about-version", version), licence, parts, actions, board, support);}
+  root.replaceChildren(heading, el("p", "about-version", version), licence, parts, actions, board, support);
+}

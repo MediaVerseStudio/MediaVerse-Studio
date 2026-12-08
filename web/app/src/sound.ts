@@ -81,7 +81,7 @@ export async function fetchLevels(paths: string[]): Promise<void> {
     const reply = await invoke<{ gains: Record<string, { gain_db: number }> }>("loudness_gains", { paths: missing });
     for (const path of missing) {
       const gain = reply.gains[path]?.gain_db;
-      levels.set(path, { db: typeof gain === "number" && Number.isFinite(gain) ? Math.max(0, Math.min(24, gain)) : 0, at: Date.now() });
+      levels.set(path, { db: typeof gain === "number" && Number.isFinite(gain) ? Math.max(-24, Math.min(24, gain)) : 0, at: Date.now() });
     }
   } catch {
     // not measured yet, or not a library file: the songs play as they are (asked again next time)
