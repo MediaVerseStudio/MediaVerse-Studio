@@ -10,6 +10,7 @@
 param(
     [switch]$Install,
     [switch]$Release,
+    [switch]$Bundle,
     [string]$Device = "",
     [switch]$SkipWeb
 )
@@ -31,7 +32,7 @@ if (-not $SkipWeb) {
     } finally { Pop-Location }
 }
 
-if ($Release) {
+if ($Release -or $Bundle) {
     # The signing key is kept outside the repository; this reads where it is from a private file (see docs/android-app.md, "Release build").
     $props = Join-Path $env:USERPROFILE ".mediaverse\android-release.properties"
     if (-not (Test-Path $props)) { throw "No signing key: $props is missing (docs/android-app.md, 'Release build')." }
@@ -41,13 +42,24 @@ if ($Release) {
 }
 Push-Location $android
 try {
-    if ($Release) { & .\gradlew.bat assembleRelease --console=plain -q } else { & .\gradlew.bat assembleDebug --console=plain -q }
+    if ($Release) {
+        & .\gradlew.bat assembleRelease bundleRelease --console=plain -q
+    } elseif ($Bundle) {
+        & .\gradlew.bat bundleRelease --console=plain -q
+    } else {
+        & .\gradlew.bat assembleDebug --console=plain -q
+    }
     if ($LASTEXITCODE -ne 0) { throw "The Android app did not build." }
 } finally { Pop-Location }
+if ($Release -or $Bundle) {
+    $aab = Join-Path $android "app\build\outputs\bundle\release\app-release.aab"
+    if (Test-Path $aab) { Write-Host "Built $aab" }
+}
 $apk = if ($Release) { Join-Path $android "app\build\outputs\apk\release\app-release.apk" } else { Join-Path $android "app\build\outputs\apk\debug\app-debug.apk" }
-Write-Host "Built $apk"
+if (-not $Bundle -or $Release) { Write-Host "Built $apk" }
 
 if ($Install) {
+    if ($Bundle -and -not $Release) { throw "Use -Release or omit -Bundle when installing an APK with -Install." }
     $adb = Join-Path $sdk "platform-tools\adb.exe"
     $target = if ($Device) { @("-s", $Device) } else { @() }
     & $adb @target install -r $apk

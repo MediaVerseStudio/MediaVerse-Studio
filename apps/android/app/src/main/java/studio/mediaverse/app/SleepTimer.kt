@@ -23,6 +23,10 @@ object SleepTimer {
     /** True while the timer waits for the playing song to end. */
     fun waitingForSongEnd(): Boolean = atSongEnd
 
+    /** True while the sleep fade is actively ramping player volume down. */
+    fun isFading(now: Long = System.currentTimeMillis()): Boolean =
+        endAt > 0 && (endAt - now) < FADE_MS
+
     fun start(minutes: Int) {
         cancel()
         if (minutes <= 0) return
@@ -47,6 +51,7 @@ object SleepTimer {
         if (atSongEnd) player?.pauseAtEndOfMediaItems = false
         atSongEnd = false
         player?.volume = 1f
+        OutputEq.apply()
     }
 
     private val tick = object : Runnable {
@@ -58,6 +63,7 @@ object SleepTimer {
                 p.pause()
                 endAt = 0
                 p.volume = 1f
+                OutputEq.apply()
                 return
             }
             if (left < FADE_MS) p.volume = fadeLevel(left)

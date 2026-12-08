@@ -58,10 +58,10 @@ class ArtProvider : ContentProvider() {
             return id to fit(size)
         }
 
-        /** Whether the app may read pictures (the album folder files); asked for after the music permission. */
+        /** Whether the app may read album folder pictures directly (only via READ_EXTERNAL_STORAGE on Android 11-12; Android 13+ uses embedded art and MediaStore thumbnails without READ_MEDIA_IMAGES). */
         fun canReadImages(context: Context): Boolean {
-            val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
-            return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+            if (Build.VERSION.SDK_INT >= 33) return false
+            return ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
         }
 
         /** Forgets one song's remembered covers (its file was replaced). */

@@ -149,9 +149,6 @@ object CastHub {
         onChange()
     }
 
-    // Volume changes go to the device from one thread, so they arrive in the order they were made.
-    private val volumeSender = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "cast-volume").apply { isDaemon = true } }
-
     /** The volume (0 to 1) of the device that is playing now, or null when unknown (for the phone's volume keys). */
     fun activeVolume(): Double? = playing.values.firstOrNull()?.volume?.level()
 
@@ -234,6 +231,7 @@ object CastHub {
         val target: CastTarget = targetFor(device)
         val queue = CastQueue(ids, start)
         @Volatile var state: JSONObject? = null
+        private val stateLock = Any()
         @Volatile private var stopped = false
         @Volatile private var loadedAt = 0L
         // What the device last said while this song played, to know that it finished: Google's player reports an empty
@@ -242,12 +240,20 @@ object CastHub {
         @Volatile private var lastPosition = 0.0
         @Volatile private var lastDuration = 0.0
         val volume = VolumeState(android.os.SystemClock::elapsedRealtime)
+        private val volumeSender = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "cast-volume-${device.name.take(12)}").apply { isDaemon = true } }
+
+        private fun updateState(transform: (JSONObject) -> Unit) {
+            synchronized(stateLock) {
+                val current = state ?: return
+                state = JSONObject(current.toString()).apply(transform)
+            }
+        }
 
         init {
             target.listenVolume { level ->
                 if (!stopped && volume.heard(level)) {
                     remember(level)
-                    state?.let { state = JSONObject(it.toString()).put("volume", level) }
+                    updateState { it.put("volume", level) }
                     onChange()
                 }
             }
@@ -264,9 +270,11 @@ object CastHub {
         /** Shows a level the person picked and sends it to the device in turn. */
         fun volumeChanged(level: Double) {
             remember(level)
-            state?.put("volume", level)
+            updateState { it.put("volume", level) }
             onChange()
-            volumeSender.execute { sendVolume() }
+            if (!stopped && !volumeSender.isShutdown) {
+                runCatching { volumeSender.execute { sendVolume() } }
+            }
         }
 
         private fun sendVolume() {
@@ -295,9 +303,10 @@ object CastHub {
 
         /** The state the page shows (the same words a TV running the app uses), with shuffle and repeat added. */
         private fun report(playing: Boolean, positionMs: Long, durationMs: Long) {
-            state = JSONObject().put("id", queue.current.toString()).put("playing", playing).put("position_ms", positionMs)
+            val next = JSONObject().put("id", queue.current.toString()).put("playing", playing).put("position_ms", positionMs)
                 .put("duration_ms", durationMs).put("at", System.currentTimeMillis()).put("shuffle", queue.shuffle).put("repeat", queue.repeat)
-            volume.level()?.let { state?.put("volume", it) }
+            volume.level()?.let { next.put("volume", it) }
+            synchronized(stateLock) { state = next }
         }
 
         @Synchronized
@@ -368,7 +377,7 @@ object CastHub {
         fun toggleShuffle() {
             queue.toggleShuffle()
             Log.i(TAG, "${device.name}: shuffle ${queue.shuffle}, queue ${queue.ids.take(3)}")
-            state?.put("shuffle", queue.shuffle)
+            updateState { it.put("shuffle", queue.shuffle) }
             onChange()
             reloadHere()
         }
@@ -377,7 +386,7 @@ object CastHub {
         fun cycleRepeat() {
             queue.cycleRepeat()
             Log.i(TAG, "${device.name}: repeat ${queue.repeat}")
-            state?.put("repeat", queue.repeat)
+            updateState { it.put("repeat", queue.repeat) }
             onChange()
             reloadHere()
         }
@@ -436,6 +445,7 @@ object CastHub {
 
         fun stop(closeDevice: Boolean) {
             stopped = true
+            volumeSender.shutdownNow()
             if (closeDevice) runCatching { target.stop() }
             runCatching { target.close() }
         }

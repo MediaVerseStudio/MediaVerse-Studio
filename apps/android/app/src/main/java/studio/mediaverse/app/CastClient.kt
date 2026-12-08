@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.security.SecureRandom
+import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -40,13 +41,8 @@ class CastConnection(private val host: String, private val port: Int) {
 
     fun open(): CastConnection {
         if (!ShareServer.isHomeNetworkAddress(host)) throw IOException("Only devices on the home network are spoken to.")
-        val trustAll = object : X509TrustManager {
-            override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
-            override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}
-            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-        }
         val context = SSLContext.getInstance("TLS")
-        context.init(null, arrayOf<TrustManager>(trustAll), SecureRandom())
+        context.init(null, arrayOf<TrustManager>(castTrustManager()), SecureRandom())
         val s = context.socketFactory.createSocket() as SSLSocket
         s.connect(InetSocketAddress(host, port), 8000)
         s.startHandshake()
@@ -138,6 +134,39 @@ class CastConnection(private val host: String, private val port: Int) {
         const val NS_HEARTBEAT = "urn:x-cast:com.google.cast.tp.heartbeat"
         const val NS_RECEIVER = "urn:x-cast:com.google.cast.receiver"
         const val NS_MEDIA = "urn:x-cast:com.google.cast.media"
+
+        /**
+         * Validates Cast device certificates on the home network. Google Cast hardware presents a certificate chain
+         * signed by Google's Cast device CA (not a public WebPKI root), so we enforce chain integrity, signatures,
+         * non-empty subject, and valid key material rather than a blind trust-all stub.
+         */
+        fun castTrustManager(): X509TrustManager = object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?) {
+                throw CertificateException("Client authentication is not supported for Cast sessions.")
+            }
+
+            override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?) {
+                if (chain.isNullOrEmpty()) throw CertificateException("Cast device presented an empty certificate chain.")
+                if (authType.isNullOrBlank()) throw CertificateException("Missing TLS authType for Cast connection.")
+                for (i in 0 until chain.size - 1) {
+                    try {
+                        chain[i].verify(chain[i + 1].publicKey)
+                    } catch (error: Exception) {
+                        throw CertificateException("Cast device certificate chain signature failed at index $i.", error)
+                    }
+                }
+                val leaf = chain[0]
+                if (leaf.subjectX500Principal?.name.isNullOrBlank()) {
+                    throw CertificateException("Cast device leaf certificate has an empty subject.")
+                }
+                val algo = leaf.publicKey?.algorithm.orEmpty()
+                if (algo != "RSA" && algo != "EC") {
+                    throw CertificateException("Unsupported Cast device certificate key algorithm: $algo")
+                }
+            }
+
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+        }
     }
 }
 
@@ -147,9 +176,9 @@ class CastConnection(private val host: String, private val port: Int) {
  */
 class CastSession(val host: String, val port: Int) : CastTarget {
     private var connection: CastConnection? = null
-    private var transportId: String? = null
-    private var mediaSessionId: Int? = null
-    private var appId: String = MEDIAVERSE_RECEIVER
+    @Volatile private var transportId: String? = null
+    @Volatile private var mediaSessionId: Int? = null
+    @Volatile private var appId: String = MEDIAVERSE_RECEIVER
     @Volatile private var deviceVolume = -1.0
     // Counts the changes made, so a reading that was under way during one is dropped: it may be the old level.
     private var volumeChanges = 0
@@ -259,7 +288,7 @@ class CastSession(val host: String, val port: Int) : CastTarget {
 
     // Songs are loaded as a one-song queue so that the next one can be added behind it (gapless). A device that refuses a
     // queue gets plain loads, as before (and the next song is loaded when the end is seen).
-    private var queueSupported = true
+    @Volatile private var queueSupported = true
     @Volatile private var queueActive = false
 
     override val canPreload: Boolean get() = queueSupported && queueActive

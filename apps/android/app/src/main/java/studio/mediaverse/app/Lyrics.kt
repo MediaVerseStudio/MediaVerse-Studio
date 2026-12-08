@@ -1,29 +1,37 @@
 package studio.mediaverse.app
 
+import android.content.ContentUris
 import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
+import java.io.File
 import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.nio.charset.Charset
 
 /**
- * Lyrics saved inside a song's own tags, read without any library: MP3 (ID3v2: SYLT synced, USLT plain), FLAC
- * (Vorbis comment LYRICS / UNSYNCEDLYRICS / SYNCEDLYRICS) and M4A/MP4 (©lyr). Plain lyrics written in the common
- * "[mm:ss.xx] words" style are shown as synced. Reading is cheap (a few kilobytes, pictures are skipped) and runs per song
- * when asked. The format matches the desktop's `TrackLyrics` (plain, synced, lines, source) so the same screens work.
+ * Lyrics saved inside a song's own tags, a sidecar `.lrc` file next to the song, or (when opted in)
+ * LRCLIB. Reads ID3v2 (`SYLT`/`USLT` even alongside huge embedded covers), FLAC/Ogg Vorbis comments,
+ * and M4A/MP4 (`©lyr`).
  */
 object Lyrics {
     data class Line(val ms: Long, val text: String)
-    data class Found(val plain: String?, val lines: List<Line>) {
+    data class Found(val plain: String?, val lines: List<Line>, val source: String = "tag") {
         val synced: Boolean get() = lines.isNotEmpty()
         fun toJson(): JSONObject = JSONObject()
             .put("plain", plain ?: JSONObject.NULL)
             .put("synced", synced)
             .put("lines", JSONArray().also { array -> lines.forEach { array.put(JSONObject().put("ms", it.ms).put("text", it.text)) } })
-            .put("source", "tag")
+            .put("source", source)
 
         /**
          * The lyrics as the MediaVerse Cast receiver page takes them, kept small: the same shape and limits the desktop
@@ -38,11 +46,93 @@ object Lyrics {
 
     val none: JSONObject get() = JSONObject().put("plain", JSONObject.NULL).put("synced", false).put("lines", JSONArray()).put("source", JSONObject.NULL)
 
-    private const val MAX_TAG = 8 * 1024 * 1024
+    private const val MAX_TAG = 64 * 1024 * 1024
+    private const val MAX_LYRIC_FRAME = 2 * 1024 * 1024
 
-    /** The lyrics of a library song, or null when it has none (or the file cannot be read). */
-    fun read(context: Context, track: Track): Found? =
-        runCatching { context.contentResolver.openInputStream(track.uri)?.use { read(it) } }.getOrNull()
+    /** Lyrics from embedded tags or a sidecar `.lrc` file next to the song, preferring synced over plain. */
+    fun read(context: Context, track: Track): Found? {
+        val fromTags = runCatching { context.contentResolver.openInputStream(track.uri)?.use { read(it) } }.getOrNull()
+        val fromSidecar = readLrcSidecar(context, track)
+        return better(fromTags, fromSidecar)
+    }
+
+    /** Optional HTTPS lookup via LRCLIB, called only when the listener explicitly enabled online lyrics lookup. */
+    fun fetchOnline(track: Track): Found? {
+        val artist = track.artist?.takeIf { it.isNotBlank() } ?: return null
+        val title = track.title.takeIf { it.isNotBlank() } ?: return null
+        return runCatching {
+            val enc = { s: String -> URLEncoder.encode(s, "UTF-8") }
+            val query = StringBuilder("https://lrclib.net/api/get?")
+                .append("artist_name=").append(enc(artist))
+                .append("&track_name=").append(enc(title))
+            track.album?.takeIf { it.isNotBlank() }?.let { query.append("&album_name=").append(enc(it)) }
+            if (track.durationMs > 0) query.append("&duration=").append((track.durationMs / 1000L).coerceAtLeast(1))
+            val conn = (URL(query.toString()).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5_000
+                readTimeout = 5_000
+                setRequestProperty("User-Agent", "MediaVerseStudio/0.9.2 (https://mediaverse.studio)")
+            }
+            try {
+                if (conn.responseCode != 200) return null
+                val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                    val out = StringBuilder()
+                    val buf = CharArray(8192)
+                    while (out.length < 512 * 1024) {
+                        val got = reader.read(buf, 0, minOf(buf.size, 512 * 1024 - out.length))
+                        if (got < 0) break
+                        out.append(buf, 0, got)
+                    }
+                    out.toString()
+                }
+                if (body.isEmpty()) return null
+                val json = JSONObject(body)
+                val synced = json.optString("syncedLyrics", "").trim()
+                val plain = json.optString("plainLyrics", "").trim()
+                val candidate = synced.ifEmpty { plain }
+                if (candidate.isEmpty()) return null
+                fromText(candidate, source = "server")
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull()
+    }
+
+    private fun readLrcSidecar(context: Context, track: Track): Found? {
+        val fileName = track.file
+        if (fileName.isBlank()) return null
+        val stem = fileName.substringBeforeLast('.', "")
+        if (stem.isBlank()) return null
+        val lrcName = "$stem.lrc"
+
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val uri = MediaStore.Files.getContentUri("external")
+                val projection = arrayOf(MediaStore.Files.FileColumns._ID)
+                val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ?"
+                context.contentResolver.query(uri, projection, selection, arrayOf(track.folderPath, lrcName), null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val id = cursor.getLong(0)
+                        val itemUri = ContentUris.withAppendedId(uri, id)
+                        context.contentResolver.openInputStream(itemUri)?.use { stream ->
+                            val text = stream.bufferedReader(Charsets.UTF_8).use { r -> r.readText() }
+                            fromText(text, source = "lrc_file")?.let { return it }
+                        }
+                    }
+                }
+            }
+        }
+
+        val direct = runCatching {
+            val root = Environment.getExternalStorageDirectory()
+            val candidate = File(root, "${track.folderPath}$lrcName")
+            if (candidate.isFile && candidate.canRead() && candidate.length() <= MAX_LYRIC_FRAME) {
+                fromText(candidate.readText(Charsets.UTF_8), source = "lrc_file")
+            } else {
+                null
+            }
+        }.getOrNull()
+        return direct
+    }
 
     /** The lyrics in a song file's bytes, whichever of the supported formats it is. */
     fun read(raw: InputStream): Found? {
@@ -54,6 +144,7 @@ object Lyrics {
         return when {
             got >= 10 && head[0] == 'I'.code.toByte() && head[1] == 'D'.code.toByte() && head[2] == '3'.code.toByte() -> readId3(input)
             got >= 4 && String(head, 0, 4, Charsets.ISO_8859_1) == "fLaC" -> readFlac(input)
+            got >= 4 && String(head, 0, 4, Charsets.ISO_8859_1) == "OggS" -> readOgg(input)
             got >= 8 && String(head, 4, 4, Charsets.ISO_8859_1) == "ftyp" -> readMp4(input)
             else -> null
         }
@@ -98,12 +189,12 @@ object Lyrics {
     private fun syncsafe(b: ByteArray, at: Int): Int =
         ((b[at].toInt() and 0x7F) shl 21) or ((b[at + 1].toInt() and 0x7F) shl 14) or ((b[at + 2].toInt() and 0x7F) shl 7) or (b[at + 3].toInt() and 0x7F)
 
-    /** Plain text from a tag, with the lines of a "[mm:ss.xx] words" body turned into synced lines. */
-    private fun fromText(text: String): Found? {
+    /** Plain text from a tag or sidecar, with the lines of a "[mm:ss.xx] words" body turned into synced lines. */
+    private fun fromText(text: String, source: String = "tag"): Found? {
         val clean = text.replace("\u0000", "").trim()
         if (clean.isEmpty()) return null
         val lines = parseLrc(clean)
-        return if (lines.isNotEmpty()) Found(lines.joinToString("\n") { it.text }, lines) else Found(clean, emptyList())
+        return if (lines.isNotEmpty()) Found(lines.joinToString("\n") { it.text }, lines, source) else Found(clean, emptyList(), source)
     }
 
     private fun better(a: Found?, b: Found?): Found? = when {
@@ -198,32 +289,47 @@ object Lyrics {
         val flags = header[5].toInt()
         val size = syncsafe(header, 6)
         if (size <= 0 || size > MAX_TAG) return null
-        var body = readFully(input, size)
-        if (flags and 0x80 != 0 && major < 4) body = deUnsync(body)
-        var pos = 0
-        if (flags and 0x40 != 0 && major >= 3 && body.size >= 4) {
-            pos = if (major == 4) syncsafe(body, 0) else (be32(body, 0) + 4).toInt()
-            if (pos < 0 || pos > body.size) return null
+        if (flags and 0x80 != 0 && major < 4) {
+            if (size > 16 * 1024 * 1024) return null
+            val body = deUnsync(readFully(input, size))
+            return parseId3Frames(ByteArrayInputStream(body), body.size, major)
+        }
+        return parseId3Frames(input, size, major, flags)
+    }
+
+    private fun parseId3Frames(input: InputStream, tagSize: Int, major: Int, flags: Int = 0): Found? {
+        var remaining = tagSize
+        if (flags and 0x40 != 0 && major >= 3 && remaining >= 4) {
+            val extLenBytes = readFully(input, 4)
+            remaining -= 4
+            val extSkip = if (major == 4) (syncsafe(extLenBytes, 0) - 4).coerceAtLeast(0) else be32(extLenBytes, 0).toInt()
+            if (extSkip < 0 || extSkip > remaining) return null
+            skipFully(input, extSkip.toLong())
+            remaining -= extSkip
         }
         val idSize = if (major == 2) 3 else 4
         val headSize = if (major == 2) 6 else 10
         var plain: Found? = null
         var synced: Found? = null
-        while (pos + headSize <= body.size) {
-            if (body[pos].toInt() == 0) break // padding
-            val id = String(body, pos, idSize, Charsets.ISO_8859_1)
+        while (remaining >= headSize) {
+            val frameHead = readFully(input, headSize)
+            remaining -= headSize
+            if (frameHead[0].toInt() == 0) break // padding
+            val id = String(frameHead, 0, idSize, Charsets.ISO_8859_1)
             val frameSize = when (major) {
-                2 -> ((body[pos + 3].toInt() and 0xFF) shl 16) or ((body[pos + 4].toInt() and 0xFF) shl 8) or (body[pos + 5].toInt() and 0xFF)
-                3 -> be32(body, pos + 4).toInt()
-                else -> syncsafe(body, pos + 4)
+                2 -> ((frameHead[3].toInt() and 0xFF) shl 16) or ((frameHead[4].toInt() and 0xFF) shl 8) or (frameHead[5].toInt() and 0xFF)
+                3 -> be32(frameHead, 4).toInt()
+                else -> syncsafe(frameHead, 4)
             }
-            val formatFlags = if (major == 2) 0 else body[pos + 9].toInt() and 0xFF
-            var start = pos + headSize
-            var end = start + frameSize
-            if (frameSize < 0 || end > body.size) break
-            pos = end
-            if (id != "USLT" && id != "ULT" && id != "SYLT" && id != "SLT") continue
-            var data = body.copyOfRange(start, end)
+            val formatFlags = if (major == 2) 0 else frameHead[9].toInt() and 0xFF
+            if (frameSize < 0 || frameSize > remaining) break
+            if ((id != "USLT" && id != "ULT" && id != "SYLT" && id != "SLT") || frameSize > MAX_LYRIC_FRAME) {
+                skipFully(input, frameSize.toLong())
+                remaining -= frameSize
+                continue
+            }
+            var data = readFully(input, frameSize)
+            remaining -= frameSize
             if (major == 4) {
                 if (formatFlags and 0x08 != 0 || formatFlags and 0x04 != 0) continue // compressed or encrypted
                 if (formatFlags and 0x01 != 0 && data.size >= 4) data = data.copyOfRange(4, data.size)
@@ -312,6 +418,45 @@ object Lyrics {
             }
         }
         return better(synced, plain)
+    }
+
+    // ---------- Ogg Vorbis / Opus ----------
+
+    private fun readOgg(input: InputStream): Found? {
+        val packet = ByteArrayOutputStream()
+        var seen = 0
+        var pages = 0
+        while (pages < 16) {
+            val head = try { readFully(input, 27) } catch (_: EOFException) { break }
+            if (String(head, 0, 4, Charsets.ISO_8859_1) != "OggS") break
+            val segments = head[26].toInt() and 0xFF
+            val table = readFully(input, segments)
+            for (s in 0 until segments) {
+                val len = table[s].toInt() and 0xFF
+                if (seen == 1) {
+                    if (packet.size() + len > MAX_LYRIC_FRAME) return null
+                    packet.write(readFully(input, len))
+                } else {
+                    skipFully(input, len.toLong())
+                }
+                if (len < 255) {
+                    seen++
+                    if (seen == 2) {
+                        val b = packet.toByteArray()
+                        return when {
+                            b.size >= 7 && b[0] == 0x03.toByte() && String(b, 1, 6, Charsets.ISO_8859_1) == "vorbis" ->
+                                parseVorbisComments(b.copyOfRange(7, b.size))
+                            b.size >= 8 && String(b, 0, 8, Charsets.ISO_8859_1) == "OpusTags" ->
+                                parseVorbisComments(b.copyOfRange(8, b.size))
+                            else -> null
+                        }
+                    }
+                    packet.reset()
+                }
+            }
+            pages++
+        }
+        return null
     }
 
     // ---------- M4A / MP4 (©lyr) ----------

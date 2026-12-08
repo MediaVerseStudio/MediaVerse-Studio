@@ -152,4 +152,44 @@ class LyricsTest {
         val found = Lyrics.read(ByteArrayInputStream(ftyp + box("free".toByteArray(), ByteArray(30)) + moov))!!
         assertEquals("Mp4 words", found.plain)
     }
+
+    @Test
+    fun readsId3LyricsBeyondLegacyEightMegabyteCover() {
+        val bigCover = ByteArray(9 * 1024 * 1024) // >8 MB APIC frame skipped without loading whole tag
+        val found = Lyrics.read(ByteArrayInputStream(id3(4, frame("APIC", bigCover, 4), frame("USLT", uslt("Past huge cover"), 4))))
+        assertNotNull(found)
+        assertEquals("Past huge cover", found!!.plain)
+    }
+
+    @Test
+    fun readsOggOpusVorbisCommentLyrics() {
+        val vorbis = ByteArrayOutputStream()
+        val vendor = "opus".toByteArray()
+        vorbis.write(le32(vendor.size)); vorbis.write(vendor)
+        vorbis.write(le32(1))
+        val comment = "LYRICS=[00:02.00]Ogg line".toByteArray(Charsets.UTF_8)
+        vorbis.write(le32(comment.size)); vorbis.write(comment)
+        val packet1 = "OpusHead".toByteArray()
+        val packet2 = "OpusTags".toByteArray() + vorbis.toByteArray()
+        fun oggPage(data: ByteArray, seq: Int): ByteArray {
+            val out = ByteArrayOutputStream()
+            out.write("OggS".toByteArray())
+            out.write(byteArrayOf(0, if (seq == 0) 2 else 0))
+            out.write(ByteArray(8))
+            out.write(le32(1)); out.write(le32(seq)); out.write(le32(0))
+            val segs = mutableListOf<Int>()
+            var left = data.size
+            while (left >= 255) { segs += 255; left -= 255 }
+            segs += left
+            out.write(segs.size)
+            segs.forEach { out.write(it) }
+            out.write(data)
+            return out.toByteArray()
+        }
+        val found = Lyrics.read(ByteArrayInputStream(oggPage(packet1, 0) + oggPage(packet2, 1)))
+        assertNotNull(found)
+        assertTrue(found!!.synced)
+        assertEquals(2000L, found.lines[0].ms)
+        assertEquals("Ogg line", found.lines[0].text)
+    }
 }

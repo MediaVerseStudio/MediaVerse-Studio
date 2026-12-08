@@ -30,4 +30,16 @@ class OutputEqTest {
     fun levelsAreFilledAndKeptInsideTheRange() {
         assertEquals(listOf(-1500, 0, 1500, 0), OutputEq.clampLevels(listOf(-9000, 0, 9000), 4, -1500, 1500))
     }
+
+    @Test
+    fun activeRoutedDeviceBeatsBackgroundDevicesAndPreampPreventsEqClipping() {
+        val speaker = OutputEq.Output(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, "")
+        val bt = OutputEq.Output(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "Watch")
+        assertEquals(speaker, OutputEq.pickActiveOrFallback(listOf(speaker), listOf(speaker, bt)))
+        assertEquals(bt, OutputEq.pickActiveOrFallback(emptyList(), listOf(speaker, bt)))
+
+        assertEquals(0f, OutputEq.eqPreampDb(listOf(1000, 500), enabled = false))
+        assertEquals(0f, OutputEq.eqPreampDb(listOf(-400, 0), enabled = true))
+        assertEquals(-6f, OutputEq.eqPreampDb(listOf(1000, 300), enabled = true))
+    }
 }

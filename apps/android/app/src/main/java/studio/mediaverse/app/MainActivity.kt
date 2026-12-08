@@ -21,11 +21,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import android.provider.MediaStore
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.webkit.JavaScriptReplyProxy
@@ -53,20 +55,14 @@ class MainActivity : ComponentActivity() {
     /** Requests to servers on the home network (slow ones must not hold up the rest). */
     private val network = Executors.newFixedThreadPool(4)
 
+    private var hadAudioPermission = false
+
     private val askAudio = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
+            hadAudioPermission = true
             worker.execute { Library.reload(this); main.post { send(JSONObject().put("type", "libraryChanged")) } }
-            askImagesOnce()
             askNotificationsOnce()
         } else send(JSONObject().put("type", "permission").put("granted", false))
-    }
-
-    /** Album folder pictures (cover.jpg, folder.jpg) are pictures, so reading them needs the images permission. */
-    private val askImages = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            ArtProvider.forgetMissing(this)
-            send(JSONObject().put("type", "libraryChanged"))
-        }
     }
 
     /** Android's one-time permission for the app to update songs the person already had on the phone (D178): the answer goes back to the page. */
@@ -86,14 +82,6 @@ class MainActivity : ComponentActivity() {
         if (prefs.getBoolean("askedNotifications", false)) return
         prefs.edit().putBoolean("askedNotifications", true).apply()
         askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-
-    private fun askImagesOnce() {
-        if (Build.VERSION.SDK_INT < 33 || ArtProvider.canReadImages(this)) return
-        val prefs = getSharedPreferences("permissions", MODE_PRIVATE)
-        if (prefs.getBoolean("askedImages", false)) return
-        prefs.edit().putBoolean("askedImages", true).apply()
-        askImages.launch(Manifest.permission.READ_MEDIA_IMAGES)
     }
 
     private val askNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -126,7 +114,7 @@ class MainActivity : ComponentActivity() {
         for (tv in ShareServer.listening()) list.put(JSONObject().put("id", tv.id).put("name", tv.name).put("state", tv.state ?: JSONObject.NULL))
         // Cast devices (Google Cast, DLNA) are listed the same way: the page treats them as TVs.
         for ((id, name, state) in CastHub.tvs()) list.put(JSONObject().put("id", id).put("name", name).put("state", state ?: JSONObject.NULL))
-        send(JSONObject().put("type", "tvs").put("tvs", list))
+        send(JSONObject().put("type", "tvs").put("tvs", list).put("localNetwork", canUseLocalNetwork()))
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -152,9 +140,13 @@ class MainActivity : ComponentActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                // Links to the web (MusicBrainz and the like) open in the browser, never inside the app.
-                if (request.url.host != ORIGIN_HOST) startActivity(Intent(Intent.ACTION_VIEW, request.url))
-                return request.url.host != ORIGIN_HOST
+                // Links to the web (Privacy Policy, GitHub, MusicBrainz) open in the browser, never inside the app.
+                val url = request.url
+                if (url.host == ORIGIN_HOST) return false
+                if (url.scheme == "https" || url.scheme == "http") {
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
+                }
+                return true
             }
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -210,8 +202,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @androidx.annotation.OptIn(UnstableApi::class)
     override fun onStart() {
         super.onStart()
+        val audioGranted = hasAudioPermission()
+        if (audioGranted && !hadAudioPermission) {
+            hadAudioPermission = true
+            askNotificationsOnce()
+            worker.execute {
+                Library.reload(this)
+                main.post {
+                    send(JSONObject().put("type", "permission").put("granted", true))
+                    send(JSONObject().put("type", "libraryChanged"))
+                }
+            }
+        } else {
+            hadAudioPermission = audioGranted
+        }
+        SpectrumTap.listener = { bands ->
+            val list = JSONArray()
+            for (b in bands) list.put(b)
+            send(JSONObject().put("type", "spectrum").put("bands", list))
+        }
         ShareServer.onChange = { sendShare() }
         ShareServer.onRemote = { sendTvs() }
         CastHub.onChange = { main.post { sendTvs() } }
@@ -222,19 +234,30 @@ class MainActivity : ComponentActivity() {
         controllerFuture = future
         future.addListener({
             val c = runCatching { future.get() }.getOrNull() ?: return@addListener
+            if (controllerFuture !== future) {
+                c.release()
+                return@addListener
+            }
             controller = c
             c.addListener(object : Player.Listener {
-                override fun onEvents(player: Player, events: Player.Events) = sendState()
+                override fun onEvents(player: Player, events: Player.Events) =
+                    sendState(queue = events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED))
             })
             sendState()
         }, MoreExecutors.directExecutor())
         ticker.run()
     }
 
-    /** Looks for Cast and DLNA devices while the app is showing; Android 17 asks first for local network access. */
-    private fun startCastSearch() {
-        if (Build.VERSION.SDK_INT >= 37 && ContextCompat.checkSelfPermission(this, LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
-            if (!askedCastNetwork) { askedCastNetwork = true; askCastNetwork.launch(LOCAL_NETWORK) }
+    private fun canUseLocalNetwork(): Boolean =
+        Build.VERSION.SDK_INT < 37 || ContextCompat.checkSelfPermission(this, LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+
+    /** Looks for Cast and DLNA devices when permitted; Android 17 permission is only requested on user intent. */
+    private fun startCastSearch(askIfMissing: Boolean = false) {
+        if (!canUseLocalNetwork()) {
+            if (askIfMissing && !askedCastNetwork) {
+                askedCastNetwork = true
+                askCastNetwork.launch(LOCAL_NETWORK)
+            }
             return
         }
         worker.execute { CastHub.startDiscovery(this) }
@@ -243,12 +266,17 @@ class MainActivity : ComponentActivity() {
     private var askedCastNetwork = false
     private val askCastNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) worker.execute { CastHub.startDiscovery(this) }
+        main.post { sendTvs() }
     }
 
+    @androidx.annotation.OptIn(UnstableApi::class)
     override fun onStop() {
+        SpectrumTap.active = false
+        SpectrumTap.listener = null
         CastHub.stopDiscovery()
         main.removeCallbacks(ticker)
         controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
         controller = null
         super.onStop()
     }
@@ -287,11 +315,22 @@ class MainActivity : ComponentActivity() {
         val c = controller
         when (message.optString("type")) {
             "hello" -> {
-                if (hasAudioPermission()) { askImagesOnce(); askNotificationsOnce() }
-                send(JSONObject().put("type", "hello").put("permission", hasAudioPermission()).put("version", BuildConfigInfo.version(this)).put("insets", insetsCss ?: JSONObject()))
+                if (hasAudioPermission()) askNotificationsOnce()
+                send(
+                    JSONObject()
+                        .put("type", "hello")
+                        .put("permission", hasAudioPermission())
+                        .put("localNetwork", canUseLocalNetwork())
+                        .put("version", BuildConfigInfo.version(this))
+                        .put("insets", insetsCss ?: JSONObject()),
+                )
                 sendState()
             }
             "askPermission" -> askAudio.launch(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE)
+            "askLocalNetwork" -> startCastSearch(askIfMissing = true)
+            "openAppSettings" -> runCatching {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            }
             "library" -> worker.execute {
                 val library = if (message.optBoolean("reload")) Library.reload(this) else Library.get(this)
                 send(JSONObject().put("type", "library").put("tracks", library.toJson()))
@@ -392,15 +431,22 @@ class MainActivity : ComponentActivity() {
                 main.post { send(JSONObject().put("type", "libraryChanged")) }
             }
             "lyrics" -> {
-                // The lyrics saved in the song's tags, read off the main thread; the page matches the reply by song ID.
+                // Embedded tags or .lrc sidecar first; optional HTTPS LRCLIB lookup only when explicitly enabled in Settings.
                 val id = message.optString("id")
-                worker.execute {
+                val allowOnline = message.optBoolean("online", false)
+                network.execute {
                     val track = id.toLongOrNull()?.let { Library.get(this).byId[it] }
-                    val found = track?.let { Lyrics.read(this, it) }
+                    val local = track?.let { Lyrics.read(this, it) }
+                    val found = local ?: if (allowOnline && track != null) Lyrics.fetchOnline(track) else null
                     send(JSONObject().put("type", "lyrics").put("id", id).put("lyrics", found?.toJson() ?: Lyrics.none))
                 }
             }
+            "visualizer" -> SpectrumTap.active = message.optBoolean("active", false)
             "stats" -> send(JSONObject().put("type", "stats").put("stats", PlayStats.all(this)))
+            "playlists" -> {
+                val json = message.optJSONArray("playlists")?.toString() ?: return
+                worker.execute { Playlists.saveRaw(this, json) }
+            }
             "profile" -> useProfile(message.optString("name").take(60), message.optString("adopted").take(60))
             "sleep" -> {
                 // minutes > 0: count down with a fade; "song": stop when this song ends; 0: cancel.
@@ -496,7 +542,7 @@ class MainActivity : ComponentActivity() {
                 "audio" -> {
                     val track = Library.get(this@MainActivity).byId[id] ?: return notFound()
                     val stream = runCatching { contentResolver.openInputStream(track.uri) }.getOrNull() ?: return notFound()
-                    WebResourceResponse("audio/mpeg", null, stream)
+                    WebResourceResponse(audioMime(track.file), null, stream)
                 }
                 else -> notFound()
             }
@@ -509,6 +555,15 @@ class MainActivity : ComponentActivity() {
         const val ORIGIN_HOST = "appassets.androidplatform.net"
         const val EXTRA_OPEN_PLAYING = "open_playing"
         const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
+        fun audioMime(fileName: String): String = when (fileName.substringAfterLast('.', "").lowercase()) {
+            "flac" -> "audio/flac"
+            "m4a", "mp4", "m4b" -> "audio/mp4"
+            "ogg", "oga", "opus" -> "audio/ogg"
+            "wav" -> "audio/wav"
+            "aac" -> "audio/aac"
+            else -> "audio/mpeg"
+        }
     }
 }
 
