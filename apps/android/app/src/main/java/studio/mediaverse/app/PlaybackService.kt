@@ -258,7 +258,7 @@ class PlaybackService : MediaLibraryService() {
             val isAuto = session.isAutoCompanionController(controller) ||
                 session.isAutomotiveController(controller) ||
                 controller.packageName == "com.google.android.projection.gearhead"
-            val builder = MediaSession.ConnectionResult.AcceptedResultBuilder()
+            val builder = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(SHUFFLE).add(REPEAT).add(FAVORITE).build())
                 .setMediaButtonPreferences(buttons(session.player))
                 .setCustomLayout(buttons(session.player))
