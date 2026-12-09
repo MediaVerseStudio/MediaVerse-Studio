@@ -128,9 +128,17 @@ Tizen 9, and Samsung Developers account terms for a free GPL app.
   window: `npx electron scripts/capture-tv.cjs <library> <output-dir>` (arrows, Enter, Escape stand in for the
   remote).
 - **Package and install:** `tools\package-tv.ps1 -CertificateProfile <name> -Install <tv-address>` (Samsung
-  certificate profile from Certificate Manager; TV in developer mode).
-- **Remote:** arrows move, OK selects, Return goes back (twice at the top to leave), play/pause and skip keys
-  work anywhere, the channel rocker pages through long lists, number buttons type the address and code.
+  certificate profile from Certificate Manager; TV in developer mode). For Samsung Apps TV Seller Office packaging,
+  UI Description PDF export, and automated Pre-Test verification, run `tools\package-tv-store.ps1`.
+- **Remote:** arrows move, OK selects, Return goes back (and opens an **Exit MediaVerse Studio?** confirmation popup
+  at root screens without intercepting long-press Return, per Samsung certification guidelines), play/pause/stop/skip
+  and fast-forward/rewind keys work anywhere, the channel rocker pages through long lists, and number buttons type the
+  address, code, or search.
+- **Samsung TV Store readiness (2026-12-09):** added Return-key exit confirmation modal, `webapis.network` offline
+  detection and recovery modal (`tv/network.ts`), background audio teardown on `visibilitychange`, `MediaStop` reset to
+  `0:00`, Settings privacy/support/licence details, `<description>` in `config.xml`, and a built-in offline **Try
+  sample music** library (`tv/demo.ts`) so Samsung QA reviewers and first-time users can verify playback, lyrics, and
+  visualizers without an external server.
 
 ## Changing the TV's own software (bloatware, autoplay, tracking)
 

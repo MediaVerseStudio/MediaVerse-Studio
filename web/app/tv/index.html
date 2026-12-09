@@ -28,10 +28,11 @@
           <button id="sources-jellyfin" class="f" type="button">Jellyfin server</button>
           <button id="sources-usb" class="f" type="button">USB drive</button>
           <button id="sources-manual" class="f" type="button">Type an address</button>
+          <button id="sources-demo" class="f" type="button">Try sample music</button>
         </div>
         <p class="hint">Computers appear here when MediaVerse Studio is running on them with sharing switched on
-          (<strong>Settings &gt; TV &amp; Phone Pairing</strong>). Jellyfin servers and USB drives with music appear too; or choose them
-          below.</p>
+          (<strong>Settings &gt; TV &amp; Phone Pairing</strong>). Jellyfin servers and USB drives with music appear too, or choose
+          <strong>Try sample music</strong> to explore right away.</p>
       </div>
 
       <div id="manual" class="connect-box" hidden>
@@ -175,6 +176,29 @@
         </div>
       </div>
     </section>
+
+    <div id="exit-modal" class="modal modal-global" hidden>
+      <div class="modal-box">
+        <h2>Exit MediaVerse Studio?</h2>
+        <p class="hint">Playback will stop and you will return to the TV home screen.</p>
+        <div class="modal-buttons">
+          <button id="exit-cancel" class="f" type="button">Cancel</button>
+          <button id="exit-confirm" class="f" type="button">Exit</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="network-modal" class="modal modal-global" hidden>
+      <div class="modal-box">
+        <h2>Network connection lost</h2>
+        <p id="network-modal-hint" class="hint">This TV is not connected to your home network. Check the TV's network settings, try again, or switch to a USB drive or sample music.</p>
+        <div class="modal-buttons">
+          <button id="network-retry" class="f" type="button">Try again</button>
+          <button id="network-sources" class="f" type="button">Switch music source</button>
+          <button id="network-dismiss" class="f" type="button">Dismiss</button>
+        </div>
+      </div>
+    </div>
 
     <div id="toast" class="toast" role="status" hidden></div>
     <div id="dim" class="dim" hidden></div>

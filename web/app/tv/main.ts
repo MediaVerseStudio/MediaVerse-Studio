@@ -20,6 +20,8 @@ import { bassBands, bodyEnd, css, DEFAULT_PALETTE, drawStyle, mixPalette, palett
 import { ACCENT_CHOICES, applyAccent, loadAccent, paletteFromHex, saveAccent } from "./accent-choices.ts";
 import { DRIFT_SWATCH, applyMask, loadMask, saveMask, type MaskPrefs } from "./background-mask.ts";
 import { cachedDrive, listDrives, readDriveTrackLyrics, rememberDrive, scanDrive, watchDrives, type Drive, type DriveLibrary } from "./usb.ts";
+import { createDemoLibrary, type DemoLibrary } from "./demo.ts";
+import { isNetworkConnected, watchNetworkState } from "./network.ts";
 import { fetchJellyfinLibrary,
   fetchJellyfinLyrics,
   JellyfinError,
@@ -252,8 +254,11 @@ function checkNativeClip(): void {
 }
 
 document.addEventListener("visibilitychange", () => {
-  // Samsung's player must let go while the app is in the background; yield so Home presses never block on AVPlay.
+  // Samsung's player must let go while the app is in the background; pause audio so nothing leaks to Smart Hub,
+  // and yield AVPlay teardown so Home presses never block.
   if (document.hidden) {
+    if (!audio.paused) audio.pause();
+    holdScreenSaver(false);
     if (nativeClip !== "off" && nativeClip !== "failed") {
       window.setTimeout(() => {
         if (document.hidden) stopNativeClip();
@@ -261,6 +266,9 @@ document.addEventListener("visibilitychange", () => {
     }
   } else {
     keepAwake();
+    if (!isNetworkConnected() && isUsingNetworkSource()) {
+      openNetworkModal();
+    }
   }
 });
 
@@ -330,11 +338,65 @@ function playMusic(): void {
 }
 
 function exitApp(): void {
+  audio.pause();
+  stopNativeClip();
+  holdScreenSaver(false);
   try {
     tizen?.application?.getCurrentApplication().exit();
   } catch {
     // In a browser there is nothing to exit.
   }
+}
+
+let modalReturnFocus: HTMLElement | null = null;
+
+function openGlobalModal(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(".modal-global:not([hidden])");
+}
+
+function openExitModal(): void {
+  const modal = $("#exit-modal");
+  if (!modal.hidden) return;
+  modalReturnFocus = current();
+  modal.hidden = false;
+  focus($("#exit-cancel"));
+}
+
+function closeExitModal(): void {
+  const modal = $("#exit-modal");
+  if (modal.hidden) return;
+  modal.hidden = true;
+  const backTo = modalReturnFocus;
+  modalReturnFocus = null;
+  if (backTo && backTo.isConnected && !backTo.closest("[hidden]")) focus(backTo);
+  else focus(focusables()[0]);
+}
+
+function isUsingNetworkSource(): boolean {
+  return !drive && !demo && (!!connection || !!jelly);
+}
+
+function openNetworkModal(reason?: string): void {
+  const modal = $("#network-modal");
+  if (reason) $("#network-modal-hint").textContent = reason;
+  else {
+    $("#network-modal-hint").textContent =
+      "This TV is not connected to your home network. Check the TV's network settings, try again, or switch to a USB drive or sample music.";
+  }
+  if (!modal.hidden) return;
+  modalReturnFocus = current();
+  modal.hidden = false;
+  focus($("#network-retry"));
+}
+
+function closeNetworkModal(): void {
+  const modal = $("#network-modal");
+  if (modal.hidden) return;
+  modal.hidden = true;
+  const backTo = modalReturnFocus;
+  modalReturnFocus = null;
+  if (backTo && backTo.isConnected && !backTo.closest("[hidden]")) focus(backTo);
+  else focus(focusables()[0]);
 }
 
 // ---------- Elements ----------
@@ -379,7 +441,11 @@ function toast(message: string, ms = 3500): void {
 // ---------- Focus and remote-control movement ----------
 
 function focusables(): HTMLElement[] {
-  // An open window (the flag chooser) keeps the highlight inside it.
+  // Global modals (Exit confirmation, Network lost) and in-screen modals trap the highlight inside them.
+  const globalModal = openGlobalModal();
+  if (globalModal) {
+    return [...globalModal.querySelectorAll<HTMLElement>(".f")].filter((el) => !el.closest("[hidden]") && !(el as HTMLButtonElement).disabled);
+  }
   const modal = screens[screen].querySelector<HTMLElement>(".modal:not([hidden])");
   return [...(modal ?? screens[screen]).querySelectorAll<HTMLElement>(".f")].filter((el) => !el.closest("[hidden]") && !(el as HTMLButtonElement).disabled);
 }
@@ -393,6 +459,8 @@ function focus(element: HTMLElement | null | undefined): void {
 
 function current(): HTMLElement | null {
   const active = document.activeElement as HTMLElement | null;
+  const globalModal = openGlobalModal();
+  if (globalModal) return active && active.classList.contains("f") && globalModal.contains(active) ? active : null;
   return active && active.classList.contains("f") && screens[screen].contains(active) ? active : null;
 }
 
@@ -441,6 +509,8 @@ const foundComputers = new Map<string, Found>();
 let drives: Drive[] = [];
 /** The USB drive being played from, or null when the music comes from the computer. */
 let drive: { drive: Drive; library: DriveLibrary } | null = null;
+/** The built-in offline sample library, when exploring without a computer, Jellyfin server, or USB drive. */
+let demo: DemoLibrary | null = null;
 
 /** The Jellyfin server being played from, or null. */
 let jelly: JellyfinSession | null = null;
@@ -467,21 +537,24 @@ function lastSource(): string | null {
   }
 }
 
-/** Where a song plays from: its file on the drive, Jellyfin, or the computer's address for it. */
+/** Where a song plays from: its file on the drive, the sample library, Jellyfin, or the computer's address for it. */
 function trackAudio(track: ServerTrack): string | null {
+  if (demo) return demo.audioUrl(track.id);
   if (drive) return drive.library.audio.get(track.id) ?? null;
   if (jelly) return jellyfinAudioUrl(jelly, track.id);
   return connection ? audioUrl(connection, track.id) : null;
 }
 
-/** A song's cover: the folder's picture on the drive, or a copy of `size` pixels from the server. */
+/** A song's cover: the folder's picture on the drive, sample cover, or a copy of `size` pixels from the server. */
 function trackCover(track: ServerTrack, size: number): string | null {
+  if (demo) return demo.coverUrl(track.cover_key);
   if (drive) return drive.library.covers.get(track.cover_key) ?? null;
   if (jelly) return jellyfinCoverUrl(jelly, track, size);
   return connection ? coverUrl(connection, track.id, size) : null;
 }
 
 function trackLyrics(track: ServerTrack): Promise<TrackLyrics> {
+  if (demo) return Promise.resolve(demo.lyrics(track.id));
   if (drive) {
     const found = readDriveTrackLyrics(drive.library, track.id);
     return Promise.resolve(found ?? { plain: null, synced: false, lines: [], source: null });
@@ -622,6 +695,7 @@ async function openJellyfin(session: JellyfinSession): Promise<void> {
     const tracks = await fetchJellyfinLibrary(session, (count) => (status.textContent = `Loading the music from ${session.name}: ${count.toLocaleString()} songs…`));
     if (!tracks.length) throw new Error(`${session.name} has no music this account can see.`);
     leaveDrive();
+    leaveDemo();
     jelly = session;
     computerName = session.name;
     rememberSource("jellyfin");
@@ -645,6 +719,30 @@ function leaveDrive(): void {
   drive = null;
 }
 
+function leaveDemo(): void {
+  if (!demo) return;
+  demo.dispose();
+  demo = null;
+}
+
+function openDemoLibrary(): void {
+  stopSearching();
+  if (driveScan) driveScan.stopped = true;
+  audio.pause();
+  leaveDrive();
+  leaveDemo();
+  jelly = null;
+  demo = createDemoLibrary();
+  computerName = "Sample library";
+  setMarkSource(driveMarks("sample-library"), "demo:sample");
+  setLibrary(demo.tracks);
+  playlists = [...demo.playlists];
+  playlistsKnown = true;
+  showScreen("browse");
+  openTab("albums");
+  toast("Sample library ready · built-in demo songs and lyrics", 3500);
+}
+
 let driveScan: { stopped: boolean } | null = null;
 
 async function chooseDrive(chosen: Drive): Promise<void> {
@@ -660,6 +758,7 @@ async function chooseDrive(chosen: Drive): Promise<void> {
   const show = (library: DriveLibrary): void => {
     if (mine.stopped) return;
     if (drive?.library !== library) leaveDrive(); // the early library and the finished one are the same object
+    leaveDemo();
     jelly = null;
     drive = { drive: chosen, library };
     rememberSource("usb");
@@ -819,9 +918,15 @@ async function showSources(message = ""): Promise<void> {
   const status = $("#sources-status");
   focus($("#source-list").querySelector<HTMLElement>(".f") ?? $("#sources-again"));
   if (search) search.stopped = true;
+  if (!isNetworkConnected()) {
+    status.textContent =
+      message ||
+      "This TV is not connected to a network. Connect it in TV Settings to find your computer or Jellyfin server, or choose USB drive or Try sample music.";
+    return;
+  }
   const hosts = addressesToTry();
   if (!hosts.length) {
-    status.textContent = message || "This TV did not say which network it is on. Choose \"Type an address\".";
+    status.textContent = message || "This TV did not say which network it is on. Choose \"Type an address\", USB drive, or Try sample music.";
     return;
   }
   const mine = (search = { stopped: false });
@@ -972,8 +1077,28 @@ function buildConnect(): void {
     if (first) void chooseDrive(first);
     else $("#sources-status").textContent = "No USB drive with music was found. Plug one into the TV, wait a few seconds, then choose USB drive again.";
   });
+  $("#sources-demo").addEventListener("click", () => openDemoLibrary());
   $("#manual-go").addEventListener("click", () => void findTyped());
   $("#jf-cancel").addEventListener("click", () => void showSources());
+  $("#exit-cancel").addEventListener("click", () => closeExitModal());
+  $("#exit-confirm").addEventListener("click", () => exitApp());
+  $("#network-retry").addEventListener("click", () => {
+    if (!isNetworkConnected()) {
+      toast("Still offline. Check the TV's network connection.", 2500);
+      return;
+    }
+    closeNetworkModal();
+    if (screen === "connect") void showSources();
+    else if (nowPlaying() && audio.paused) resume();
+    else void reloadLibrary();
+  });
+  $("#network-sources").addEventListener("click", () => {
+    closeNetworkModal();
+    audio.pause();
+    foundComputers.clear();
+    void showSources();
+  });
+  $("#network-dismiss").addEventListener("click", () => closeNetworkModal());
 }
 
 async function findTyped(): Promise<void> {
@@ -1013,6 +1138,7 @@ async function openLibrary(paired: Connection): Promise<void> {
     }
     connection = paired;
     leaveDrive();
+    leaveDemo();
     jelly = null;
     rememberSource("computer");
     setMarkSource(computerMarks(paired), `computer:${paired.computer || paired.host}`);
@@ -1052,6 +1178,11 @@ let playlists: ServerPlaylist[] = [];
 let playlistsKnown = false;
 
 async function loadPlaylists(): Promise<void> {
+  if (demo) {
+    playlists = [...demo.playlists];
+    playlistsKnown = true;
+    return;
+  }
   if (jelly) {
     // Jellyfin's own playlists (the computer's are not in Jellyfin).
     const session = jelly;
@@ -2075,10 +2206,19 @@ function renderSettings(): void {
   box.className = "settings";
   const can = (type: string) => (audio.canPlayType(type) === "probably" ? "yes" : audio.canPlayType(type) === "maybe" ? "probably" : "no");
   const lines = [
-    drive ? ["Music from", `the USB drive (${drive.drive.label})`] : jelly ? ["Jellyfin", `${jelly.name} at ${jelly.base.replace(/^https?:\/\//, "")}`] : ["Computer", `${computerName || "?"} at ${connection?.host ?? "?"}`],
+    demo
+      ? ["Music from", "Built-in sample library (choose another source for your own music)"]
+      : drive
+        ? ["Music from", `the USB drive (${drive.drive.label})`]
+        : jelly
+          ? ["Jellyfin", `${jelly.name} at ${jelly.base.replace(/^https?:\/\//, "")}`]
+          : ["Computer", `${computerName || "?"} at ${connection?.host ?? "?"}`],
     ["Library", `${songs.length.toLocaleString()} songs, ${albums.length.toLocaleString()} albums`],
     ["This TV plays", `MP3: ${can("audio/mpeg")} · FLAC: ${can("audio/flac")} · AAC: ${can("audio/mp4")}`],
     ["App", `MediaVerse Studio for TV ${__TV_VERSION__}`],
+    ["Privacy", "No accounts, ads, or tracking · https://mediaverse.studio/privacy.html"],
+    ["Support", "https://mediaverse.studio/support.html · contact@mediaverse.studio"],
+    ["Licence", "GNU GPL-3.0-or-later · https://mediaverse.studio"],
   ];
   for (const [label, value] of lines) {
     const row = document.createElement("p");
@@ -2199,7 +2339,7 @@ function renderSettings(): void {
       void showSources();
     }),
   );
-  if (jelly || (!drive && connection)) {
+  if (jelly || (!drive && !demo && connection)) {
     actions.append(
       actionButton(jelly ? "Sign out of Jellyfin" : "Forget this computer", () => {
         audio.pause();
@@ -2222,6 +2362,10 @@ function renderSettings(): void {
 }
 
 async function reloadLibrary(): Promise<void> {
+  if (demo) {
+    toast("Sample library is built in.", 2000);
+    return;
+  }
   if (drive) {
     await chooseDrive(drive.drive);
     return;
@@ -3618,10 +3762,7 @@ function whoBack(): void {
     closePicker(); // opened from the tabs: back to where it was
     return;
   }
-  const now = Date.now();
-  if (now - backPressedAt < 2500) exitApp();
-  else toast("Press Return again to leave MediaVerse Studio.", 2500);
-  backPressedAt = now;
+  openExitModal();
 }
 
 function closeWhoModal(selector: string): void {
@@ -3726,9 +3867,15 @@ function buildPicker(): void {
 }
 // ---------- Keys ----------
 
-let backPressedAt = 0;
-
 function back(): void {
+  if (!$("#exit-modal").hidden) {
+    closeExitModal();
+    return;
+  }
+  if (!$("#network-modal").hidden) {
+    closeNetworkModal();
+    return;
+  }
   if (screen === "who") {
     whoBack();
     return;
@@ -3767,15 +3914,12 @@ function back(): void {
     void showSources();
     return;
   }
-  if (screen === "connect" && connection && albums.length) {
+  if (screen === "connect" && (connection || jelly || drive || demo) && albums.length) {
     showScreen("browse");
     focus(focusables()[0]);
     return;
   }
-  const now = Date.now();
-  if (now - backPressedAt < 2500) exitApp();
-  else toast("Press Return again to leave MediaVerse Studio.", 2500);
-  backPressedAt = now;
+  openExitModal();
 }
 
 document.addEventListener("keydown", (event) => {
@@ -3840,13 +3984,21 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   event.preventDefault();
-  if (command === "back") back();
+  if (command === "back") {
+    // Samsung Smart TV policy: never intercept long-press Return (reserved by Tizen for force-exit).
+    if (event.repeat) return;
+    back();
+  }
   else if (command === "playPause") playPause();
   else if (command === "play") {
     if (nowPlaying() && audio.paused) resume();
   }
   else if (command === "pause") audio.pause();
-  else if (command === "stop") audio.pause();
+  else if (command === "stop") {
+    audio.pause();
+    if (Number.isFinite(audio.currentTime)) audio.currentTime = 0;
+    updateTime();
+  }
   else if (command === "next") next();
   else if (command === "previous") previous();
   else if (command === "forward") seekBy(15);
@@ -3858,6 +4010,27 @@ document.addEventListener("keydown", (event) => {
 registerRemoteKeys();
 buildConnect();
 buildPicker();
+// Watch TV network state (Samsung Seller Office QA requirement: graceful offline notice and auto-recovery).
+watchNetworkState((connected) => {
+  if (!connected) {
+    if (isUsingNetworkSource()) {
+      if (!audio.paused) audio.pause();
+      openNetworkModal();
+    } else if (screen === "connect" && panel === "sources") {
+      stopSearching();
+      $("#sources-status").textContent =
+        "This TV is not connected to a network. Connect it in TV Settings to find your computer or Jellyfin server, or choose USB drive or Try sample music.";
+    }
+  } else {
+    if (!$("#network-modal").hidden) {
+      closeNetworkModal();
+      toast("Network connection restored.", 2500);
+    }
+    if (screen === "connect" && panel === "sources") {
+      void showSources();
+    }
+  }
+});
 // With Jellyfin as the last source the picker waits for the server's profiles; otherwise the TV's own people, at once.
 if (!(lastSource() === "jellyfin" && savedJellyfin())) openPicker(true);
 // A drive plugged in while choosing a source appears in the list at once.

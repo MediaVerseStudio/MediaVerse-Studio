@@ -8,6 +8,7 @@
     <feature name="http://tizen.org/feature/screen.size.all"/>
     <icon src="icon.png"/>
     <name>MediaVerse Studio</name>
+    <description>Play your personal music library on Samsung Smart TV with large album covers, time-stamped lyrics, and visualizers from MediaVerse Studio on your computer, a Jellyfin server, or a USB drive.</description>
     <author href="https://github.com/MediaVerseStudio/MediaVerse-Studio">MediaVerse Studio</author>
     <license href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</license>
     <!-- Reaching MediaVerse Studio on the home computer, and the remote's media and number keys. -->

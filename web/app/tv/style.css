@@ -285,6 +285,7 @@ body[data-screen="playing"] #backdrop { visibility: hidden; }
 .np-controls button[data-action="flag"].is-on { color: #f0c24b; }
 
 .modal { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(5, 4, 3, 0.78); }
+.modal-global { position: fixed; z-index: 30; }
 .modal[hidden] { display: none; }
 .modal-box { width: 900px; display: grid; gap: 24px; padding: 50px 60px; background: #17110d; border: 3px solid var(--line); }
 .modal-box h2 { font-size: 44px; }
