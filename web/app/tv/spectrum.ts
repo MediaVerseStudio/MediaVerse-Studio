@@ -6,14 +6,20 @@
 // the decoding.
 
 export const FRAMES_PER_SECOND = 25;
+/** Glow-only analysis (lyrics on screen or Glow mode): fewer frames and bands at half the sample rate. */
+export const GLOW_FPS = 10;
+export const GLOW_BANDS = 4;
 /** Bars on the screen: 38 (was 48; owner, 2026-11-17: 10-25% fewer elements to draw on the TV and the phone). Every style's
  * work grows with the number of bands; the log-spaced bands still cover 40 Hz to 10 kHz. */
 export const BANDS = 38;
 const FFT_SIZE = 1024;
 const SAMPLE_RATE = 22_050;
+const GLOW_SAMPLE_RATE = 11_025;
 const LOW_HZ = 40;
 const HIGH_HZ = 10_000;
 
+export type SpectrumDetail = "full" | "glow";
+export type SpectrumOptions = { fps?: number; bands?: number };
 export type Spectrum = { fps: number; bands: number; frames: number; data: Uint8Array };
 
 /** Cosine and sine of each angle an FFT of a given size uses, worked out once (they were recomputed in the inner loop). */
@@ -64,16 +70,19 @@ export function fft(re: Float32Array, im: Float32Array): void {
   }
 }
 
-/** The FFT bin range [from, to) of each band, spaced evenly on a log scale from LOW_HZ to HIGH_HZ. */
+/** The FFT bin range [from, to) of each band, spaced evenly on a log scale from LOW_HZ to min(HIGH_HZ, Nyquist). */
 export function bandEdges(bands: number, fftSize: number, sampleRate: number): Array<[number, number]> {
   const hzPerBin = sampleRate / fftSize;
+  const maxBin = fftSize / 2;
+  const topHz = Math.min(HIGH_HZ, sampleRate * 0.45);
   const edges: Array<[number, number]> = [];
-  const ratio = HIGH_HZ / LOW_HZ;
+  const ratio = Math.max(2, topHz / LOW_HZ);
   let previous = Math.max(1, Math.round(LOW_HZ / hzPerBin));
   for (let b = 0; b < bands; b++) {
     const highHz = LOW_HZ * ratio ** ((b + 1) / bands);
-    const to = Math.max(previous + 1, Math.round(highHz / hzPerBin));
-    edges.push([previous, Math.min(to, fftSize / 2)]);
+    const to = Math.min(maxBin, Math.max(previous + 1, Math.round(highHz / hzPerBin)));
+    const from = Math.min(previous, maxBin - 1);
+    edges.push([from, Math.max(from + 1, to)]);
     previous = to;
   }
   return edges;
@@ -138,39 +147,52 @@ export function analyseSamples(channels: Float32Array[], sampleRate: number): Sp
  * Turns decoded audio into a Spectrum. The TV app passes one that runs on a background thread
  * (spectrum-worker.ts); `analyseOnPage` is the fallback that runs on the page itself, in slices.
  */
-export type Analyser = (channels: Float32Array[], sampleRate: number, signal: { stopped: boolean }) => Promise<Spectrum | null>;
+export type Analyser = (
+  channels: Float32Array[],
+  sampleRate: number,
+  signal: { stopped: boolean },
+  options?: SpectrumOptions,
+) => Promise<Spectrum | null>;
 
 /**
  * Analyses about 10 seconds at a time, resting `restMs` between slices. On the page the rest lets the remote
  * respond; on the background thread it leaves the TV's four processor cores to drawing the screen, which
  * otherwise waited for them at every song change (measured on the S95F).
  */
-export async function analyseInSlices(channels: Float32Array[], sampleRate: number, signal: { stopped: boolean }, restMs: number): Promise<Spectrum | null> {
+export async function analyseInSlices(
+  channels: Float32Array[],
+  sampleRate: number,
+  signal: { stopped: boolean },
+  restMs: number,
+  options: SpectrumOptions = {},
+): Promise<Spectrum | null> {
+  const fps = options.fps ?? FRAMES_PER_SECOND;
+  const bands = options.bands ?? BANDS;
   const mono = monoOf(channels);
   const slice = sampleRate * 10;
   const parts: Spectrum[] = [];
-  const hop = sampleRate / FRAMES_PER_SECOND;
+  const hop = sampleRate / fps;
   for (let start = 0; start < mono.length; start += slice) {
     if (signal.stopped) return null;
     const end = Math.min(mono.length, start + slice + FFT_SIZE);
-    parts.push(spectrumOf(mono.subarray(start, end), sampleRate));
+    parts.push(spectrumOf(mono.subarray(start, end), sampleRate, fps, bands));
     await new Promise((resolve) => setTimeout(resolve, restMs));
   }
-  // Slices are a whole number of frames long (10 s x 25 fps), so they join end to end.
+  // Slices are a whole number of frames long (10 s x fps), so they join end to end.
   const framesPerSlice = Math.round(slice / hop);
   const frames = parts.reduce((sum, part, i) => sum + (i < parts.length - 1 ? framesPerSlice : part.frames), 0);
-  const data = new Uint8Array(frames * BANDS);
+  const data = new Uint8Array(frames * bands);
   let at = 0;
   parts.forEach((part, i) => {
     const count = i < parts.length - 1 ? framesPerSlice : part.frames;
-    data.set(part.data.subarray(0, count * BANDS), at * BANDS);
+    data.set(part.data.subarray(0, count * bands), at * bands);
     at += count;
   });
-  return { fps: FRAMES_PER_SECOND, bands: BANDS, frames, data };
+  return { fps, bands, frames, data };
 }
 
 /** Analyses on the page itself, yielding between slices so the remote stays responsive. */
-export const analyseOnPage: Analyser = (channels, sampleRate, signal) => analyseInSlices(channels, sampleRate, signal, 0);
+export const analyseOnPage: Analyser = (channels, sampleRate, signal, options) => analyseInSlices(channels, sampleRate, signal, 0, options);
 
 /** `first`'s frames up to `from`, then `rest` (analysed from frame `from` on): one spectrum for the whole song. */
 export function joinSpectra(first: Spectrum, from: number, rest: Spectrum): Spectrum {
@@ -194,9 +216,18 @@ const QUICK_BYTES = 1_500_000;
  * Decodes audio bytes (a whole file, or the start of one) and analyses them from frame `fromFrame` on (the
  * result's frame 0 is that frame); null if they cannot be decoded.
  */
-async function analyseBytes(bytes: ArrayBuffer, signal: { stopped: boolean }, analyse: Analyser, fromFrame = 0): Promise<Spectrum | null> {
+async function analyseBytes(
+  bytes: ArrayBuffer,
+  signal: { stopped: boolean },
+  analyse: Analyser,
+  fromFrame = 0,
+  detail: SpectrumDetail = "full",
+): Promise<Spectrum | null> {
   try {
-    const context = new OfflineAudioContext(1, 1, SAMPLE_RATE);
+    const decodeRate = detail === "glow" ? GLOW_SAMPLE_RATE : SAMPLE_RATE;
+    const options: SpectrumOptions = detail === "glow" ? { fps: GLOW_FPS, bands: GLOW_BANDS } : { fps: FRAMES_PER_SECOND, bands: BANDS };
+    const fps = options.fps ?? FRAMES_PER_SECOND;
+    const context = new OfflineAudioContext(1, 1, decodeRate);
     const buffer = await context.decodeAudioData(bytes);
     if (signal.stopped) return null;
     // Very long recordings (a live set, a DJ mix) are not analysed: decoded they would take hundreds of megabytes of the
@@ -205,14 +236,14 @@ async function analyseBytes(bytes: ArrayBuffer, signal: { stopped: boolean }, an
     // One mono copy, made straight from the decoded buffer (a copy can be handed to the background thread; the
     // buffer's own arrays cannot). Before, every channel was copied and the analyser mixed them down into a third
     // array: about twice the memory at the moment the TV can least spare it.
-    const from = Math.min(buffer.length, Math.round(fromFrame * (buffer.sampleRate / FRAMES_PER_SECOND)));
+    const from = Math.min(buffer.length, Math.round(fromFrame * (buffer.sampleRate / fps)));
     const mono = new Float32Array(buffer.length - from);
     const count = buffer.numberOfChannels;
     for (let c = 0; c < count; c++) {
       const data = buffer.getChannelData(c);
       for (let i = 0; i < mono.length; i++) mono[i] += data[from + i] / count;
     }
-    return await analyse([mono], buffer.sampleRate, signal);
+    return await analyse([mono], buffer.sampleRate, signal, options);
   } catch {
     return null; // a cut-off start of some files cannot be decoded: the whole file still is
   }
@@ -222,10 +253,17 @@ async function analyseBytes(bytes: ArrayBuffer, signal: { stopped: boolean }, an
  * Analyses one song in two steps: first its start (asked for with a Range request, or cut from a local file),
  * so the bars move within a second or two, then the whole song. `ready` is called after each step. Songs too
  * big to decode are skipped (the visualizer then rests); long songs yield between slices so the remote stays
- * responsive.
+ * responsive. Pass `detail = "glow"` when only the bottom glow is showing to cut decode memory and FFT work.
  */
-export async function analyseSong(url: string, signal: { stopped: boolean }, ready: (spectrum: Spectrum) => void, analyse: Analyser = analyseOnPage): Promise<void> {
+export async function analyseSong(
+  url: string,
+  signal: { stopped: boolean },
+  ready: (spectrum: Spectrum) => void,
+  analyse: Analyser = analyseOnPage,
+  detail: SpectrumDetail = "full",
+): Promise<void> {
   try {
+    const fps = detail === "glow" ? GLOW_FPS : FRAMES_PER_SECOND;
     const local = !/^https?:/i.test(url);
     let whole: ArrayBuffer | null = null;
     let quick: ArrayBuffer | null = null;
@@ -245,7 +283,7 @@ export async function analyseSong(url: string, signal: { stopped: boolean }, rea
     if (signal.stopped) return;
     let first: Spectrum | null = null;
     if (quick) {
-      first = await analyseBytes(quick, signal, analyse);
+      first = await analyseBytes(quick, signal, analyse, 0, detail);
       if (first && !signal.stopped) ready(first);
     }
     if (!whole) {
@@ -256,8 +294,8 @@ export async function analyseSong(url: string, signal: { stopped: boolean }, rea
     if (signal.stopped) return;
     // The start is already done: analyse only from a second before where the quick part ended (its last
     // moments may be cut short) and join the two.
-    const from = first ? Math.max(0, first.frames - FRAMES_PER_SECOND) : 0;
-    const rest = await analyseBytes(whole, signal, analyse, from);
+    const from = first ? Math.max(0, first.frames - fps) : 0;
+    const rest = await analyseBytes(whole, signal, analyse, from, detail);
     if (rest && !signal.stopped) ready(first && from > 0 ? joinSpectra(first, from, rest) : rest);
   } catch {
     // the visualizer rests for this song

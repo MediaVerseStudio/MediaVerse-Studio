@@ -483,6 +483,7 @@ label.check {
 }
 
 label.check input {
+  flex: none;
   height: 1.1rem;
   width: 1.1rem;
 }
@@ -1844,3 +1845,20 @@ body[data-library="jellyfin"] [data-settings-section="review"] { display: none; 
 .profile-field input, .profile-field select { min-width: 16rem; }
 /* A verse break in time-stamped lyrics: space above the line (the blank line itself is never shown or highlighted). */
 .np-lyric-line.np-gap { margin-top: 1.6em; }
+
+/* GPU layer isolation for smooth 60fps Now Playing lyrics & glow scrolling (Priority 4 UI polish). */
+.np-lyrics-view { contain: layout style; }
+#np-lyrics-lines, .np-glow, .music-glow { will-change: transform; }
+
+/* Inline ? help popovers and Guided Setup Wizard (Priority 4). */
+.help-badge { display: inline-flex; align-items: center; justify-content: center; width: 1.3rem; height: 1.3rem; margin-left: 0.45rem; border-radius: 50%; border: 1px solid var(--line-strong, currentColor); background: transparent; color: var(--ink-dim, inherit); font-size: 0.8rem; font-weight: 700; cursor: pointer; vertical-align: middle; }
+.help-badge:hover, .help-badge:focus-visible { color: var(--ink, #fff); border-color: var(--accent, #e88647); }
+.help-popover { position: fixed; z-index: 95; width: min(20rem, 90vw); padding: 0.8rem 0.95rem; border-radius: 8px; border: 1px solid var(--accent, #e88647); background: var(--surface, #16110e); color: var(--ink, #f4ece5); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); display: grid; gap: 0.4rem; }
+.help-popover-title { font-size: 0.95rem; }
+.help-popover-body { margin: 0; font-size: 0.86rem; line-height: 1.4; color: var(--ink-dim, #c8b8a8); }
+.wizard-progress { margin: 0; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.78rem; }
+.wizard-step-head { display: flex; align-items: center; gap: 0.4rem; }
+.wizard-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.2rem; }
+.lyric-model-list { display: grid; gap: 0.65rem; margin-top: 0.4rem; }
+.lyric-model-card { border: 1px solid var(--line, rgba(255, 255, 255, 0.14)); border-radius: 6px; padding: 0.65rem 0.85rem; display: grid; gap: 0.25rem; }
+.lyric-model-title { margin: 0; font-weight: 600; }

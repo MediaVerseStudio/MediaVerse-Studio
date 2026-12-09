@@ -143,6 +143,12 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
   async function handOffApp(device: RemoteDevice): Promise<void> {
     const view = player.view();
     if (!view.tracks.length) return note("Choose something to play first, then send it to the TV.");
+    if (casting?.kind === "dlna") {
+      casting.volume.close();
+      void control(casting.id, "stop");
+    } else if (casting?.kind === "app" && casting.id !== device.id) {
+      void sendApp(casting.id, { action: "pause" });
+    }
     const sent = await sendApp(device.id, { action: "play", paths: view.tracks.map((t) => t.source_uri), index: Math.max(0, view.current), position_ms: Math.round((audio.currentTime || 0) * 1000) });
     if (!sent) return;
     casting = { kind: "app", id: device.id, name: shortName(device.name) };
@@ -263,6 +269,7 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
       ),
     };
     if (casting?.kind === "dlna") casting.volume.close();
+    else if (casting?.kind === "app") void sendApp(casting.id, { action: "pause" });
     casting = target;
     player.controls.setRemoteVolume(target.volume);
     player.pause();
@@ -373,11 +380,24 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
     const items: MenuItem[] = [];
     if (casting?.kind === "app") {
       const id = casting.id;
-      const playing = apps.find((d) => d.id === id)?.state?.playing;
+      const state = apps.find((d) => d.id === id)?.state;
+      const playing = state?.playing;
+      const seekBy = (deltaMs: number): void => {
+        if (!state || !casting) return;
+        const nowMs = state.position_ms + (state.playing ? Date.now() - state.at : 0);
+        const maxMs = state.duration_ms > 0 ? Math.max(0, state.duration_ms - 1000) : Number.MAX_SAFE_INTEGER;
+        const targetMs = Math.min(maxMs, Math.max(0, Math.round(nowMs + deltaMs)));
+        state.position_ms = targetMs;
+        state.at = Date.now();
+        void sendApp(id, { action: "seek", ms: targetMs });
+        note(`Moved ${deltaMs < 0 ? "back" : "forward"} 15 seconds on ${casting.name}.`);
+      };
       items.push(
         { label: playing === false ? `Play on ${casting.name}` : `Pause on ${casting.name}`, action: () => void sendApp(id, { action: "toggle" }) },
         { label: "Next song", action: () => void sendApp(id, { action: "next" }) },
         { label: "Previous song", action: () => void sendApp(id, { action: "previous" }) },
+        { label: "Back 15 seconds", action: () => seekBy(-15_000), disabled: !state },
+        { label: "Forward 15 seconds", action: () => seekBy(15_000), disabled: !state },
         "separator",
         { label: "Bring the music back here", action: bringBack },
         { label: "Stop on the TV", action: () => {
@@ -407,8 +427,8 @@ export function initPlayOnTv(playerBar: HTMLElement, player: Player, openTvSetti
           note(`Repeat ${target.queue.repeat} on ${target.name}.`);
           reloadHere(target);
         } },
-        { label: target.volume.known ? `Louder (now ${Math.round(target.volume.level * 100)}%)` : "Louder", action: () => nudgeVolume(target, 0.1), disabled: !target.volume.known },
-        { label: "Quieter", action: () => nudgeVolume(target, -0.1), disabled: !target.volume.known },
+        { label: target.volume.known ? `Louder (now ${Math.round(target.volume.level * 100)}%)` : "Louder", action: () => nudgeVolume(target, 0.05), disabled: !target.volume.known },
+        { label: "Quieter", action: () => nudgeVolume(target, -0.05), disabled: !target.volume.known },
         "separator",
         { label: "Bring the music back here", action: bringBack },
         { label: `Stop on ${target.name}`, action: () => {

@@ -94,7 +94,7 @@ class CarBrowseTest {
     @Test
     fun shuffleAndRepeatButtonsAreOfferedAndWork() {
         val names = onMain { browser.mediaButtonPreferences.map { it.sessionCommand?.customAction } }
-        assertEquals(listOf(PlaybackService.SHUFFLE.customAction, PlaybackService.REPEAT.customAction), names)
+        assertEquals(listOf(PlaybackService.SHUFFLE.customAction, PlaybackService.REPEAT.customAction, PlaybackService.FAVORITE.customAction), names)
         val before = onMain { browser.shuffleModeEnabled }
         onMain { browser.sendCustomCommand(PlaybackService.SHUFFLE, android.os.Bundle.EMPTY) }.get(20, TimeUnit.SECONDS)
         Thread.sleep(500)

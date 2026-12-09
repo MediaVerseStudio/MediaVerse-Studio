@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { castQuery, createGoogleCast, createFramer, decodeMessage, devicesFrom, encodeMessage, encodeName, frame, parseAnswer, NS } = require("./googlecast");
+const { castQuery, createGoogleCast, verifyCastPeerCertificate, createFramer, decodeMessage, devicesFrom, encodeMessage, encodeName, frame, parseAnswer, NS } = require("./googlecast");
 
 test("a Cast message reads back as written, and messages split across chunks are framed", () => {
   const bytes = encodeMessage({ destination: "web-5", namespace: NS.media, data: { type: "LOAD", requestId: 7, title: "Ünïcode ♪" } });
@@ -150,4 +150,9 @@ test("a new cast to a fixed-volume device forgets the stream level of one that e
   await cast.limitVolume("tv", 0.2); // the next cast
   await cast.load("tv", SONG);
   assert.deepEqual(volumes(NS.media), [0.3]);
+});
+
+test("Cast TLS certificate validator rejects missing or invalid certificates", () => {
+  assert.throws(() => verifyCastPeerCertificate({ getPeerCertificate: () => ({}) }), /no TLS certificate/i);
+  assert.throws(() => verifyCastPeerCertificate({ getPeerCertificate: () => ({ raw: Buffer.from([1, 2, 3]) }) }), /./);
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fromFileName, readTags, tagLength } from "./tags.ts";
+import { parseLrc, type ShownLine } from "../src/lyrics-format.ts";
 
 function concat(...parts: Uint8Array[]): Uint8Array {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -70,4 +71,72 @@ test("damaged or unknown files give nothing, and file names fill in", () => {
   assert.deepEqual(readTags(broken), {});
   assert.deepEqual(fromFileName("Music/Bracket/Novelty Forever/03 - Warren's Song.mp3"), { title: "Warren's Song", track_number: 3, album: "Novelty Forever", artist: "Bracket" });
   assert.deepEqual(fromFileName("song.flac"), { title: "song", track_number: undefined, album: undefined, artist: undefined });
+});
+
+test("Ogg Opus comments and MP4 ilst atoms are read, and parseLrc handles synced and plain text", () => {
+  const comments = ["TITLE=Track Two", "ARTIST=Ogg Band", "ALBUM=Ogg Album", "TRACKNUMBER=2", "DATE=2021", "LYRICS=Hello world"];
+  const vorbis = concat(le32(6), ascii("vendor"), le32(comments.length), ...comments.map((c) => concat(le32(ascii(c).length), ascii(c))));
+  const packet1 = ascii("OpusHead\x01\x02");
+  const packet2 = concat(ascii("OpusTags"), vorbis);
+  const oggPage = (packet: Uint8Array, seq: number) =>
+    concat(
+      ascii("OggS"),
+      new Uint8Array([0, seq === 0 ? 2 : 0]),
+      new Uint8Array(8),
+      le32(1),
+      le32(seq),
+      le32(0),
+      new Uint8Array([1, packet.length]),
+      packet,
+    );
+  const ogg = concat(oggPage(packet1, 0), oggPage(packet2, 1));
+  assert.equal(tagLength(ogg.subarray(0, 10)), -1);
+  assert.deepEqual(readTags(ogg), {
+    title: "Track Two",
+    artist: "Ogg Band",
+    album: "Ogg Album",
+    track_number: 2,
+    year: 2021,
+    lyrics: "Hello world",
+  });
+
+  const box = (name: string, payload: Uint8Array) => concat(be32(payload.length + 8), ascii(name), payload);
+  const latinBox = (bytes: number[], payload: Uint8Array) => concat(be32(payload.length + 8), new Uint8Array(bytes), payload);
+  const dataText = (value: string) => box("data", concat(be32(1), be32(0), ascii(value)));
+  const trknData = box("data", concat(be32(0), be32(0), new Uint8Array([0, 0, 0, 5, 0, 10])));
+  const ilst = box(
+    "ilst",
+    concat(
+      latinBox([0xa9, 0x6e, 0x61, 0x6d], dataText("M4A Track")),
+      latinBox([0xa9, 0x41, 0x52, 0x54], dataText("M4A Artist")),
+      latinBox([0xa9, 0x61, 0x6c, 0x62], dataText("M4A Album")),
+      latinBox([0xa9, 0x64, 0x61, 0x79], dataText("2024")),
+      box("trkn", trknData),
+    ),
+  );
+  const m4a = concat(box("ftyp", ascii("M4A \x00\x00\x00\x00")), box("moov", box("udta", box("meta", concat(be32(0), ilst)))));
+  assert.equal(tagLength(m4a.subarray(0, 10)), -1);
+  assert.deepEqual(readTags(m4a), { title: "M4A Track", artist: "M4A Artist", album: "M4A Album", year: 2024, track_number: 5 });
+
+  const lrc = parseLrc("[ar:Test]\n[00:01.50]Line one\n\n[00:05.00]Line two");
+  assert.equal(lrc.synced, true);
+  assert.equal(lrc.lines.length, 2);
+  assert.equal(lrc.lines[0].ms, 1500);
+  assert.equal((lrc.lines[1] as ShownLine).gap, true);
+});
+
+test("ID3v2.3 unsynchronised tags and FLAC SYNCEDLYRICS are read", () => {
+  const titleFrame = concat(ascii("TIT2"), be32(5), new Uint8Array(2), new Uint8Array([0]), ascii("Test"));
+  // Insert unsync byte (0xFF 0x00) inside frame stream so deunsync restores 0xFF.
+  const unsyncBody = concat(ascii("TIT2"), be32(4), new Uint8Array(2), new Uint8Array([0]), ascii("A"), new Uint8Array([0xff, 0x00]), ascii("B"), new Uint8Array(10));
+  const tag = concat(ascii("ID3"), new Uint8Array([3, 0, 0x80]), synchsafe(unsyncBody.length), unsyncBody);
+  assert.equal(readTags(tag).title, "A\u00ffB");
+  const cleanUnsync = concat(titleFrame, new Uint8Array([0xff, 0x00]), new Uint8Array(10));
+  const unsyncTag = concat(ascii("ID3"), new Uint8Array([3, 0, 0x80]), synchsafe(cleanUnsync.length), cleanUnsync);
+  assert.equal(readTags(unsyncTag).title, "Test");
+
+  const syncedVorbis = concat(le32(6), ascii("vendor"), le32(2), ...["UNSYNCEDLYRICS=Plain", "SYNCEDLYRICS=[00:01.00]Synced"].map((c) => concat(le32(ascii(c).length), ascii(c))));
+  const block = (type: number, data: Uint8Array, last = false) => concat(new Uint8Array([(last ? 0x80 : 0) | type, (data.length >> 16) & 255, (data.length >> 8) & 255, data.length & 255]), data);
+  const flac = concat(ascii("fLaC"), block(0, new Uint8Array(34)), block(4, syncedVorbis, true));
+  assert.equal(readTags(flac).lyrics, "[00:01.00]Synced");
 });

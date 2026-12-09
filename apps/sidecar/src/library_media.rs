@@ -67,12 +67,36 @@ fn edit_from(args: &Value, single_file: bool) -> Result<TagEdit, String> {
     Ok(edit)
 }
 
+fn is_lofty_editable(file: &Path) -> bool {
+    file.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+        matches!(
+            e.to_ascii_lowercase().as_str(),
+            "flac" | "m4a" | "mp4" | "ogg" | "opus" | "wav"
+        )
+    })
+}
+
+fn format_lrc_lines(lines: &[id3::SyncedLine]) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    for line in lines {
+        let m = line.milliseconds / 60_000;
+        let s = (line.milliseconds / 1_000) % 60;
+        let cs = (line.milliseconds % 1_000) / 10;
+        let _ = writeln!(out, "[{m:02}:{s:02}.{cs:02}]{}", line.text);
+    }
+    out.trim_end().to_owned()
+}
+
 fn apply_to_file(file: &Path, edit: &TagEdit) -> Result<(), String> {
     if !file
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("mp3"))
     {
-        return Err("Only MP3 files can be edited here.".to_owned());
+        if is_lofty_editable(file) {
+            return apply_lofty(file, edit);
+        }
+        return Err("Only MP3, FLAC, M4A, Ogg, Opus and WAV files can be edited here.".to_owned());
     }
     let old = std::fs::read(file).map_err(|e| format!("could not read the file: {e}"))?;
     let old_tag = if old.starts_with(b"ID3") {
@@ -110,6 +134,112 @@ fn apply_to_file(file: &Path, edit: &TagEdit) -> Result<(), String> {
     let stored = std::fs::read(file).map_err(|e| format!("could not re-read the file: {e}"))?;
     if stored != new {
         return Err("the file on disk is not what was written; check it".to_owned());
+    }
+    Ok(())
+}
+
+fn apply_lofty(file: &Path, edit: &TagEdit) -> Result<(), String> {
+    use lofty::config::WriteOptions;
+    use lofty::file::TaggedFileExt;
+    use lofty::picture::{Picture, PictureType};
+    use lofty::tag::{ItemKey, Tag, TagExt};
+
+    let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or("track");
+    let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("tmp");
+    let temp = file.with_file_name(format!("{stem}.mediaverse-tmp.{ext}"));
+    std::fs::copy(file, &temp).map_err(|e| format!("could not copy file for editing: {e}"))?;
+
+    let work = (|| -> Result<(), String> {
+        let tagged = lofty::read_from_path(&temp)
+            .map_err(|e| format!("could not read tags from the file: {e}"))?;
+        let tag_type = tagged.primary_tag_type();
+        let mut tag = tagged
+            .primary_tag()
+            .cloned()
+            .unwrap_or_else(|| Tag::new(tag_type));
+
+        for change in &edit.pictures {
+            match change {
+                PictureChange::Set(pic) | PictureChange::Restore(pic) => {
+                    let pic_type = match pic.kind {
+                        PictureKind::FrontCover => PictureType::CoverFront,
+                        PictureKind::BackCover => PictureType::CoverBack,
+                        PictureKind::ArtistPhoto => PictureType::Artist,
+                    };
+                    tag.remove_picture_type(pic_type);
+                    if pic_type == PictureType::CoverFront {
+                        tag.remove_picture_type(PictureType::Other);
+                    }
+                    let mut cursor = std::io::Cursor::new(&pic.data);
+                    let mut parsed = Picture::from_reader(&mut cursor)
+                        .map_err(|e| format!("could not read picture bytes: {e}"))?;
+                    parsed.set_pic_type(pic_type);
+                    tag.push_picture(parsed);
+                }
+                PictureChange::Remove(kind) => {
+                    let pic_type = match kind {
+                        PictureKind::FrontCover => PictureType::CoverFront,
+                        PictureKind::BackCover => PictureType::CoverBack,
+                        PictureKind::ArtistPhoto => PictureType::Artist,
+                    };
+                    tag.remove_picture_type(pic_type);
+                    if pic_type == PictureType::CoverFront {
+                        tag.remove_picture_type(PictureType::Other);
+                    }
+                }
+            }
+        }
+        if let Some(lyrics) = &edit.lyrics {
+            let lyrics_keys: Vec<ItemKey> = tag
+                .items()
+                .filter_map(|item| {
+                    let matches_lyrics = matches!(item.key(), ItemKey::Lyrics)
+                        || matches!(item.key(), ItemKey::Unknown(k) if matches!(k.to_ascii_uppercase().as_str(), "SYNCEDLYRICS" | "LYRICS" | "UNSYNCEDLYRICS" | "UNSYNCED LYRICS"));
+                    matches_lyrics.then(|| item.key().clone())
+                })
+                .collect();
+            for key in lyrics_keys {
+                tag.remove_key(&key);
+            }
+            let text = match lyrics {
+                LyricsChange::Remove => String::new(),
+                LyricsChange::Set { plain, synced } => {
+                    if synced.is_empty() {
+                        plain.clone()
+                    } else {
+                        format_lrc_lines(synced)
+                    }
+                }
+                LyricsChange::Synced(lines) => {
+                    if lines.is_empty() {
+                        String::new()
+                    } else {
+                        format_lrc_lines(lines)
+                    }
+                }
+            };
+            if !text.trim().is_empty() && !tag.insert_text(ItemKey::Lyrics, text.clone()) {
+                tag.push_unchecked(lofty::tag::TagItem::new(
+                    ItemKey::Lyrics,
+                    lofty::tag::ItemValue::Text(text),
+                ));
+            }
+        }
+        tag.save_to_path(&temp, WriteOptions::default())
+            .map_err(|e| format!("could not save tags: {e}"))?;
+        lofty::read_from_path(&temp).map_err(|e| format!("saved file check failed: {e}"))?;
+        Ok(())
+    })();
+
+    if let Err(err) = work {
+        let _ = std::fs::remove_file(&temp);
+        return Err(err);
+    }
+    if let Err(problem) = std::fs::rename(&temp, file) {
+        let _ = std::fs::remove_file(&temp);
+        return Err(format!(
+            "could not replace the file (is it playing or open in another program?): {problem}"
+        ));
     }
     Ok(())
 }
@@ -328,6 +458,43 @@ pub fn undo_picture_batch(
                 Ok(()) => restored += 1,
                 Err(message) => problems.push(json!({ "path": path, "message": message })),
             }
+        } else if let ["lyrics_replaced", path, name] =
+            line.split('\t').collect::<Vec<_>>().as_slice()
+        {
+            if !seen.insert((*path).to_owned()) {
+                continue;
+            }
+            let lyrics_change = if *name == "-" {
+                Ok(LyricsChange::Remove)
+            } else {
+                std::fs::read_to_string(dir.join(name))
+                    .map_err(|e| format!("the old lyrics are missing: {e}"))
+                    .map(|raw| {
+                        let parsed = lrc::parse(&raw);
+                        if parsed.plain.trim().is_empty() && parsed.synced.is_empty() {
+                            LyricsChange::Remove
+                        } else {
+                            LyricsChange::Set {
+                                plain: parsed.plain,
+                                synced: parsed.synced,
+                            }
+                        }
+                    })
+            };
+            match lyrics_change.and_then(|change| {
+                resolve_in_library(path, library_root).and_then(|file| {
+                    apply_to_file(
+                        &file,
+                        &TagEdit {
+                            pictures: vec![],
+                            lyrics: Some(change),
+                        },
+                    )
+                })
+            }) {
+                Ok(()) => restored += 1,
+                Err(message) => problems.push(json!({ "path": path, "message": message })),
+            }
         }
     }
     if problems.is_empty() {
@@ -374,36 +541,61 @@ pub fn set_synced_lyrics(
 ) -> Result<(), String> {
     let file = resolve_in_library(path, library_root)?;
     let mut journal = Journal::open(data_dir, batch)?;
-    let bytes = std::fs::read(&file).map_err(|e| format!("could not read the file: {e}"))?;
-    let old: Option<Vec<id3::SyncedLine>> = bytes
-        .starts_with(b"ID3")
-        .then(|| id3::read_frames(&bytes).ok())
-        .flatten()
-        .and_then(|frames| {
-            frames
-                .iter()
-                .find(|f| f.id == "SYLT")
-                .and_then(|f| id3::frame_synced(f).ok())
-        });
-    let name = match &old {
-        Some(old) => {
-            let name = format!(
-                "synced-{:016x}.json",
-                synced_to_json(old)
-                    .bytes()
-                    .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b))
-                        .wrapping_mul(0x0100_0000_01b3))
-            );
-            let target = journal.dir.join(&name);
-            if !target.is_file() {
-                std::fs::write(&target, synced_to_json(old))
-                    .map_err(|e| format!("could not keep the old timing: {e}"))?;
+    let is_mp3 = file
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("mp3"));
+    if is_mp3 {
+        let bytes = std::fs::read(&file).map_err(|e| format!("could not read the file: {e}"))?;
+        let old: Option<Vec<id3::SyncedLine>> = bytes
+            .starts_with(b"ID3")
+            .then(|| id3::read_frames(&bytes).ok())
+            .flatten()
+            .and_then(|frames| {
+                frames
+                    .iter()
+                    .find(|f| f.id == "SYLT")
+                    .and_then(|f| id3::frame_synced(f).ok())
+            });
+        let name = match &old {
+            Some(old) => {
+                let name = format!(
+                    "synced-{:016x}.json",
+                    synced_to_json(old)
+                        .bytes()
+                        .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b))
+                            .wrapping_mul(0x0100_0000_01b3))
+                );
+                let target = journal.dir.join(&name);
+                if !target.is_file() {
+                    std::fs::write(&target, synced_to_json(old))
+                        .map_err(|e| format!("could not keep the old timing: {e}"))?;
+                }
+                name
             }
-            name
-        }
-        None => "-".to_owned(),
-    };
-    journal.line(&["synced_replaced", &file.display().to_string(), &name])?;
+            None => "-".to_owned(),
+        };
+        journal.line(&["synced_replaced", &file.display().to_string(), &name])?;
+    } else {
+        let existing_raw = read_lofty_raw_lyrics(&file);
+        let name = match existing_raw {
+            Some(raw) => {
+                let name = format!(
+                    "lyrics-{:016x}.txt",
+                    raw.bytes()
+                        .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b))
+                            .wrapping_mul(0x0100_0000_01b3))
+                );
+                let target = journal.dir.join(&name);
+                if !target.is_file() {
+                    std::fs::write(&target, raw)
+                        .map_err(|e| format!("could not keep the old lyrics: {e}"))?;
+                }
+                name
+            }
+            None => "-".to_owned(),
+        };
+        journal.line(&["lyrics_replaced", &file.display().to_string(), &name])?;
+    }
     let synced = lines
         .iter()
         .map(|(ms, text)| id3::SyncedLine {
@@ -577,38 +769,33 @@ pub fn update_track_media(
             (_, Err(error)) => Err(error),
             (Some(edit), Ok(file)) => (|| {
                 if let Some(journal) = journal.as_mut() {
-                    let before = crate::library_cover::embedded_pictures(&file);
-                    for change in &edit.pictures {
-                        let kind = match change {
-                            PictureChange::Set(picture) | PictureChange::Restore(picture) => {
-                                picture.kind
-                            }
-                            PictureChange::Remove(kind) => *kind,
-                        };
-                        // A front cover replaces a cover stored as type 0 ("Other") too; that is what undo puts back.
-                        let old = before
-                            .iter()
-                            .find(|(k, _)| *k == kind.id3_type())
-                            .or_else(|| {
-                                (kind == PictureKind::FrontCover)
-                                    .then(|| before.iter().find(|(k, _)| *k == id3::OTHER_PICTURE))
-                                    .flatten()
-                            })
-                            .map(|(_, data)| data.as_slice());
-                        journal.embedded(&file, kind, old)?;
-                    }
-                    // Lyrics in a batch (the automatic lyrics) only fill a song that has none, so undo removes them.
+                    let mut lyrics_to_add = false;
                     if let Some(LyricsChange::Set { synced, .. }) = &edit.lyrics {
-                        let bytes = std::fs::read(&file)
-                            .map_err(|e| format!("could not read the file: {e}"))?;
-                        let has = bytes.starts_with(b"ID3")
-                            && id3::read_frames(&bytes).is_ok_and(|f| {
-                                f.iter().any(|fr| fr.id == "USLT" || fr.id == "SYLT")
+                        let is_mp3 = file
+                            .extension()
+                            .is_some_and(|e| e.eq_ignore_ascii_case("mp3"));
+                        let (has, share) = if is_mp3 {
+                            let bytes = std::fs::read(&file)
+                                .map_err(|e| format!("could not read the file: {e}"))?;
+                            let has = bytes.starts_with(b"ID3")
+                                && id3::read_frames(&bytes).is_ok_and(|f| {
+                                    f.iter().any(|fr| fr.id == "USLT" || fr.id == "SYLT")
+                                });
+                            let share = if has {
+                                timed_lyrics_similarity(&bytes, synced)
+                            } else {
+                                None
+                            };
+                            (has, share)
+                        } else {
+                            let existing = read_lofty_lyrics(&file);
+                            let share = existing.as_ref().and_then(|(s, _)| {
+                                (!s.is_empty() && !synced.is_empty())
+                                    .then(|| word_similarity(&lyric_words(s), &lyric_words(synced)))
                             });
+                            (existing.is_some(), share)
+                        };
                         if has {
-                            // Timed lyrics with (nearly) the same words are already in the song (an earlier run wrote them, and a later run suggested them again, perhaps from another record):
-                            // nothing to write, nothing to journal (undo must not remove lyrics this batch did not add), and the suggestion is settled.
-                            let share = timed_lyrics_similarity(&bytes, synced);
                             if edit.pictures.is_empty()
                                 && share.is_some_and(|s| s >= SAME_LYRICS_SHARE)
                             {
@@ -625,6 +812,28 @@ pub fn update_track_media(
                                 }
                             });
                         }
+                        lyrics_to_add = true;
+                    }
+                    let before = crate::library_cover::embedded_pictures(&file);
+                    for change in &edit.pictures {
+                        let kind = match change {
+                            PictureChange::Set(picture) | PictureChange::Restore(picture) => {
+                                picture.kind
+                            }
+                            PictureChange::Remove(kind) => *kind,
+                        };
+                        let old = before
+                            .iter()
+                            .find(|(k, _)| *k == kind.id3_type())
+                            .or_else(|| {
+                                (kind == PictureKind::FrontCover)
+                                    .then(|| before.iter().find(|(k, _)| *k == id3::OTHER_PICTURE))
+                                    .flatten()
+                            })
+                            .map(|(_, data)| data.as_slice());
+                        journal.embedded(&file, kind, old)?;
+                    }
+                    if lyrics_to_add {
                         journal.line(&["lyrics_added", &file.display().to_string()])?;
                     }
                 }
@@ -716,6 +925,65 @@ fn lines_json(lines: &[id3::SyncedLine]) -> Value {
 /// the same name beside it. Returns `{plain, synced (bool), lines: [{ms, text}], source}`; everything is empty
 /// (`source: null`) when there are none. Lyrics in a tag this program cannot read are reported as missing,
 /// not as an error, because the `.lrc` file may still have them.
+fn read_lofty_raw_lyrics(file: &Path) -> Option<String> {
+    use lofty::file::TaggedFileExt;
+    use lofty::tag::ItemKey;
+
+    let tagged = lofty::read_from_path(file).ok()?;
+    let ordered_tags = tagged
+        .primary_tag()
+        .into_iter()
+        .chain(tagged.tags().iter().filter(|t| {
+            tagged
+                .primary_tag()
+                .is_none_or(|p| p.tag_type() != t.tag_type())
+        }));
+    for tag in ordered_tags {
+        for key in [
+            ItemKey::Unknown("SYNCEDLYRICS".to_owned()),
+            ItemKey::Lyrics,
+            ItemKey::Unknown("LYRICS".to_owned()),
+            ItemKey::Unknown("UNSYNCEDLYRICS".to_owned()),
+        ] {
+            if let Some(raw) = tag.get_string(&key)
+                && !raw.trim().is_empty()
+            {
+                return Some(raw.to_owned());
+            }
+        }
+        for item in tag.items() {
+            let is_lyrics_key = matches!(item.key(), ItemKey::Lyrics)
+                || matches!(item.key(), ItemKey::Unknown(k) if matches!(k.to_ascii_uppercase().as_str(), "SYNCEDLYRICS" | "LYRICS" | "UNSYNCEDLYRICS" | "UNSYNCED LYRICS"));
+            if is_lyrics_key
+                && let Some(raw) = item.value().text()
+                && !raw.trim().is_empty()
+            {
+                return Some(raw.to_owned());
+            }
+        }
+    }
+    None
+}
+
+fn read_lofty_lyrics(file: &Path) -> Option<(Vec<id3::SyncedLine>, String)> {
+    let raw = read_lofty_raw_lyrics(file)?;
+    let parsed = lrc::parse(&raw);
+    if parsed.plain.trim().is_empty() && parsed.synced.is_empty() {
+        return None;
+    }
+    let plain = if parsed.plain.trim().is_empty() {
+        parsed
+            .synced
+            .iter()
+            .map(|l| l.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
+    } else {
+        parsed.plain
+    };
+    Some((parsed.synced, plain))
+}
+
 pub fn track_lyrics(requested: &str, library_root: Option<&Path>) -> Result<Value, String> {
     let file = resolve_in_library(requested, library_root)?;
     if file
@@ -750,6 +1018,13 @@ pub fn track_lyrics(requested: &str, library_root: Option<&Path>) -> Result<Valu
                 }
             }
         }
+    } else if let Some((lines, plain)) = read_lofty_lyrics(&file) {
+        return Ok(json!({
+            "plain": plain,
+            "synced": !lines.is_empty(),
+            "lines": lines_json(&lines),
+            "source": "tag"
+        }));
     }
     let beside = file.with_extension("lrc");
     if let Ok(meta) = std::fs::metadata(&beside) {
@@ -1310,5 +1585,42 @@ mod tests {
         let none =
             json!({ "paths": [path], "lyrics": { "text": "no times here" }, "keep_words": true });
         assert!(update_track_media(&none, Some(&root), &data).is_err());
+    }
+
+    #[test]
+    fn flac_lyrics_can_be_written_and_read_back_via_lofty() {
+        let root = std::env::temp_dir().join(format!("mv-flac-lyrics-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let data = root.join("data");
+        let flac_path = root.join("track.flac");
+        let samples: Vec<u32> = (0..16_384u32)
+            .map(|i| i.wrapping_mul(2_654_435_761))
+            .collect();
+        let raw = mediaverse_ripper::flac::encode_verified(&samples).unwrap();
+        let flac = mediaverse_ripper::flac::with_vorbis_comments(&raw, &[("TITLE", "T")]).unwrap();
+        std::fs::write(&flac_path, flac).unwrap();
+
+        let path = flac_path.to_str().unwrap();
+        let reply = update_track_media(
+            &json!({ "paths": [path], "lyrics": { "text": "[00:01.25]Flac line" } }),
+            Some(&root),
+            &data,
+        )
+        .unwrap();
+        assert_eq!(reply["results"][0]["ok"], true, "{reply}");
+        let read = track_lyrics(path, Some(&root)).unwrap();
+        let disk = std::fs::read(&flac_path).unwrap();
+        assert_eq!(
+            read["source"],
+            "tag",
+            "len={} head={:?} read={read}",
+            disk.len(),
+            &disk[..disk.len().min(96)],
+        );
+        assert_eq!(read["synced"], true);
+        assert_eq!(read["lines"][0]["ms"], 1250);
+        assert_eq!(read["lines"][0]["text"], "Flac line");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

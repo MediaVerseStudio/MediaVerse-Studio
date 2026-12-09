@@ -80,7 +80,10 @@ export function initNowPlaying(
     tabQueue.setAttribute("aria-selected", String(!lyrics));
     tabLyrics.setAttribute("aria-selected", String(lyrics));
     root.classList.toggle("lyrics-mode", lyrics);
-    if (lyrics) place(Math.max(0, highlighted), false); // before the first line is sung, the first line waits in the middle
+    if (lyrics) {
+      measureRows();
+      place(Math.max(0, highlighted), false); // before the first line is sung, the first line waits in the middle
+    }
   }
   const choose = (which: "queue" | "lyrics"): void => {
     try {
@@ -104,6 +107,8 @@ export function initNowPlaying(
     if (key === shownLyricsFor) return;
     shownLyricsFor = key;
     lines = [];
+    rowMetrics = [];
+    viewportHeight = 0;
     highlighted = -1;
     hasLyrics = false;
     lyricsLines.replaceChildren();
@@ -121,7 +126,7 @@ export function initNowPlaying(
     if (!found || (!found.plain && found.lines.length === 0)) {
       lyricsNote.textContent = serverLibrary() ? NO_LYRICS_SERVER : NO_LYRICS;
       lyricsView.classList.add("is-plain");
-      if (track && /\.mp3$/i.test(track.source_uri)) {
+      if (track && /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(track.source_uri)) {
         const find = el("button", "secondary", "Find lyrics online…");
         find.type = "button";
         find.addEventListener("click", () => findLyrics(track));
@@ -146,7 +151,20 @@ export function initNowPlaying(
     } else {
       for (const text of plainLines(found.plain ?? "")) lyricsLines.append(el("p", "np-lyric-plain", text === "" ? "\u00a0" : text));
     }
+    measureRows();
     applyMode();
+  }
+
+  let rowMetrics: Array<{ el: HTMLElement; top: number; height: number }> = [];
+  let viewportHeight = 0;
+
+  /** Caches row layout metrics once per song/resize so line highlights never trigger DOM layout thrashing. */
+  function measureRows(): void {
+    viewportHeight = lyricsView.clientHeight;
+    rowMetrics = Array.from(lyricsLines.children, (child) => {
+      const node = child as HTMLElement;
+      return { el: node, top: node.offsetTop, height: node.offsetHeight };
+    });
   }
 
   /**
@@ -155,24 +173,28 @@ export function initNowPlaying(
    * Now Playing itself, so the page slid up out of reach as a song went on (2026-11-17).
    */
   function place(index: number, animate = true): void {
-    const rows = lyricsLines.children;
-    const row = rows[index] as HTMLElement | undefined;
-    const height = lyricsView.clientHeight;
-    if (!row || height === 0 || lyricsView.classList.contains("is-plain")) return;
+    if (lyricsView.classList.contains("is-plain")) return;
+    if (!viewportHeight && lyricsLines.children.length) measureRows();
+    const entry = rowMetrics[index];
+    const height = viewportHeight;
+    if (!entry || height === 0) return;
     lyricsLines.style.transition = animate ? "" : "none";
     // The line goes to the middle of the box wherever it is in the list: the first lines start in the middle too (the list is
     // moved down to put them there) and the last lines end there, as on the TV.
-    const offset = Math.round(height / 2 - (row.offsetTop + row.offsetHeight / 2));
+    const offset = Math.round(height / 2 - (entry.top + entry.height / 2));
     lyricsLines.style.transform = `translateY(${offset}px)`;
-    for (let i = 0; i < rows.length; i++) {
-      const line = rows[i] as HTMLElement;
-      const top = line.offsetTop + offset;
-      line.classList.toggle("np-out", top < -2 || top + line.offsetHeight > height + 2);
+    for (let i = 0; i < rowMetrics.length; i++) {
+      const line = rowMetrics[i];
+      const top = line.top + offset;
+      line.el.classList.toggle("np-out", top < -2 || top + line.height > height + 2);
     }
     if (!animate) void lyricsLines.offsetWidth; // apply the jump before the transition comes back
   }
   window.addEventListener("resize", () => {
+    viewportHeight = 0;
+    rowMetrics = [];
     if (!root.hidden) {
+      measureRows();
       place(highlighted, false);
       fitWall(root.getBoundingClientRect().width);
     }
@@ -329,6 +351,11 @@ export function initNowPlaying(
       root.scrollTop = 0;
       root.scrollLeft = 0;
       renderCurrent();
+      fitWall(root.getBoundingClientRect().width);
+      if (root.classList.contains("lyrics-mode")) {
+        measureRows();
+        place(Math.max(0, highlighted), false);
+      }
       void buildWall();
       back.focus();
     },

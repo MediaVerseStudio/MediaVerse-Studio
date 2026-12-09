@@ -636,8 +636,8 @@ export function initLibraryView(libraryRoot: HTMLElement, artistRoot: HTMLElemen
         ? []
         : ([
             { label: chosen.length > 1 ? `Edit tags of ${chosen.length} songs…` : "Edit tags…", action: () => deps.editTags(chosen) },
-            { label: "Artwork…", action: () => deps.pictures(chosen), disabled: !(one && /\.mp3$/i.test(one.source_uri)) },
-            { label: "Lyrics…", action: () => one && deps.lyrics(one), disabled: !(one && /\.mp3$/i.test(one.source_uri)) },
+            { label: "Artwork…", action: () => deps.pictures(chosen), disabled: !(one && /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(one.source_uri)) },
+            { label: "Lyrics…", action: () => one && deps.lyrics(one), disabled: !(one && /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(one.source_uri)) },
             { label: "Scan for defects…", action: () => deps.scan(scannable), disabled: scannable.length === 0 },
             "separator",
           ] as MenuItem[])),

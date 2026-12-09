@@ -52,7 +52,7 @@ import { createAccent } from "./accent";
 import { applyMask, loadMask } from "../tv/background-mask.ts";
 import { initSettingsSections } from "./settings-sections";
 import { initShareSettings } from "./share-settings";
-import { showWelcomeIfNeeded } from "./welcome";
+import { openSetupWizard, showWelcomeIfNeeded } from "./welcome";
 import type { PlayableTrack } from "./play-queue";
 import { initPlayer } from "./player";
 import { initRipPage } from "./rip-page";
@@ -198,7 +198,25 @@ initDialect();
 renderLyricAiSettings(document.querySelector<HTMLElement>("#settings-lyric-ai")!);
 initSettingsSections(document.querySelector<HTMLElement>("#settings-page")!);
 initShareSettings(document.querySelector<HTMLElement>("#settings-share")!);
-void renderAboutSettings(document.querySelector<HTMLElement>("#settings-about")!);
+const openSettingsSection = (section: string): void => {
+  document.querySelector<HTMLButtonElement>("[data-page=settings]")?.click();
+  document.querySelector<HTMLButtonElement>(`[data-settings-section=${section}]`)?.click();
+};
+const refreshFromWizard = (): void => {
+  void settingsView.refresh();
+  void invoke<LibrarySnapshot>("library_snapshot").then((snapshot) => {
+    tracks = snapshot.tracks;
+    renderPages();
+  });
+  void showCollectionRoot();
+};
+void renderAboutSettings(document.querySelector<HTMLElement>("#settings-about")!, () => {
+  void openSetupWizard(refreshFromWizard, () => void gettingStarted.render(), {
+    onAccentChange: (hex) => accent.setDefault(hex),
+    onMotionChange: (motion) => ambient.setPrefs({ ...ambient.prefs(), motion }),
+    onOpenSettings: openSettingsSection,
+  });
+});
 /** Calls `act` each time `element` comes into view. */
 function onShown(element: Element, act: () => void): void {
   let seen = false;
@@ -449,17 +467,15 @@ const gettingStarted = initGettingStarted(document.querySelector<HTMLElement>("#
   });
   void showCollectionRoot();
 });
-// First run: the dark welcome screen, once, while setup is not finished (D32).
+// First run: the 7-step Setup Wizard, once, while setup is not finished.
 if (!serverLibrary()) void showWelcomeIfNeeded(
-  () => {
-    void settingsView.refresh();
-    void invoke<LibrarySnapshot>("library_snapshot").then((snapshot) => {
-      tracks = snapshot.tracks;
-      renderPages();
-    });
-    void showCollectionRoot();
-  },
+  refreshFromWizard,
   () => void gettingStarted.render(),
+  {
+    onAccentChange: (hex) => accent.setDefault(hex),
+    onMotionChange: (motion) => ambient.setPrefs({ ...ambient.prefs(), motion }),
+    onOpenSettings: openSettingsSection,
+  },
 );
 const pinStore = createPinStore();
 const homePageElement = document.querySelector<HTMLElement>("#home-page")!;
@@ -610,7 +626,7 @@ function createTrackItem(track: Track, showSource: boolean, queue: Track[] = [tr
     heart.title = "Favorite";
     item.append(heart);
   }
-  if (/\.mp3$/i.test(track.source_uri)) {
+  if (/\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(track.source_uri)) {
     const mediaButton = document.createElement("button");
     mediaButton.type = "button";
     mediaButton.className = "secondary";
@@ -696,7 +712,7 @@ const libraryView = initLibraryView(libraryPage, artistPage, {
   albumPictures: (album, songs) =>
     mediaDialog.open({
       label: `the album “${album}”`,
-      paths: songs.map((song) => song.source_uri).filter((path) => /\.mp3$/i.test(path)),
+      paths: songs.map((song) => song.source_uri).filter((path) => /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(path)),
       albumSearch: {
         artist: songs.find((t) => t.album_artist)?.album_artist ?? songs[0]?.artist ?? null,
         album: songs[0]?.album ?? album,
@@ -729,7 +745,7 @@ function playingSongMenu(event: MouseEvent): void {
   if (!now) return;
   event.preventDefault();
   const song = tracks.find((t) => t.source_uri === now.source_uri);
-  const mp3 = /\.mp3$/i.test(now.source_uri);
+  const editable = /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(now.source_uri);
   openMenu(
     event.clientX,
     event.clientY,
@@ -738,9 +754,9 @@ function playingSongMenu(event: MouseEvent): void {
       {
         label: "Edit artwork…",
         action: () => mediaDialog.open({ label: `“${now.title}”`, paths: [now.source_uri], song: { title: now.title, artist: now.artist, album: now.album ?? null, length_ms: song?.length_ms } }),
-        disabled: !mp3,
+        disabled: !editable,
       },
-      { label: "Edit lyrics…", action: () => reviewPanels.openLyricsEditor(now), disabled: !mp3 },
+      { label: "Edit lyrics…", action: () => reviewPanels.openLyricsEditor(now), disabled: !editable },
     ],
     now.title,
   );

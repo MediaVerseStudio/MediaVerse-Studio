@@ -5,8 +5,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <!-- Finding DLNA TVs and speakers (SSDP is a multicast search). -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- Album pictures kept as files in the album folders (cover.jpg, folder.jpg). -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- Audio files on Android 11-12 (Android 13+ uses READ_MEDIA_AUDIO; album art comes from embedded tags / MediaStore). -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <!-- Playing on with the screen off, with the controls in the notification and on the lock screen. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -56,14 +55,13 @@
             </intent-filter>
         </service>
 
-        <!-- Album covers for the notification, the lock screen and Android Auto, which read them by address.
-             Read only, and only pictures. -->
+        <!-- Album covers for the notification, lock screen and Android Auto: kept private with per-URI grants
+             for connected media controllers, read-only JPEG images only. -->
         <provider
             android:name=".ArtProvider"
             android:authorities="studio.mediaverse.app.art"
-            android:exported="true"
-            tools:ignore="ExportedContentProvider"
-            xmlns:tools="http://schemas.android.com/tools" />
+            android:exported="false"
+            android:grantUriPermissions="true" />
             <!-- Keeps the app running while it sends music to a TV or speaker. -->
         <service android:name=".CastService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
     </application>

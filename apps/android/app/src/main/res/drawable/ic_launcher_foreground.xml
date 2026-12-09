@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Copper vinyl disc -->
+    <path android:pathData="M54,54m-24.08,0a24.08,24.08 0,1 1,48.16 0a24.08,24.08 0,1 1,-48.16 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="32"
+                android:startY="30"
+                android:endX="76"
+                android:endY="78">
+                <item android:offset="0.0" android:color="#F6A46A" />
+                <item android:offset="0.45" android:color="#C8622F" />
+                <item android:offset="1.0" android:color="#6E2C12" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Grooves -->
+    <path android:pathData="M54,54m-21.84,0a21.84,21.84 0,1 1,43.68 0a21.84,21.84 0,1 1,-43.68 0" android:strokeColor="#8C4A1C0A" android:strokeWidth="0.62" />
+    <path android:pathData="M54,54m-19.32,0a19.32,19.32 0,1 1,38.64 0a19.32,19.32 0,1 1,-38.64 0" android:strokeColor="#8C4A1C0A" android:strokeWidth="0.62" />
+    <path android:pathData="M54,54m-16.80,0a16.80,16.80 0,1 1,33.60 0a16.80,16.80 0,1 1,-33.60 0" android:strokeColor="#8C4A1C0A" android:strokeWidth="0.62" />
+    <path android:pathData="M54,54m-14.28,0a14.28,14.28 0,1 1,28.56 0a14.28,14.28 0,1 1,-28.56 0" android:strokeColor="#8C4A1C0A" android:strokeWidth="0.62" />
+    <path android:pathData="M54,54m-11.76,0a11.76,11.76 0,1 1,23.52 0a11.76,11.76 0,1 1,-23.52 0" android:strokeColor="#8C4A1C0A" android:strokeWidth="0.62" />
+
+    <!-- Diagonal teal band -->
+    <path android:pathData="M34.4,73.6L73.6,34.4" android:strokeColor="#0B0706" android:strokeLineCap="round" android:strokeWidth="6.16" />
+    <path android:pathData="M34.4,73.6L73.6,34.4" android:strokeColor="#5FA8A0" android:strokeLineCap="round" android:strokeWidth="3.36" />
+
+    <!-- Waveform knockout + highlight -->
+    <path android:pathData="M24.3,54H31.0L33.3,49.5L35.5,60.2L37.8,45.0L40.0,63.0L42.2,47.8L44.5,57.4L46.2,54H47.3" android:strokeColor="#0B0706" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="3.64" />
+    <path android:pathData="M60.7,54H61.8L63.5,50.6L65.8,60.7L68.0,45.6L70.2,62.4L72.5,49.0L74.7,58.5L77.0,54H83.7" android:strokeColor="#0B0706" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="3.64" />
+    <path android:pathData="M24.3,54H31.0L33.3,49.5L35.5,60.2L37.8,45.0L40.0,63.0L42.2,47.8L44.5,57.4L46.2,54H47.3" android:strokeColor="#FFC08E" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="1.68" />
+    <path android:pathData="M60.7,54H61.8L63.5,50.6L65.8,60.7L68.0,45.6L70.2,62.4L72.5,49.0L74.7,58.5L77.0,54H83.7" android:strokeColor="#FFC08E" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="1.68" />
+
+    <!-- Center label -->
+    <path android:pathData="M54,54m-7.56,0a7.56,7.56 0,1 1,15.12 0a7.56,7.56 0,1 1,-15.12 0" android:strokeColor="#2A1208" android:strokeWidth="1.40">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="49"
+                android:startY="49"
+                android:endX="59"
+                android:endY="59">
+                <item android:offset="0.0" android:color="#FFB47C" />
+                <item android:offset="1.0" android:color="#C25A26" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M54,54m-4.48,0a4.48,4.48 0,1 1,8.96 0a4.48,4.48 0,1 1,-8.96 0" android:strokeColor="#8A3A16" android:strokeWidth="0.56" />
+    <path android:pathData="M54,54m-1.82,0a1.82,1.82 0,1 1,3.64 0a1.82,1.82 0,1 1,-3.64 0" android:fillColor="#100806" />
+</vector>

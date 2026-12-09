@@ -513,6 +513,23 @@ fn set_id3_field(
     let remove = |tag: &mut lofty::id3::v2::Id3v2Tag, id: &'static str| {
         tag.remove(&FrameId::Valid(id.into())).for_each(drop)
     };
+    let set_user_text_ci = |tag: &mut lofty::id3::v2::Id3v2Tag, desc: &str, val: Option<&str>| {
+        let matches: Vec<String> = (&*tag)
+            .into_iter()
+            .filter_map(|f| match f {
+                Frame::UserText(ut) if ut.description.eq_ignore_ascii_case(desc) => {
+                    Some(ut.description.clone())
+                }
+                _ => None,
+            })
+            .collect();
+        for existing in &matches {
+            let _ = tag.remove_user_text(existing);
+        }
+        if let Some(v) = val {
+            tag.insert_user_text(desc.to_owned(), v.trim().to_owned());
+        }
+    };
     match (field, value) {
         (TagField::Title, Some(v)) => tag.set_title(v.to_owned()),
         (TagField::Title, None) => tag.remove_title(),
@@ -555,48 +572,27 @@ fn set_id3_field(
             tag.insert(text_frame("TCMP", v));
         }
         (TagField::Compilation, None) => remove(tag, "TCMP"),
-        (TagField::MusicBrainzReleaseId, Some(v)) => {
-            tag.insert_user_text("MusicBrainz Album Id".to_owned(), v.trim().to_owned());
+        (TagField::MusicBrainzReleaseId, v) => {
+            set_user_text_ci(tag, "MusicBrainz Album Id", v);
         }
-        (TagField::MusicBrainzReleaseId, None) => {
-            tag.remove_user_text("MusicBrainz Album Id");
-        }
-        (TagField::MusicBrainzReleaseGroupId, Some(v)) => {
-            tag.insert_user_text(
-                "MusicBrainz Release Group Id".to_owned(),
-                v.trim().to_owned(),
-            );
-        }
-        (TagField::MusicBrainzReleaseGroupId, None) => {
-            tag.remove_user_text("MusicBrainz Release Group Id");
+        (TagField::MusicBrainzReleaseGroupId, v) => {
+            set_user_text_ci(tag, "MusicBrainz Release Group Id", v);
         }
         (TagField::Language, Some(v)) => {
             tag.insert(text_frame("TLAN", v.trim()));
         }
         (TagField::Language, None) => remove(tag, "TLAN"),
-        (TagField::ReplayGainTrackGain, Some(v)) => {
-            tag.insert_user_text("REPLAYGAIN_TRACK_GAIN".to_owned(), v.trim().to_owned());
+        (TagField::ReplayGainTrackGain, v) => {
+            set_user_text_ci(tag, "REPLAYGAIN_TRACK_GAIN", v);
         }
-        (TagField::ReplayGainTrackGain, None) => {
-            tag.remove_user_text("REPLAYGAIN_TRACK_GAIN");
+        (TagField::ReplayGainTrackPeak, v) => {
+            set_user_text_ci(tag, "REPLAYGAIN_TRACK_PEAK", v);
         }
-        (TagField::ReplayGainTrackPeak, Some(v)) => {
-            tag.insert_user_text("REPLAYGAIN_TRACK_PEAK".to_owned(), v.trim().to_owned());
+        (TagField::ReplayGainAlbumGain, v) => {
+            set_user_text_ci(tag, "REPLAYGAIN_ALBUM_GAIN", v);
         }
-        (TagField::ReplayGainTrackPeak, None) => {
-            tag.remove_user_text("REPLAYGAIN_TRACK_PEAK");
-        }
-        (TagField::ReplayGainAlbumGain, Some(v)) => {
-            tag.insert_user_text("REPLAYGAIN_ALBUM_GAIN".to_owned(), v.trim().to_owned());
-        }
-        (TagField::ReplayGainAlbumGain, None) => {
-            tag.remove_user_text("REPLAYGAIN_ALBUM_GAIN");
-        }
-        (TagField::ReplayGainAlbumPeak, Some(v)) => {
-            tag.insert_user_text("REPLAYGAIN_ALBUM_PEAK".to_owned(), v.trim().to_owned());
-        }
-        (TagField::ReplayGainAlbumPeak, None) => {
-            tag.remove_user_text("REPLAYGAIN_ALBUM_PEAK");
+        (TagField::ReplayGainAlbumPeak, v) => {
+            set_user_text_ci(tag, "REPLAYGAIN_ALBUM_PEAK", v);
         }
     }
     Ok(())

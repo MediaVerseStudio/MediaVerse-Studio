@@ -44,8 +44,10 @@ type Tab = "artists" | "genres" | "albums" | "songs" | "favorites" | "playlists"
 type Page = { kind: "tab"; tab: Tab } | { kind: "album"; album: Album } | { kind: "artist"; artist: Artist } | { kind: "genre"; genre: Genre } | { kind: "playlist"; id: string } | { kind: "smart"; id: SmartId } | { kind: "search" } | { kind: "home"; computer?: boolean } | { kind: "pick"; level: PickLevel; artist?: { id: string; name: string }; computer?: boolean };
 
 const LYRICS_STORE = "mediaverse.phone.lyrics-shown";
+const ONLINE_LYRICS_STORE = "mediaverse.phone.online-lyrics";
 /** Whether Now Playing shows the lyrics instead of the cover (remembered), the song they were asked for, the answer, and the line lit now (-2: not drawn yet, -1: before the first line). */
 let lyricsShown = (() => { try { return localStorage.getItem(LYRICS_STORE) === "1"; } catch { return false; } })();
+let onlineLyrics = (() => { try { return localStorage.getItem(ONLINE_LYRICS_STORE) === "1"; } catch { return false; } })();
 let lyricsAsked: string | null = null;
 let lyricsData: TrackLyrics | null = null;
 let lyricsLine = -2;
@@ -75,6 +77,7 @@ let guestArtists: Artist[] = [];
 let genres: Genre[] = [];
 let albumOf = new Map<string, Album>();
 let libraryLoaded = false;
+let localNetworkGranted = true;
 let appVersion = "";
 let favorites = new Set<string>();
 let share: ShareStatus | null = null;
@@ -179,7 +182,7 @@ function onTvs(list: Tv[]): void {
 
 function updateTvButton(): void {
   const button = $<HTMLButtonElement>("#np-tv");
-  button.hidden = !tvs.length && !onTv;
+  button.hidden = !tvs.length && !onTv && localNetworkGranted;
   setIcon(button, "tv", onTv ? `Playing on ${tvName(onTv)}: bring it back to the phone` : "Play on the TV", 26);
   button.classList.toggle("is-on", !!onTv);
   updateVolume();
@@ -245,6 +248,7 @@ function onMessage(message: FromApp): void {
   switch (message.type) {
     case "hello":
       appVersion = message.version;
+      if (message.localNetwork !== undefined) localNetworkGranted = message.localNetwork;
       if (message.insets) setInsets(message.insets);
       if (message.permission) bridge.send({ type: "library" });
       else showWelcome();
@@ -255,7 +259,8 @@ function onMessage(message: FromApp): void {
     case "permission":
       if (!message.granted) {
         $("#welcome-title").textContent = "Music access is needed";
-        $("#welcome-text").textContent = "Without it there is nothing to play. If Android no longer asks, allow Music and audio for MediaVerse Studio in the phone's Settings > Apps.";
+        $("#welcome-text").textContent = "Without it there is nothing to play. Allow Music and audio for MediaVerse Studio in the phone's Settings > Apps.";
+        $("#welcome-settings").hidden = false;
       }
       break;
     case "libraryChanged":
@@ -272,6 +277,7 @@ function onMessage(message: FromApp): void {
       if (location.hash === "#playing") openPlaying();
       bridge.send({ type: "favorites" });
       bridge.send({ type: "stats" });
+      bridge.send({ type: "playlists", playlists });
       bridge.send({ type: "share" });
       render();
       updateNowPlaying(true);
@@ -300,11 +306,22 @@ function onMessage(message: FromApp): void {
       if (currentPage().kind === "tab" && (currentPage() as { tab: Tab }).tab === "favorites") render();
       break;
     case "tvs":
+      if (message.localNetwork !== undefined && message.localNetwork !== localNetworkGranted) {
+        localNetworkGranted = message.localNetwork;
+        refreshSettings();
+      }
       onTvs(message.tvs);
       break;
     case "eq":
       eqState = message.eq;
       if (!eqDragging) document.querySelector<HTMLElement>("#eq-box") && fillEq(document.querySelector<HTMLElement>("#eq-box")!);
+      break;
+    case "spectrum":
+      if (message.bands.length) {
+        liveBands = message.bands;
+        liveBandsAt = performance.now();
+        if (!visFrame && !$("#playing").hidden && !document.hidden) visFrame = requestAnimationFrame(drawVisualizer);
+      }
       break;
     case "network":
     case "downloaded":
@@ -378,6 +395,7 @@ function showWelcome(): void {
   $("#welcome").hidden = false;
 }
 $("#welcome-go").addEventListener("click", () => bridge.send({ type: "askPermission" }));
+$("#welcome-settings").addEventListener("click", () => bridge.send({ type: "openAppSettings" }));
 
 function play(list: { id: string }[], index = 0, shuffle = false): void {
   if (!list.length) return;
@@ -421,6 +439,11 @@ function switchTab(tab: Tab): void {
 
 /** The phone's Back: Now Playing closes, then menus, then pages go back one by one; at the start, leave. */
 window.mvBack = (): boolean => {
+  const shade = document.querySelector(".name-shade");
+  if (shade) {
+    shade.remove();
+    return true;
+  }
   if (!$("#sheet").hidden) {
     $("#sheet").hidden = true;
     return true;
@@ -642,7 +665,7 @@ $("#sheet").addEventListener("click", (event) => {
   if (event.target === event.currentTarget) $("#sheet").hidden = true;
 });
 
-function songRow(track: PhoneTrack, onPlay: () => void, options: { number?: boolean; showAlbum?: boolean; art?: boolean } = {}): HTMLElement {
+function songRow(track: PhoneTrack, onPlay: () => void, options: { number?: boolean; showAlbum?: boolean; art?: boolean; hideMore?: boolean } = {}): HTMLElement {
   const row = el("div", "row song");
   row.dataset.id = track.id;
   if (track.id === player.id) row.classList.add("is-current");
@@ -652,7 +675,8 @@ function songRow(track: PhoneTrack, onPlay: () => void, options: { number?: bool
   text.append(el("span", "row-title", track.title));
   const sub = options.showAlbum ? [track.artist, albumOf.get(track.id)?.title].filter(Boolean).join(" · ") : track.artist && track.artist !== albumOf.get(track.id)?.artist ? track.artist : "";
   if (sub) text.append(el("span", "row-sub", sub));
-  row.append(text, el("span", "row-time", clock(track.duration_ms / 1000)), moreButton(track.title, () => [track.id]));
+  row.append(text, el("span", "row-time", clock(track.duration_ms / 1000)));
+  if (!options.hideMore) row.append(moreButton(track.title, () => [track.id]));
   row.addEventListener("click", onPlay);
   return row;
 }
@@ -742,6 +766,7 @@ let playlists: PhonePlaylist[] = loadPlaylists();
 function storePlaylists(): void {
   if (switchingProfile) return; // the storage already holds the next person's playlists
   savePlaylists(playlists);
+  bridge.send({ type: "playlists", playlists });
 }
 
 /** Asks for a name in a small box over the page; resolves to the name, or null when cancelled. */
@@ -891,7 +916,7 @@ function playlistPage(id: string): void {
   const placeOf = (track: PhoneTrack): number => playlist.entries.findIndex((e) => e.id === track.id || (e.title === track.title && e.artist === (track.artist || track.album_artist || "")));
   view.append(
     virtualList(list.length, 64, (i) => {
-      const row = songRow(list[i], () => play(list, i), { art: true, showAlbum: true });
+      const row = songRow(list[i], () => play(list, i), { art: true, showAlbum: true, hideMore: true });
       const change = (what: "up" | "down" | "remove"): void => {
         changeAt(playlist, placeOf(list[i]), what);
         storePlaylists();
@@ -979,6 +1004,8 @@ function fillEq(wrap: HTMLElement): void {
     slider.setAttribute("aria-label", `${hertz(hz)} level`);
     const value = el("span", "eq-db", decibels(levels[i] ?? 0));
     slider.addEventListener("pointerdown", () => (eqDragging = true));
+    slider.addEventListener("pointerup", () => (eqDragging = false));
+    slider.addEventListener("pointercancel", () => (eqDragging = false));
     slider.addEventListener("change", () => (eqDragging = false));
     slider.addEventListener("input", () => {
       levels[i] = Number(slider.value);
@@ -1151,7 +1178,7 @@ function settingsPage(): void {
 
   // The music on this phone, and where it can be played (owner, 2026-11-11: more in Settings).
   box.append(el("h2", undefined, "Music on this phone"));
-  box.append(el("p", "hint", `${count(tracks.length, "song")} · ${count(albums.length, "album")} · ${count(artists.length, "artist")}. Songs come from the Music folder; an album picture is the one inside the songs, or cover.jpg, folder.jpg or front.jpg in the album's folder.`));
+  box.append(el("p", "hint", `${count(tracks.length, "song")} · ${count(albums.length, "album")} · ${count(artists.length, "artist")}. Songs come from the Music folder; album pictures come from the songs' embedded artwork.`));
   const rescan = el("button", "switch-row");
   rescan.type = "button";
   const rescanText = el("span", "row-text");
@@ -1163,9 +1190,40 @@ function settingsPage(): void {
   });
   box.append(rescan);
 
+  box.append(el("h2", undefined, "Lyrics"));
+  const onlineLyricsRow = el("button", "switch-row");
+  onlineLyricsRow.type = "button";
+  const onlineLyricsText = el("span", "row-text");
+  onlineLyricsText.append(
+    el("span", "row-title", "Find missing lyrics online (LRCLIB)"),
+    el("span", "row-sub", "Checks lrclib.net when a song has no embedded lyrics or .lrc file."),
+  );
+  const onlineLyricsKnob = el("span", onlineLyrics ? "switch is-on" : "switch");
+  onlineLyricsRow.append(onlineLyricsText, onlineLyricsKnob);
+  onlineLyricsRow.setAttribute("role", "switch");
+  onlineLyricsRow.setAttribute("aria-checked", String(onlineLyrics));
+  onlineLyricsRow.addEventListener("click", () => {
+    onlineLyrics = !onlineLyrics;
+    try { localStorage.setItem(ONLINE_LYRICS_STORE, onlineLyrics ? "1" : "0"); } catch { /* in-memory only */ }
+    onlineLyricsKnob.classList.toggle("is-on", onlineLyrics);
+    onlineLyricsRow.setAttribute("aria-checked", String(onlineLyrics));
+    if (onlineLyrics && lyricsShown && player.id && (!lyricsData || (!lyricsData.synced && !lyricsData.plain))) {
+      lyricsAsked = null;
+      wantLyrics();
+    }
+  });
+  box.append(onlineLyricsRow);
+
   box.append(el("h2", undefined, "TVs and speakers"));
   box.append(el("p", "hint", "On the Now Playing screen the TV button plays the queue on a TV or speaker on your home Wi-Fi: a TV running MediaVerse Studio, a Chromecast or Google TV, or a Samsung TV or speaker that accepts DLNA. Found now:"));
-  if (!tvs.length) box.append(el("p", "hint", "Nothing yet. Searching starts when the app opens; allow access to nearby devices on the home network if Android asks."));
+  if (!localNetworkGranted) {
+    const askCast = el("button", "primary", "Search for TVs and speakers");
+    askCast.type = "button";
+    askCast.addEventListener("click", () => bridge.send({ type: "askLocalNetwork" }));
+    box.append(el("p", "hint", "Allow access to devices on your home network so MediaVerse Studio can find TVs and speakers."), askCast);
+  } else if (!tvs.length) {
+    box.append(el("p", "hint", "Searching on your home network — nothing found yet."));
+  }
   if (tvs.length) box.append(el("p", "hint", "Tap a name to change it, for example to \"Bedroom TV\"."));
   for (const tv of tvs) {
     const field = el("input", "tv-name");
@@ -1221,6 +1279,17 @@ function settingsPage(): void {
   }
   box.append(el("h2", undefined, "About"));
   box.append(el("p", "hint", `MediaVerse Studio for Android${appVersion && appVersion !== "browser" ? ` ${appVersion}` : ""}. Free and open source (GPL-3.0-or-later).`));
+  const aboutLinks = el("p", "about-links");
+  const privacy = el("a", "link", "Privacy policy") as HTMLAnchorElement;
+  privacy.href = "https://mediaverse.studio/privacy.html";
+  privacy.target = "_blank";
+  privacy.rel = "noopener";
+  const source = el("a", "link", "Source code on GitHub") as HTMLAnchorElement;
+  source.href = "https://github.com/MediaVerseStudio/MediaVerse-Studio";
+  source.target = "_blank";
+  source.rel = "noopener";
+  aboutLinks.append(privacy, el("span", "hint", " · "), source);
+  box.append(aboutLinks);
   view.append(box);
 }
 
@@ -1404,7 +1473,12 @@ $("#np-close").addEventListener("click", closePlaying);
 // Always ask which device (even when only one is found), with a way to cancel: nothing starts playing by surprise.
 $("#np-tv").addEventListener("click", () => {
   if (onTv) leaveTv();
-  else sheet("Play on", [...tvs.map((tv) => [tvName(tv), () => sendToTv(tv)] as [string, () => void]), ["Cancel", () => {}]]);
+  else if (!localNetworkGranted && !tvs.length) {
+    sheet("Play on a TV or speaker", [
+      ["Allow nearby device search", () => bridge.send({ type: "askLocalNetwork" })],
+      ["Cancel", () => {}],
+    ]);
+  } else sheet("Play on", [...tvs.map((tv) => [tvName(tv), () => sendToTv(tv)] as [string, () => void]), ["Cancel", () => {}]]);
 });
 // Sleep timer (from Musicolet and MediaMonkey): fades out and pauses after a time, or when this song ends.
 function sleepMenu(): void {
@@ -1462,7 +1536,7 @@ function wantLyrics(): void {
   if (!lyricsShown || !player.id || lyricsAsked === player.id) return;
   lyricsAsked = player.id;
   lyricsData = null;
-  bridge.send({ type: "lyrics", id: player.id });
+  bridge.send({ type: "lyrics", id: player.id, online: onlineLyrics });
 }
 
 /** Lights the line being sung and keeps it in the middle; before the first line is sung, line 1 waits there. Called
@@ -1498,7 +1572,7 @@ function toggleLyrics(): void {
 $("#np-lyrics-box").addEventListener("click", (event) => {
   const p = (event.target as HTMLElement).closest("p");
   const line = p?.dataset.index !== undefined ? lyricsData?.lines[Number(p.dataset.index)] : undefined;
-  if (line && lyricsData?.synced) bridge.send({ type: "seek", ms: line.ms });
+  if (line && lyricsData?.synced) control("seek", line.ms);
 });
 
 // Bookmarks inside songs (from Musicolet): a place and a note, kept on this phone.
@@ -2110,6 +2184,7 @@ function openPlaying(): void {
   $("#playing").hidden = false;
   document.body.classList.add("is-playing-open");
   playingAccent.setCover(coverColour);
+  bridge.send({ type: "visualizer", active: true });
   startVisualizer();
   tick();
 }
@@ -2117,6 +2192,7 @@ function openPlaying(): void {
 function closePlaying(): void {
   $("#playing").hidden = true;
   document.body.classList.remove("is-playing-open");
+  bridge.send({ type: "visualizer", active: false });
   playingAccent.setCover(null); // the chosen colour again outside Now Playing
   if (location.hash) history.replaceState(null, "", location.pathname);
 }
@@ -2163,6 +2239,8 @@ function updateNowPlaying(songChanged: boolean): void {
     if (currentPage().kind !== "tab" || (currentPage() as { tab: Tab }).tab !== "queue") {
       for (const row of view.querySelectorAll<HTMLElement>(".row.song[data-id]")) row.classList.toggle("is-current", row.dataset.id === track.id);
     }
+  } else if (player.playing && !$("#playing").hidden) {
+    startVisualizer();
   }
   tick();
 }
@@ -2203,17 +2281,44 @@ let palette: Palette = chosenPalette;
 let targetPalette: Palette = chosenPalette;
 let visFrame = 0;
 let lastDrawn = 0;
+let liveBands: number[] | null = null;
+let liveBandsAt = 0;
+let visFallbackTimer: number | undefined;
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) bridge.send({ type: "visualizer", active: false });
+  else if (!$("#playing").hidden) {
+    bridge.send({ type: "visualizer", active: true });
+    if (!visFrame) visFrame = requestAnimationFrame(drawVisualizer);
+  }
+});
 
 function startVisualizer(): void {
   const id = player.id;
-  if (id && id !== analysedId) {
+  const nativeBridge = !!window.mvNative;
+  const isNewSong = !!(id && id !== analysedId);
+  const needsResumeFallback = !!(id && id === analysedId && player.playing && !spectrum && analysis.stopped);
+  if (isNewSong || needsResumeFallback) {
     analysis.stopped = true;
-    spectrum = null;
-    analysedId = id;
-    const mine = (analysis = { stopped: false });
-    void analyseSong(`/media/audio/${encodeURIComponent(id)}`, mine, (found) => {
-      if (!mine.stopped && player.id === id) spectrum = found;
-    }, analyseInBackground);
+    if (isNewSong) {
+      spectrum = null;
+      liveBands = null;
+      liveBandsAt = 0;
+      analysedId = id;
+    }
+    window.clearTimeout(visFallbackTimer);
+    visFallbackTimer = undefined;
+    const beginFallback = () => {
+      if (!player.playing || player.id !== id || (liveBands && performance.now() - liveBandsAt < 1000)) return;
+      const mine = (analysis = { stopped: false });
+      void analyseSong(`/media/audio/${encodeURIComponent(id)}`, mine, (found) => {
+        if (!mine.stopped && player.id === id) spectrum = found;
+      }, analyseInBackground);
+    };
+    if (player.playing) {
+      if (nativeBridge) visFallbackTimer = window.setTimeout(beginFallback, 1500);
+      else beginFallback();
+    }
   }
   if (!visFrame) visFrame = requestAnimationFrame(drawVisualizer);
 }
@@ -2239,10 +2344,12 @@ function drawVisualizer(now: number): void {
   const rise = 1 - 0.4 ** steps;
   const fall = 0.9 ** steps;
   const peakFall = 0.006 * steps;
-  const frame = spectrum && player.playing ? frameAt(spectrum, positionNow(player, stateAt, performance.now()) / 1000) : null;
+  const live = player.playing && liveBands && now - liveBandsAt < 350 ? liveBands : null;
+  const frame = live ? null : (spectrum && player.playing ? frameAt(spectrum, positionNow(player, stateAt, performance.now()) / 1000) : null);
   let moving = false;
   for (let b = 0; b < BANDS; b++) {
-    const target = frame && frame.length ? frame[b] / 255 : 0;
+    const raw = live ? (live[b] ?? 0) : frame && frame.length ? frame[b] : 0;
+    const target = raw / 255;
     levels[b] = target > levels[b] ? levels[b] + (target - levels[b]) * rise : levels[b] * fall;
     peaks[b] = Math.max(levels[b], peaks[b] - peakFall);
     if (levels[b] > 0.002 || peaks[b] > 0.002) moving = true;
@@ -2262,6 +2369,7 @@ function takePalette(id: string): void {
     if (!$("#playing").hidden) playingAccent.setCover(colour);
   };
   image.onload = () => {
+    if (player.id !== id) return;
     useColour(coverAccent(image));
     try {
       const small = document.createElement("canvas");
@@ -2275,6 +2383,7 @@ function takePalette(id: string): void {
     }
   };
   image.onerror = () => {
+    if (player.id !== id) return;
     targetPalette = chosenPalette;
     useColour(null);
   };

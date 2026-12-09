@@ -46,4 +46,17 @@ object PlayStats {
         }
         return out
     }
+
+    /** `trackId -> lastPlayedMillis` for every song played at least once. */
+    @Synchronized
+    fun timestamps(context: Context): Map<Long, Long> {
+        val prefs = context.applicationContext.getSharedPreferences(Profiles.file(context, FILE), Context.MODE_PRIVATE)
+        val out = HashMap<Long, Long>()
+        for ((key, value) in prefs.all) {
+            if (!key.startsWith("n:") || value !is Int || value <= 0) continue
+            val id = key.substring(2).toLongOrNull() ?: continue
+            out[id] = prefs.getLong("t:$id", 0L)
+        }
+        return out
+    }
 }

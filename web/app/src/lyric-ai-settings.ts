@@ -2,14 +2,16 @@
 // program (they are large and optional): they sit in folders the person chooses, and any model set in the same form can be pointed at (a folder with
 // `htdemucs-core.onnx`, `w2v.onnx` and `w2v.json`). Text is set with textContent.
 
-import { invoke, open } from "./desktop-bridge";
+import { invoke, open, openExternal } from "./desktop-bridge";
 import { el } from "./dom";
+import { helpButton } from "./info-popup";
 
 type Status = {
   ready: boolean;
   missing: string[];
   loaded: boolean;
   runtime: string;
+  runtime_filename?: string;
   models: string;
   separator: string;
   reader: string;
@@ -21,6 +23,31 @@ type Status = {
   whisper_ready?: boolean;
   whisper_missing?: string[];
   library_folders: string[];
+};
+
+type CatalogEntry = {
+  id: string;
+  rank: number;
+  name: string;
+  export_repo: string;
+  role: string;
+  licence: string;
+  restricted_notice?: string;
+  size_mb: number;
+  installed: boolean;
+  selected: boolean;
+  reader_model: "wav2vec2" | "music" | null;
+  files: string[];
+  source_url: string;
+  benchmark: { identity: string; timing_05s: string; lines_5_10: string; speed: string };
+  notes: string;
+};
+
+type ModelCatalog = {
+  models_dir: string;
+  whisper_dir: string;
+  active_reader: string;
+  catalog: CatalogEntry[];
 };
 
 const errorText = (error: unknown): string => (error as { message?: string })?.message ?? String(error);
@@ -36,15 +63,23 @@ export function renderLyricAiSettings(root: HTMLElement): void {
   root.className = "settings-block lyric-ai-settings";
   const message = el("p", "field-hint");
   message.setAttribute("role", "status");
+  let drawToken = 0;
 
   async function draw(): Promise<void> {
+    const token = ++drawToken;
     let status: Status;
+    let catalog: ModelCatalog | null = null;
     try {
-      status = await invoke<Status>("lyric_ai_status", {});
+      [status, catalog] = await Promise.all([
+        invoke<Status>("lyric_ai_status", {}),
+        invoke<ModelCatalog>("lyric_ai_models", {}).catch(() => null),
+      ]);
     } catch (error) {
+      if (token !== drawToken) return;
       root.replaceChildren(el("h3", undefined, "Lyric AI"), el("p", "result-warning", `Could not read the settings: ${errorText(error)}`));
       return;
     }
+    if (token !== drawToken) return;
     const save = async (change: Record<string, unknown>): Promise<void> => {
       try {
         await invoke("lyric_ai_configure", change);
@@ -139,12 +174,56 @@ export function renderLyricAiSettings(root: HTMLElement): void {
     const state = status.ready
       ? el("p", "result-good", status.loaded ? "Ready, and loaded." : "Ready. The models load when a run starts (about two seconds).")
       : el("p", "result-warning", `Not set up: missing ${status.missing.join("; ")}.`);
+
+    const catalogBox = el("div", "field lyric-ai-catalog");
+    if (catalog?.catalog?.length) {
+      catalogBox.append(el("label", undefined, "Known AI models (ranked by our 40-song benchmark)"));
+      const list = el("div", "lyric-model-list");
+      for (const item of catalog.catalog) {
+        const card = el("div", "lyric-model-card");
+        const badge = item.installed ? (item.selected ? "In use" : "Installed") : "Not downloaded";
+        const top = el("p", "lyric-model-title", `#${item.rank} ${item.name} · ${item.role} (${item.licence}, ${item.size_mb >= 1000 ? `${(item.size_mb / 1000).toFixed(1)} GB` : `${item.size_mb} MB`}) — ${badge}`);
+        const scores = el(
+          "p",
+          "field-hint",
+          `Benchmark: identity ${item.benchmark.identity}, 0.5s timing ${item.benchmark.timing_05s}, line hints ${item.benchmark.lines_5_10}, speed ${item.benchmark.speed}. Files: ${item.files.join(", ")}.`,
+        );
+        const notes = el("p", "field-hint", item.restricted_notice ? `${item.notes} Licence note: ${item.restricted_notice}` : item.notes);
+        const rowActions = el("div", "row-actions");
+        const link = el("button", "secondary", "Open model page…");
+        link.type = "button";
+        link.addEventListener("click", () => void openExternal(item.source_url));
+        rowActions.append(link);
+        if (item.reader_model && item.installed && !item.selected) {
+          const useBtn = el("button", "secondary", "Use as reader");
+          useBtn.type = "button";
+          useBtn.addEventListener("click", () => void save({ reader_model: item.reader_model }));
+          rowActions.append(useBtn);
+        }
+        card.append(top, scores, notes, rowActions);
+        list.append(card);
+      }
+      catalogBox.append(list);
+    }
+
+    const aiHead = el("h3", undefined, "Lyric AI");
+    aiHead.append(helpButton("Lyric AI", "Matches and times lyrics against the actual singing locally on your computer using ONNX models. Models stay outside the installer and are downloaded separately."));
     root.replaceChildren(
-      el("h3", undefined, "Lyric AI"),
+      aiHead,
       el("p", "field-hint", "Finds the right lyrics for a song (under every likely spelling of its artist and title), checks them against the singing, and times them line by line; the ones it is certain of go into the songs by themselves. It needs ONNX Runtime and a set of models, which are separate from the program because they are large; the Review > Lyrics page has the Start button."),
       state,
+      catalogBox,
       folderRow("Models", "The folder that holds the model files: htdemucs-core.onnx (separates the singing from the music), w2v.onnx and w2v.json (reads the singing); or, for the music-lyrics model, its ONNX file and vocab.json.", status.models, (folder) => void save({ models: folder })),
-      folderRow("ONNX Runtime", "The folder that holds onnxruntime.dll (and, for a graphics card, its provider files).", folderOf(status.runtime), (folder) => void save({ runtime: `${folder}\\onnxruntime.dll` })),
+      folderRow(
+        "ONNX Runtime",
+        `The folder that holds ${status.runtime_filename ?? "onnxruntime.dll"} (and, for a graphics card, its provider files).`,
+        folderOf(status.runtime),
+        (folder) => {
+          const dllName = status.runtime_filename ?? "onnxruntime.dll";
+          const sep = dllName.endsWith(".dll") ? "\\" : "/";
+          void save({ runtime: `${folder.replace(/[\\/]+$/, "")}${sep}${dllName}` });
+        },
+      ),
       folderRow("CUDA libraries (NVIDIA graphics cards only)", "A folder with the CUDA and cuDNN libraries when they are not beside ONNX Runtime. Leave it alone for the processor or DirectML.", status.library_folders[0] ?? "", (folder) => void save({ library_folders: [folder] })),
       readerModel(),
       folderRow(

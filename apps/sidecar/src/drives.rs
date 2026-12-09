@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-pub const COMMANDS: [&str; 146] = [
+pub const COMMANDS: [&str; 147] = [
     "list_lyrics_instrumental",
     "mark_lyrics_instrumental",
     "unmark_lyrics_instrumental",
@@ -47,6 +47,7 @@ pub const COMMANDS: [&str; 146] = [
     "dismiss_mb_ids",
     "undo_artist_rename",
     "lyric_ai_status",
+    "lyric_ai_models",
     "lyric_ai_configure",
     "lyric_ai_analyse",
     "lyric_ai_judge",
@@ -636,6 +637,7 @@ impl Drives {
                 }))
             }
             "lyric_ai_status" => Ok(self.lyric_ai.status()),
+            "lyric_ai_models" => Ok(self.lyric_ai.models()),
             "lyric_ai_configure" => self
                 .lyric_ai
                 .configure(args)

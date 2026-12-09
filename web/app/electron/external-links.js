@@ -3,7 +3,7 @@
 
 // discogs.com: the "Data provided by Discogs" link its API terms require beside its data (ADR 0009).
 // Also the pages for supporting the services the program leans on (Settings > About, owner 2026-11-25): their own sites only.
-const ALLOWED_HOSTS = new Set(["acoustid.org", "gnudb.org", "musicbrainz.org", "lrclib.net", "discogs.com", "metabrainz.org", "archive.org", "donate.wikimedia.org", "jellyfin.org"]);
+const ALLOWED_HOSTS = new Set(["acoustid.org", "gnudb.org", "musicbrainz.org", "lrclib.net", "discogs.com", "metabrainz.org", "archive.org", "donate.wikimedia.org", "jellyfin.org", "huggingface.co"]);
 
 function isAllowedExternal(address) {
   let url;

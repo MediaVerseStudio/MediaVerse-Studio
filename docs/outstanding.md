@@ -1,8 +1,6 @@
-# Outstanding tests and roadmap (kept by Claude; last updated 2026-11-26)
+# Outstanding manual tests (historical checklist; updated 2026-11-26, indexed 2026-12-08)
 
-The owner asked for this list to be shown whenever they return to the project. Update it at the end of every session
-(`docs/next-steps.md` has the narrative of where each session stopped; `docs/decision-log.md` has the decisions). **The plan (roadmap, testing plan, going public) is `docs/roadmap.md`;
-this file is the detailed list of what to try by hand.** Everything below dated up to 2026-11-18 is installed on the PC (build `b4ac54f`) unless a line says otherwise. Page names on Review > Lyrics changed on 2026-11-18 (D138): "Missing", "To review" and "Instrumental" are now **General review** and **Suspected instrumental**.
+This file records detailed manual test items from earlier sessions (`docs/next-steps.md` is the session diary; `docs/decision-log.md` records decisions). **The active priorities and roadmap (updated 2026-12-08, D227) live in [`docs/roadmap.md`](roadmap.md);** treat items below as historical manual-test notes until re-verified. Everything below dated up to 2026-11-18 was installed on the PC (build `b4ac54f`) unless noted otherwise. Page names on Review > Lyrics changed on 2026-11-18 (D138): "Missing", "To review" and "Instrumental" are now **General review** and **Suspected instrumental**.
 
 ## State at the 0.9.0 beta (2026-11-25)
 

@@ -35,7 +35,7 @@ export type PlayerState = {
 export type Insets = { top: number; bottom: number; left: number; right: number };
 
 export type FromApp =
-  | { type: "hello"; permission: boolean; version: string; insets?: Insets }
+  | { type: "hello"; permission: boolean; localNetwork?: boolean; version: string; insets?: Insets }
   | { type: "library"; tracks: PhoneTrack[] }
   | { type: "libraryChanged" }
   | { type: "permission"; granted: boolean }
@@ -44,7 +44,7 @@ export type FromApp =
   | { type: "favorites"; ids: string[] }
   | ({ type: "share" } & ShareStatus)
   | { type: "shareRefused" }
-  | { type: "tvs"; tvs: Tv[] }
+  | { type: "tvs"; tvs: Tv[]; localNetwork?: boolean }
   | { type: "stats"; stats: PlayStats }
   | { type: "lyrics"; id: string; lyrics: TrackLyrics }
   /** The answer to a `http` request: the status (-1 no answer, -2 refused) and the body text. */
@@ -63,6 +63,7 @@ export type FromApp =
   | { type: "moveProgress"; id: string; done: number; total: number }
   | { type: "movedToRoot"; id: string; moved: number; failed: number; needPermission: string[] }
   | { type: "eq"; eq: EqState }
+  | { type: "spectrum"; bands: number[] }
   | ({ type: "state" } & PlayerState);
 
 /** A TV playing from the phone that takes commands, with what it last said it plays. */
@@ -96,6 +97,9 @@ export type ShareStatus = {
 export type ToApp =
   | { type: "hello" }
   | { type: "askPermission" }
+  | { type: "askLocalNetwork" }
+  | { type: "openAppSettings" }
+  | { type: "playlists"; playlists: unknown[] }
   | { type: "library"; reload?: boolean }
   | { type: "favorites" }
   | { type: "favorite"; id: string; on: boolean }
@@ -107,7 +111,8 @@ export type ToApp =
   | { type: "stats" }
   /** The profile now in use (D213): favorites, play counts and the queue are its own. `adopted` took over what the phone had before. */
   | { type: "profile"; name: string; adopted: string }
-  | { type: "lyrics"; id: string }
+  | { type: "lyrics"; id: string; online?: boolean }
+  | { type: "visualizer"; active: boolean }
   | { type: "http"; id: string; method?: string; url: string; headers?: Record<string, string>; body?: string; timeout?: number }
   | { type: "network" }
   /** Fetch one song into the Music folder as `path` ("Artist/Album/01 - Song.mp3"), replacing the phone copy `replace` (its id) when there is one. */
@@ -262,8 +267,11 @@ function standIn(onMessage: (message: FromApp) => void): Bridge {
         break;
       }
       case "hello":
-        setTimeout(() => onMessage({ type: "hello", permission: true, version: "browser" }), 0);
+        setTimeout(() => onMessage({ type: "hello", permission: true, localNetwork: true, version: "browser" }), 0);
         emit();
+        break;
+      case "askLocalNetwork":
+        setTimeout(() => onMessage({ type: "tvs", tvs: [], localNetwork: true }), 0);
         break;
       case "library":
         setTimeout(() => onMessage({ type: "library", tracks }), 50);

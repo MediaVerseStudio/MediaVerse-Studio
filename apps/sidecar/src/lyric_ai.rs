@@ -112,8 +112,15 @@ pub fn load_config(data_dir: &Path) -> Config {
             .map_or(default, PathBuf::from)
     };
     let home = data_dir.join("lyric-ai");
+    let runtime_filename = if cfg!(windows) {
+        "onnxruntime.dll"
+    } else if cfg!(target_os = "macos") {
+        "libonnxruntime.dylib"
+    } else {
+        "libonnxruntime.so"
+    };
     Config {
-        runtime: folder("runtime", home.join("runtime").join("onnxruntime.dll")),
+        runtime: folder("runtime", home.join("runtime").join(runtime_filename)),
         models: folder("models", home.join("models")),
         library_folders: saved["library_folders"]
             .as_array()
@@ -270,6 +277,102 @@ impl LyricAi {
             "whisper_ready": whisper_files(&config.whisper_dir()).is_ok(),
             "whisper_missing": whisper_files(&config.whisper_dir()).err().unwrap_or_default(),
             "library_folders": config.library_folders.iter().map(|f| f.display().to_string()).collect::<Vec<_>>(),
+        })
+    }
+
+    /// `lyric_ai_models`: ranked list of known AI models (see `docs/lyric-models.md`) with local install state.
+    pub fn models(&self) -> Value {
+        let config = load_config(&self.data_dir);
+        let music_file = &config.music_onnx;
+        let music_vocab = &config.music_vocab;
+        let has_model_file = |dir: &Path, name: &str| dir.join(name).is_file();
+        let whisper_ok = whisper_files(&config.whisper_dir()).is_ok();
+        let w2v_ok = ["htdemucs-core.onnx", "w2v.onnx", "w2v.json"]
+            .iter()
+            .all(|f| has_model_file(&config.models, f));
+        let music_ok = has_model_file(&config.models, music_file)
+            && has_model_file(&config.models, music_vocab);
+        let runtime_filename = if cfg!(windows) {
+            "onnxruntime.dll"
+        } else if cfg!(target_os = "macos") {
+            "libonnxruntime.dylib"
+        } else {
+            "libonnxruntime.so"
+        };
+        json!({
+            "models_dir": config.models.display().to_string(),
+            "whisper_dir": config.whisper_dir().display().to_string(),
+            "runtime": config.runtime.display().to_string(),
+            "runtime_ok": config.runtime.is_file(),
+            "runtime_filename": runtime_filename,
+            "active_reader": config.reader_model,
+            "catalog": [
+                {
+                    "id": "w2v-bert-2.0-music-lyrics",
+                    "rank": 1,
+                    "name": "mrfakename/w2v-bert-2.0-music-lyrics-ctc",
+                    "export_repo": "redbaty/ytm-lyrics-aligner",
+                    "role": "Reader (matching and timing)",
+                    "licence": "MIT",
+                    "size_mb": 1100,
+                    "installed": music_ok,
+                    "selected": config.reader_model == "music",
+                    "reader_model": "music",
+                    "files": [music_file, music_vocab],
+                    "source_url": "https://huggingface.co/redbaty/ytm-lyrics-aligner",
+                    "benchmark": { "identity": "40/40", "timing_05s": "85.0%", "lines_5_10": "28% / 79%", "speed": "125x" },
+                    "notes": "Recommended default reader on the full mix without separating vocals."
+                },
+                {
+                    "id": "whisper-large-v3-turbo",
+                    "rank": 2,
+                    "name": "Whisper large-v3-turbo (ONNX fp16)",
+                    "export_repo": "onnx-community/whisper-large-v3-turbo",
+                    "role": "Transcriber (drafts for Review)",
+                    "licence": "MIT",
+                    "size_mb": 1610,
+                    "installed": whisper_ok,
+                    "selected": false,
+                    "reader_model": null,
+                    "files": ["encoder_model_fp16.onnx", "decoder_model_merged_fp16.onnx", "vocab.json", "generation_config.json"],
+                    "source_url": "https://huggingface.co/onnx-community/whisper-large-v3-turbo",
+                    "benchmark": { "identity": "n/a", "timing_05s": "n/a", "lines_5_10": "n/a", "speed": "110x" },
+                    "notes": "Writes draft lyrics from audio when no source has lyrics yet."
+                },
+                {
+                    "id": "wav2vec2-htdemucs",
+                    "rank": 3,
+                    "name": "wav2vec2 large 960h + htdemucs",
+                    "export_repo": "local bundle",
+                    "role": "Speech reader + vocal separator",
+                    "licence": "MIT",
+                    "size_mb": 1200,
+                    "installed": w2v_ok,
+                    "selected": config.reader_model == "wav2vec2",
+                    "reader_model": "wav2vec2",
+                    "files": ["htdemucs-core.onnx", "w2v.onnx", "w2v.json"],
+                    "source_url": "https://huggingface.co/docs/transformers/model_doc/wav2vec2",
+                    "benchmark": { "identity": "39/40", "timing_05s": "83.1%", "lines_5_10": "30% / 56%", "speed": "350x" },
+                    "notes": "Legacy speech-trained reader running on separated vocals."
+                },
+                {
+                    "id": "sylla-600m-v1",
+                    "rank": 4,
+                    "name": "radiant-lyrics/sylla-600m-v1",
+                    "export_repo": "radiant-lyrics/sylla-600m-v1",
+                    "role": "Line-hint reader (optional separate download)",
+                    "licence": "GPL-3.0",
+                    "restricted_notice": "GPL-3.0 weights licensed separately; review licence terms before downloading manually.",
+                    "size_mb": 2300,
+                    "installed": false,
+                    "selected": false,
+                    "reader_model": null,
+                    "files": ["sylla-600m-v1 ONNX export (pending)"],
+                    "source_url": "https://huggingface.co/radiant-lyrics/sylla-600m-v1",
+                    "benchmark": { "identity": "39/40", "timing_05s": "83.0%", "lines_5_10": "79% / 96%", "speed": "~125x" },
+                    "notes": "Highest score at detecting mistyped or swapped lines on commercial tracks."
+                }
+            ]
         })
     }
 

@@ -15,8 +15,8 @@ android {
         // Android 11: MediaStore gives genres, album artists and disc numbers directly.
         minSdk = 30
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.9.2"
+        versionCode = 5
+        versionName = "0.9.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -36,7 +36,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
         }
     }

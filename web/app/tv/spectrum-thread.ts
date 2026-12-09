@@ -32,12 +32,12 @@ function startWorker(): Worker | null {
   return worker;
 }
 
-export const analyseInBackground: Analyser = (channels, sampleRate, signal) => {
+export const analyseInBackground: Analyser = (channels, sampleRate, signal, options) => {
   const thread = startWorker();
-  if (!thread) return analyseOnPage(channels, sampleRate, signal);
+  if (!thread) return analyseOnPage(channels, sampleRate, signal, options);
   const id = nextId++;
   return new Promise<Spectrum | null>((resolve) => {
     waiting.set(id, (spectrum) => resolve(signal.stopped ? null : spectrum));
-    thread.postMessage({ id, channels, sampleRate }, channels.map((channel) => channel.buffer));
+    thread.postMessage({ id, channels, sampleRate, options }, channels.map((channel) => channel.buffer));
   });
 };

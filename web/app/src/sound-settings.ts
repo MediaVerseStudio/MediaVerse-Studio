@@ -58,14 +58,14 @@ function renderLevelWrite(root: HTMLElement): void {
     el(
       "p",
       "field-hint",
-      "The levelling above is heard in this program. To hear it on the phone, the TVs and through Jellyfin too, it can be written into your music files as ReplayGain tags, the standard way players are told how much to turn a song up. Only the songs of albums that are turned up get tags; nothing is turned down; the sound itself is not touched. Each file's tags from before are saved first, so one button puts every file back exactly as it was. The tags are the ordinary ones (REPLAYGAIN_TRACK_GAIN, REPLAYGAIN_TRACK_PEAK, REPLAYGAIN_ALBUM_GAIN, REPLAYGAIN_ALBUM_PEAK), so foobar2000, Mp3tag and similar programs can read, change or remove them too, even without this program's list. The levelling measured here always comes from the sound, never from these tags. Afterwards ask Jellyfin to rescan the library. Writing takes a while on a network drive and can be stopped and carried on; pressing the button again later only writes what is new.",
+      "The levelling above is heard in this program. To hear it on the phone, the TVs and through Jellyfin too, it can be written into your music files as standard ReplayGain 2.0 (-18 LUFS) tags so every compliant player turns loud albums down and quiet albums up without clipping; the audio itself is not touched. Each file's tags from before are saved first, so one button puts every file back exactly as it was. The tags are the ordinary ones (REPLAYGAIN_TRACK_GAIN, REPLAYGAIN_TRACK_PEAK, REPLAYGAIN_ALBUM_GAIN, REPLAYGAIN_ALBUM_PEAK), so foobar2000, Mp3tag and similar programs can read, change or remove them too, even without this program's list. The levelling measured here always comes from the sound, never from these tags. Afterwards ask Jellyfin to rescan the library. Writing takes a while on a network drive and can be stopped and carried on; pressing the button again later only writes what is new.",
     ),
   );
   const status = el("p", "field-hint");
   // Which albums: everything (the default), the first few that still need tags, or one chosen album.
   const scope = el("select");
   scope.setAttribute("aria-label", "Which albums to write");
-  for (const [value, label] of [["all", "All albums that are turned up"], ["first", "Only the next few albums"], ["one", "One album I choose"]] as const) scope.append(new Option(label, value));
+  for (const [value, label] of [["all", "All levelled albums"], ["first", "Only the next few albums"], ["one", "One album I choose"]] as const) scope.append(new Option(label, value));
   const count = el("input");
   count.type = "number";
   count.min = "1";
@@ -115,7 +115,7 @@ function renderLevelWrite(root: HTMLElement): void {
   const scopeText = (): string => {
     if (scope.value === "first") return `the next ${Math.max(1, Math.floor(Number(count.value)) || 1)} albums that still need it`;
     if (scope.value === "one") return `the album "${albumPick.selectedOptions[0]?.textContent ?? ""}"`;
-    return "every album that is turned up";
+    return "every levelled album";
   };
 
   async function refresh(): Promise<void> {
@@ -123,14 +123,15 @@ function renderLevelWrite(root: HTMLElement): void {
       const listed = await invoke<{ albums: LevelAlbum[] }>("levelling_tags_albums");
       albums = listed.albums;
       const chosen = albumPick.value;
-      albumPick.replaceChildren(...albums.map((a) => new Option(`${a.name} (${a.songs} songs, +${a.boost_db.toFixed(1)} dB${a.written ? ", written" : ""})`, a.folder)));
+      const fmtDb = (db: number): string => `${db >= 0 ? "+" : ""}${db.toFixed(1)} dB`;
+      albumPick.replaceChildren(...albums.map((a) => new Option(`${a.name} (${a.songs} songs, ${fmtDb(a.boost_db)}${a.written ? ", written" : ""})`, a.folder)));
       if (chosen && albums.some((a) => a.folder === chosen)) albumPick.value = chosen;
       preview = await invoke<LevelPreview>("levelling_tags_preview");
       status.textContent = preview.songs
-        ? `${preview.songs.toLocaleString("en-US")} songs on ${preview.albums.toLocaleString("en-US")} albums are turned up (by up to ${preview.largest_boost_db.toFixed(1)} dB). ${preview.written ? `${preview.written.toLocaleString("en-US")} songs already carry levelling written by this program.` : "None carries it yet."}`
+        ? `${preview.songs.toLocaleString("en-US")} songs on ${preview.albums.toLocaleString("en-US")} albums will be levelled (by up to ${preview.largest_boost_db.toFixed(1)} dB). ${preview.written ? `${preview.written.toLocaleString("en-US")} songs already carry levelling written by this program.` : "None carries it yet."}`
         : preview.written
-          ? `No album needs turning up at the moment. ${preview.written.toLocaleString("en-US")} songs still carry levelling written earlier.`
-          : "Nothing is measured yet, or no album needs turning up. Measure your library first.";
+          ? `No album needs levelling at the moment. ${preview.written.toLocaleString("en-US")} songs still carry levelling written earlier.`
+          : "Nothing is measured yet, or no album needs levelling. Measure your library first.";
       write.disabled = !preview.songs;
       scopeRow.hidden = !preview.songs;
       undo.hidden = !preview.written;
@@ -306,7 +307,7 @@ export function renderSoundSettings(root: HTMLElement): void {
     el(
       "p",
       "field-hint",
-      "Songs from different albums and eras play at very different volumes. Levelling measures every song once and plays each album at the same overall loudness. It looks at the whole album (songs ripped together), not each song alone, so a soft acoustic song is not turned up to match a loud one. Quiet albums, older recordings above all, are brought up toward the level of a modern recording, but never so far that their loudest passages become too loud. Nothing is ever turned down: an album that is already loud plays exactly as it was ripped. Nothing is written to your music files unless you choose to below.",
+      "Songs from different albums and eras play at very different volumes. Levelling measures every song once and targets ReplayGain 2.0 (-18 LUFS) by whole album (songs ripped together), so a soft acoustic song keeps its balance beside a loud one. Loud modern albums are turned down to leave clean headroom, and quiet older albums are lifted safely without clipping. Nothing is written to your music files unless you choose to below.",
     ),
   );
   const status = el("p", "field-hint");

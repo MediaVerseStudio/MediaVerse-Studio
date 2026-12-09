@@ -5,17 +5,25 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.TeeAudioProcessor
+import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
-import androidx.media3.session.CommandButton
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
@@ -32,18 +40,57 @@ import java.util.concurrent.Executors
  */
 class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
+    private var sessionActivityIntent: PendingIntent? = null
     private val worker = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
     private val saver = android.os.Handler(android.os.Looper.getMainLooper())
 
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this)
+        val renderers = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): AudioSink = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setAudioProcessors(arrayOf(TeeAudioProcessor(SpectrumTap)))
+                .build()
+        }
+        val player = ExoPlayer.Builder(this, renderers)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_PLAYING, true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        session = MediaLibrarySession.Builder(this, player, Callback()).setSessionActivity(open).setMediaButtonPreferences(buttons(player)).setCustomLayout(buttons(player)).build()
+        sessionActivityIntent = open
+        val notificationDelegate = DefaultMediaNotificationProvider(this)
+        setMediaNotificationProvider(object : MediaNotification.Provider {
+            override fun createNotification(
+                mediaSession: MediaSession,
+                customLayout: ImmutableList<CommandButton>,
+                actionFactory: MediaNotification.ActionFactory,
+                onNotificationChangedCallback: MediaNotification.Provider.Callback,
+            ): MediaNotification {
+                val wrapped = MediaNotification.Provider.Callback { updated ->
+                    updated.notification.contentIntent = open
+                    onNotificationChangedCallback.onNotificationChanged(updated)
+                }
+                val built = notificationDelegate.createNotification(mediaSession, customLayout, actionFactory, wrapped)
+                built.notification.contentIntent = open
+                return built
+            }
+
+            override fun handleCustomCommand(mediaSession: MediaSession, action: String, extras: Bundle): Boolean =
+                notificationDelegate.handleCustomCommand(mediaSession, action, extras)
+
+            override fun getNotificationChannelInfo(): MediaNotification.Provider.NotificationChannelInfo =
+                notificationDelegate.getNotificationChannelInfo()
+        })
+        // Do not set a global sessionActivity on the session so Android Auto uses its own car screen rather than
+        // reporting "opened on phone"; non-Auto controllers receive `open` in Callback.onConnect.
+        session = MediaLibrarySession.Builder(this, player, Callback()).setMediaButtonPreferences(buttons(player)).setCustomLayout(buttons(player)).build()
         SleepTimer.player = player
         OutputEq.attach(this, player)
         refresh = { android.os.Handler(mainLooper).post { refreshButtons() } }
@@ -60,7 +107,13 @@ class PlaybackService : MediaLibraryService() {
                 if (state == Player.STATE_ENDED) player.currentMediaItem?.let { countPlayed(it.mediaId, player.duration.coerceAtLeast(0)) }
             }
 
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { SleepTimer.songChanged() }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                SleepTimer.songChanged()
+                applyReplayGain(mediaItem)
+                if (mediaItem != null) {
+                    session?.connectedControllers?.forEach { controller -> grantArt(controller.packageName, listOf(mediaItem)) }
+                }
+            }
 
             override fun onEvents(player: Player, events: Player.Events) {
                 if (events.containsAny(Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) refreshButtons()
@@ -89,6 +142,7 @@ class PlaybackService : MediaLibraryService() {
                     player.shuffleModeEnabled = restored.shuffle
                     player.repeatMode = restored.repeat
                     player.prepare()
+                    applyReplayGain(player.currentMediaItem)
                 }
             }
         }
@@ -102,6 +156,28 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun currentId(player: Player): Long? = player.currentMediaItem?.mediaId?.let { Browse.idOf(it) }
+
+    private fun grantArt(targetPackage: String, items: Iterable<MediaItem>) {
+        if (targetPackage.isBlank() || targetPackage == packageName) return
+        for (item in items) {
+            val uri = item.mediaMetadata.artworkUri ?: continue
+            if (uri.authority != ArtProvider.AUTHORITY) continue
+            runCatching { grantUriPermission(targetPackage, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+    }
+
+    private fun applyReplayGain(mediaItem: MediaItem?) {
+        val id = mediaItem?.mediaId?.let { Browse.idOf(it) }
+        OutputEq.setTrackGain(0f)
+        if (id == null) return
+        worker.submit {
+            val track = Library.get(this).byId[id]
+            val gain = if (track != null) ReplayGain.readGainDb(this, track) else 0f
+            saver.post {
+                if (currentId(session?.player ?: return@post) == id) OutputEq.setTrackGain(gain)
+            }
+        }
+    }
 
     private fun countPlayed(mediaId: String, positionMs: Long) {
         val id = Browse.idOf(mediaId) ?: return
@@ -149,12 +225,15 @@ class PlaybackService : MediaLibraryService() {
         stopSelf()
     }
 
+    @OptIn(UnstableApi::class)
     override fun onDestroy() {
+        SpectrumTap.active = false
         saver.removeCallbacksAndMessages(null)
         refresh = null
         SleepTimer.cancel()
         SleepTimer.player = null
         OutputEq.detach()
+        ShareServer.stop()
         session?.run {
             Resume.save(this@PlaybackService, player)
             player.release()
@@ -175,12 +254,18 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private inner class Callback : MediaLibrarySession.Callback {
-        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
-            MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            val isAuto = session.isAutoCompanionController(controller) ||
+                session.isAutomotiveController(controller) ||
+                controller.packageName == "com.google.android.projection.gearhead"
+            val builder = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(SHUFFLE).add(REPEAT).add(FAVORITE).build())
                 .setMediaButtonPreferences(buttons(session.player))
                 .setCustomLayout(buttons(session.player))
-                .build()
+            if (!isAuto) sessionActivityIntent?.let { builder.setSessionActivity(it) }
+            session.player.currentMediaItem?.let { grantArt(controller.packageName, listOf(it)) }
+            return builder.build()
+        }
 
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
             val player = session.player
@@ -210,17 +295,23 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
             worker.submit<LibraryResult<ImmutableList<MediaItem>>> {
+                if (page < 0 || pageSize <= 0) return@submit LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
                 val children = Browse.children(this@PlaybackService, Library.get(this@PlaybackService), parentId)
                     ?: return@submit LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
                 val from = (page.toLong() * pageSize).coerceAtMost(children.size.toLong()).toInt()
                 val to = (from.toLong() + pageSize).coerceAtMost(children.size.toLong()).toInt()
-                LibraryResult.ofItemList(ImmutableList.copyOf(children.subList(from, to)), params)
+                val slice = children.subList(from, to)
+                grantArt(browser.packageName, slice)
+                LibraryResult.ofItemList(ImmutableList.copyOf(slice), params)
             }
 
         override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> =
             worker.submit<LibraryResult<MediaItem>> {
                 val item = Browse.item(this@PlaybackService, Library.get(this@PlaybackService), mediaId)
-                if (item != null) LibraryResult.ofItem(item, null) else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                if (item != null) {
+                    grantArt(browser.packageName, listOf(item))
+                    LibraryResult.ofItem(item, null)
+                } else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
             }
 
         override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> {
@@ -233,10 +324,13 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onGetSearchResult(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
             worker.submit<LibraryResult<ImmutableList<MediaItem>>> {
+                if (page < 0 || pageSize <= 0) return@submit LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
                 val found = Library.get(this@PlaybackService).search(query)
-                val from = (page * pageSize).coerceAtMost(found.size)
-                val to = (from + pageSize).coerceAtMost(found.size)
-                LibraryResult.ofItemList(ImmutableList.copyOf(found.subList(from, to).map { Browse.playable(this@PlaybackService, it, "search", query) }), params)
+                val from = (page.toLong() * pageSize).coerceAtMost(found.size.toLong()).toInt()
+                val to = (from.toLong() + pageSize).coerceAtMost(found.size.toLong()).toInt()
+                val slice = found.subList(from, to).map { Browse.playable(this@PlaybackService, it, "search", query) }
+                grantArt(browser.packageName, slice)
+                LibraryResult.ofItemList(ImmutableList.copyOf(slice), params)
             }
 
         /** Items arrive as IDs only (from this app's screen, the car, or a voice request): make them playable. */
@@ -279,14 +373,13 @@ class PlaybackService : MediaLibraryService() {
             val result = com.google.common.util.concurrent.SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
             worker.submit {
                 try {
-                    val (what, tracks) = Browse.action(Library.get(this@PlaybackService), mediaId) ?: throw IllegalArgumentException("Unknown choice")
+                    val (what, tracks) = Browse.action(this@PlaybackService, Library.get(this@PlaybackService), mediaId) ?: throw IllegalArgumentException("Unknown choice")
                     val items = tracks.map { Browse.playable(this@PlaybackService, it) }
                     android.os.Handler(mainLooper).post {
                         try {
                             when {
                                 what == "add" && player.mediaItemCount > 0 -> {
-                                    player.addMediaItems(items)
-                                    val queue = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+                                    val queue = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) } + items
                                     result.set(MediaSession.MediaItemsWithStartPosition(queue, player.currentMediaItemIndex, player.currentPosition))
                                 }
                                 what == "shuffle" -> result.set(MediaSession.MediaItemsWithStartPosition(items.shuffled(), 0, 0))
@@ -342,7 +435,7 @@ object Browse {
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(track.title)
-                    .setArtist(listOfNotNull(track.artist, track.album).distinct().joinToString(" · ").ifEmpty { null })
+                    .setArtist(track.artist ?: track.albumArtist)
                     .setAlbumTitle(track.album)
                     .setAlbumArtist(track.albumArtist)
                     .setGenre(track.genre)
@@ -378,9 +471,34 @@ object Browse {
             "genres" -> library.genres.map { genre ->
                 folder("genre:${enc(genre.key)}", genre.name, "${genre.albums.size} album${if (genre.albums.size == 1) "" else "s"}", ArtProvider.uri(genre.tracks.first().id, 320), grid(), MediaMetadata.MEDIA_TYPE_GENRE)
             }
-            // Android Auto shows at most four tabs, so Favorites sits at the top of Songs.
-            "songs" -> listOf(shuffleAll(context, library), folder("favorites", "Favorites", "${favoriteSongs(context, library).size} songs", type = MediaMetadata.MEDIA_TYPE_PLAYLIST)) + library.songs.map { playable(context, it, "songs") }
-            "favorites" -> favoriteSongs(context, library).map { playable(context, it, "favorites") }
+            // Android Auto shows at most four tabs, so Favorites and Playlists sit at the top of Songs.
+            "songs" -> if (library.songs.isEmpty()) emptyList() else listOf(
+                shuffleAll(context, library),
+                folder("favorites", "Favorites", "${favoriteSongs(context, library).size} songs", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
+                folder("playlists", "Playlists", "${Playlists.SmartKind.entries.size + Playlists.all(context).size} lists", type = MediaMetadata.MEDIA_TYPE_PLAYLIST),
+            ) + library.songs.map { playable(context, it, "songs") }
+            "favorites" -> favoriteSongs(context, library).let { songs ->
+                if (songs.isEmpty()) emptyList() else actions("favorites", "all", songs.size) + songs.map { playable(context, it, "favorites") }
+            }
+            "playlists" -> {
+                val smart = Playlists.SmartKind.entries.map { kind ->
+                    val count = Playlists.smartTracks(context, library, kind.id)?.size ?: 0
+                    folder("smart:${enc(kind.id)}", kind.title, "$count songs", type = MediaMetadata.MEDIA_TYPE_PLAYLIST)
+                }
+                val user = Playlists.all(context).map { p ->
+                    val songs = Playlists.resolve(p, library)
+                    val art = songs.firstOrNull()?.let { ArtProvider.uri(it.id, 320) }
+                    folder("playlist:${enc(p.id)}", p.name, "${songs.size} songs", art, type = MediaMetadata.MEDIA_TYPE_PLAYLIST)
+                }
+                smart + user
+            }
+            "playlist" -> key?.let { id -> Playlists.byId(context, id) }?.let { p ->
+                val songs = Playlists.resolve(p, library)
+                if (songs.isEmpty()) emptyList() else actions("playlist", key, songs.size) + songs.map { playable(context, it, "playlist", key) }
+            }
+            "smart" -> key?.let { id -> Playlists.smartTracks(context, library, id) }?.let { songs ->
+                if (songs.isEmpty()) emptyList() else actions("smart", key, songs.size) + songs.map { playable(context, it, "smart", key) }
+            }
             "artist" -> library.artistsByKey[key]?.let { actions("artist", key!!, it.tracks.size) + it.albums.map(::albumItem) }
             "album" -> library.albumsByKey[key]?.let { actions("album", key!!, it.tracks.size) + it.tracks.map { t -> playable(context, t, "album", key) } }
             "genre" -> library.genresByKey[key]?.let { actions("genre", key!!, it.tracks.size) + it.albums.map(::albumItem) }
@@ -406,7 +524,7 @@ object Browse {
         }
 
     /** A queue choice from [actions]: what to do ("play", "shuffle", "add") and the songs it covers. */
-    fun action(library: Library, mediaId: String): Pair<String, List<Track>>? {
+    fun action(context: Context, library: Library, mediaId: String): Pair<String, List<Track>>? {
         if (!mediaId.startsWith("act:")) return null
         val parts = mediaId.split(':')
         if (parts.size != 4) return null
@@ -415,6 +533,9 @@ object Browse {
             "album" -> library.albumsByKey[key]?.tracks
             "artist" -> library.artistsByKey[key]?.tracks
             "genre" -> library.genresByKey[key]?.tracks
+            "favorites" -> favoriteSongs(context, library)
+            "playlist" -> Playlists.byId(context, key)?.let { Playlists.resolve(it, library) }
+            "smart" -> Playlists.smartTracks(context, library, key)
             else -> null
         } ?: return null
         return parts[1] to tracks
@@ -448,6 +569,9 @@ object Browse {
                 if (parts.size == 4) children(context, library, "${parts[2]}:${parts[3]}")?.firstOrNull { it.mediaId == mediaId } else null
             }
             "favorites" -> folder("favorites", "Favorites", type = MediaMetadata.MEDIA_TYPE_PLAYLIST)
+            "playlists" -> folder("playlists", "Playlists", type = MediaMetadata.MEDIA_TYPE_PLAYLIST)
+            "playlist" -> key?.let { Playlists.byId(context, it) }?.let { folder(mediaId, it.name, type = MediaMetadata.MEDIA_TYPE_PLAYLIST) }
+            "smart" -> Playlists.SmartKind.entries.firstOrNull { it.id == key }?.let { folder(mediaId, it.title, type = MediaMetadata.MEDIA_TYPE_PLAYLIST) }
             ROOT, "artists", "albums", "genres", "songs" ->children(context, library, ROOT)?.firstOrNull { it.mediaId == mediaId } ?: folder(ROOT, context.getString(R.string.app_name))
             "album" -> library.albumsByKey[key]?.let(::albumItem)
             "artist" -> library.artistsByKey[key]?.let { folder(mediaId, it.name, type = MediaMetadata.MEDIA_TYPE_ARTIST) }
@@ -485,6 +609,8 @@ object Browse {
             "genre" -> library.genresByKey[key]?.tracks
             "songs" -> library.songs
             "favorites" -> favoriteSongs(context, library)
+            "playlist" -> Playlists.byId(context, key)?.let { Playlists.resolve(it, library) }
+            "smart" -> Playlists.smartTracks(context, library, key)
             "search" -> library.search(key)
             else -> null
         } ?: return null

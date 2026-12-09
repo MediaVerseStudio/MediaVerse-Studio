@@ -173,7 +173,7 @@ img.no-art { visibility: hidden; }
 #np-tv.is-on { color: var(--accent); }
 .on-tv { color: var(--accent); font-weight: 600; }
 .np-art { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; }
-.np-cover { width: min(100%, 52vh); aspect-ratio: 1; object-fit: contain; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6); background: #15100c; }
+.np-cover { width: min(100%, 52vh); max-height: 100%; aspect-ratio: 1; object-fit: contain; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6); background: #15100c; }
 .np-vis { position: absolute; left: -20px; right: -20px; bottom: -6px; width: calc(100% + 40px); height: 22%; pointer-events: none; opacity: 0.9; mix-blend-mode: screen; }
 .np-info { display: flex; align-items: flex-start; gap: 8px; }
 .np-info-text { flex: 1; min-width: 0; display: grid; gap: 4px; }
@@ -211,7 +211,7 @@ img.no-art { visibility: hidden; }
 .np-lyrics.is-plain p { font-size: 18px; font-weight: 500; color: var(--ink); margin-bottom: 0; min-height: 1.3em; }
 .np-lyrics p.is-sung { color: rgba(242, 236, 230, 0.76); }
 .np-lyrics p.is-now { color: #fff; transform: scale(1.06); }
-.np-lyrics .np-lyrics-note { font-size: 15px; font-weight: 400; color: var(--ink-dim); padding: 0 12%; }
+.np-lyrics .np-lyrics-note { font-size: 15px; font-weight: 400; color: var(--ink-dim); padding: 0 12%; text-align: center; }
 .np-art.has-lyrics .np-cover, .np-art.has-lyrics .np-vis { visibility: hidden; }
 /* The cover behind the lyrics: faded, and darker at the top and bottom where the names and controls are. */
 .np-backart { display: none; position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
@@ -277,7 +277,7 @@ img.no-art { visibility: hidden; }
   .np-info, .np-time, .np-controls, .np-volume { grid-column: 2; }
   /* With lyrics they take the wider side and the whole height; the controls keep to a column on the right (owner,
      2026-11-26). */
-  .playing.has-lyrics .np { grid-template-columns: minmax(0, 1fr) minmax(0, 36%); column-gap: 16px; }
+  .playing.has-lyrics .np { grid-template-columns: minmax(0, 1fr) minmax(268px, 38%); column-gap: 16px; }
   .playing.has-lyrics .np-head { grid-column: 2; }
   .playing.has-lyrics .np-art { grid-row: 1 / -1; margin: 0; }
   .np-lyrics p { font-size: 21px; margin-bottom: 10px; }
@@ -325,6 +325,7 @@ img.no-art { visibility: hidden; }
 .pick-row .check.is-on { background: var(--accent); border-color: var(--accent); }
 .pick-list { margin-top: 4px; }
 button.secondary { background: rgba(255, 255, 255, 0.1); padding: 14px 22px; min-height: 48px; margin-left: 8px; }
+.empty button.secondary { margin-left: 0; }
 
 /* Who's listening? (D213): over everything else. */
 .who { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--bg, #0b0705); display: flex; }

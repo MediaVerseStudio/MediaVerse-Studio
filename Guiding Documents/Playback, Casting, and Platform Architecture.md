@@ -14,7 +14,7 @@ One shared web front end for library browsing and playback, running in Electron 
 4. **Linux** (roadmap goal, `docs/linux-plan.md`): the Electron shell and the Rust sidecar are portable; an AppImage first.
 5. **iOS**: low priority, after Android.
 
-**Distribution goals (owner):** the first public beta (0.9.0, 2026-11-25) is on GitHub with an unsigned Windows installer and an Android `.apk`; next come signed Windows installers (SignPath Foundation), then the Microsoft Store (MSIX), Google Play (after the closed test Google requires: at least 12 testers for 14 days) and Samsung's TV app store. The order and the beta plan are in `docs/beta-testing.md`; each store has its own review, so every platform is proven on real devices before it is listed as supported.
+**Distribution goals (updated 2026-12-08):** version `0.9.2` beta is published on GitHub with a Windows installer and Android `.apk`. The immediate distribution priority is resolving Google Play Store and Android Auto compliance blockers (`docs/roadmap.md`) to launch the Google Play Closed Test (`12+` testers for `14` days, or via an Organization account) so Android phones no longer require Developer Mode or sideloading. Next come signed Windows installers (SignPath Foundation), publishing the MediaVerse Google Cast receiver (`0E81A85C`), Samsung's TV app store, Microsoft Store (MSIX), Google TV, and Linux builds (`docs/beta-testing.md`). Each store has its own review, so every platform is proven on real devices before it is listed as supported.
 
 ## Windows desktop
 
@@ -27,6 +27,7 @@ One shared web front end for library browsing and playback, running in Electron 
 
 - Electron has no Android version, so Android has its own shell around the same web UI (a native app hosting Android WebView). Pin and test a minimum WebView version.
 - **Chosen (D57, `docs/android-app.md`):** a native Kotlin app with AndroidX Media3 for playback, the media session and Android Auto, hosting the web front end (`web/app/phone`) in a WebView. Android Auto draws media apps' screens itself from the browse tree and session; custom car screens are not possible for media apps.
+- **Play Store & audio-quality requirements (D227, 2026-12-08):** remove `READ_MEDIA_IMAGES` (use embedded art / `MediaStore.Audio` / user-chosen folders instead), scope `ArtProvider` (`exported="false"` + `grantUriPermissions="true"` or `MediaMetadata.artworkData`), address global cleartext / `TrustAllX509TrustManager` scanner flags, request `ACCESS_LOCAL_NETWORK` only on Cast/share intent rather than on startup, build signed `.aab` bundles with R8, fix `PlaybackService` Android Auto session/metadata/button issues, and add headroom/limiter protection (`DynamicsProcessing`) + active-route detection in `OutputEq` alongside `.lrc`/LRCLIB lyrics and native audio visualization (replacing full-file WebView decode).
 - The Rust core (library, tags, lyrics, metadata) is portable and should be reused; the sidecar's JSON-lines protocol or an in-process binding can carry it.
 - The Google Cast Web Sender SDK must not be assumed to work in Android WebView. If Cast is needed, use the official native Android Cast SDK through a platform bridge.
 - CD ripping is not part of the Android baseline.
@@ -50,8 +51,8 @@ Implement casting through provider adapters, not one generic "Chromium cast" ass
 ### Google Cast
 
 - Electron does not include Google's Cast sender, and Chrome-extension APIs or `navigator.presentation` workarounds are not used in the current implementation. **Changed (D80):** on Windows the project speaks the Cast protocol itself (as widely used open-source clients do) rather than through an SDK, because no official sender exists for Electron or Node. On Android, the current plan uses the official native Cast SDK. Alternatives may be evaluated against current platform documentation, security, compatibility and real-device tests.
-- Custom receiver: "MediaVerse Studio", App ID `0E81A85C`, page at `https://mediaverse.studio/cast/receiver.html` (registered 2026-11-06; unpublished until tested on the registered Den TV).
-- Confirm device discovery, session lifecycle, media formats and local-network permission behaviour in the shipped Windows and Android apps.
+- Custom receiver: "MediaVerse Studio", App ID `0E81A85C`, page at `https://mediaverse.studio/cast/receiver.html` (registered 2026-11-06; publishing this receiver is a priority so Chromecasts/Google TVs render lyrics and MediaVerse styling instead of falling back to Google's Default Media Receiver `CC1AD845`, and aligning `receiver.html` color extraction and plain-lyric stepping with the TV app).
+- Confirm device discovery, session lifecycle, media formats, Play Store Cast volume compliance (avoiding fixed initial volume overrides / 10% desktop steps that conflict with Google's Sender checklist), and local-network permission behaviour in the shipped Windows and Android apps.
 - A TV cannot read the sender's files directly; the library share serves them (above).
 - Test play, pause, seeking, track changes, artwork and metadata, and disconnect and reconnect on real receivers.
 
@@ -63,7 +64,11 @@ Implement casting through provider adapters, not one generic "Chromium cast" ass
 
 ## Playback architecture
 
-Built today (D20 to D28, D174): an HTML audio element plays library files, read **whole into memory** before they play and the next two songs ahead, so seeking and skipping never wait on a disk, a share or a server; a play queue with shuffle, repeat and remembered position; the player bar with its own controls (accent-coloured play button, accent progress bar, volume); the full-screen Now Playing view with a cover wall, queue and lyrics tabs. **Gapless playback, crossfade, a ten-band equalizer and album-wise volume levelling** (D180, D188) run through one continuous audio graph in which each song is a scheduled source; **exclusive (WASAPI) output** (D186) is an optional switch that sends FLAC, MP3 and WAV straight to the sound card and bypasses those effects (`docs/playback-engine-plan.md`).
+Built today (D20 to D28, D174): on Windows desktop, an HTML `<audio>` pair plays library files read whole into memory (up to 600 MB cache) through a Web Audio graph (gapless scheduling, crossfade, 10-band EQ, `AnalyserNode` visualizer, and volume levelling); optional **exclusive (WASAPI) output** (D186) sends FLAC, MP3, and WAV straight to the sound card via the Rust sidecar and currently bypasses EQ, volume levelling, crossfade, and the visualizer (`docs/playback-engine-plan.md`).
+
+**Known architectural gaps to resolve (D227, 2026-12-08):**
+- The Web Audio vs. WASAPI split forces a tradeoff between DSP/visuals and exclusive output, and neither Web Audio nor Android `OutputEq` currently applies pre-amp headroom or a peak limiter (creating clipping risk when EQ boosts combine with upward-only `-12 LUFS` levelling).
+- Long-term desktop direction (`docs/playback-engine-plan.md`): evaluate moving decoding, standard `-18 LUFS` ReplayGain + peak limiter, 10-band EQ, sample-exact MP3/FLAC gapless/crossfade, FFT telemetry, and shared/exclusive WASAPI output into a unified Rust audio engine (with an owner decision before replacing `<audio>`), while also consolidating fragmented JSON/`localStorage` state into SQLite + paginated IPC and evaluating a lightweight reactive UI framework for smoother desktop/phone interfaces.
 
 - Keep a common playback model (current track, queue, position, duration, transport state) separate from the local audio engine and future cast sessions.
 - Model local and remote playback as explicit output targets; never leave two playing by accident.

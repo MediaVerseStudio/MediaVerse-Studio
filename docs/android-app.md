@@ -1,12 +1,10 @@
 # The Android app (phone and Android Auto)
 
-Status: started 2026-11-04 (D57). Runs on an Android 17 emulator (Pixel 9 Pro profile); not yet on the owner's
-Pixel 11 Pro or in a car.
+Status: started 2026-11-04 (D57), actively used on the owner's Pixel 11 Pro and in Android Auto, and now under a Play Store readiness and audio-quality overhaul (`2026-12-08`, `D227`).
 
-**Newer owner report (2026-12-06):** Android Auto in the car occasionally sounds fuzzy or clips. This supersedes
-the old "not yet in a car" status above, but the cause and affected connection routes are not yet established.
-The playback-quality investigation and real-device comparison plan are in `docs/roadmap.md`, "Current
-investigation priorities".
+**Current focus (2026-12-08):**
+1. **Google Play Store & Android Auto submission:** resolve policy, packaging, and Auto UX blockers (`docs/roadmap.md`) so the app installs from Play without Developer Mode or Unknown Sources.
+2. **Android Auto audio quality:** investigate and fix occasional car fuzziness/clipping (`PlaybackService.kt` + `OutputEq.kt` headroom, `DynamicsProcessing` limiter, active-route detection, and real-device wired/wireless comparison).
 
 ## Goals (owner, 2026-11-04)
 
@@ -22,9 +20,7 @@ investigation priorities".
   Now Playing card in Android Auto's split view comes from the same session automatically. What we control: the
   lists (Artists, Albums, Genres, Songs), grid or list style, covers, titles, search and voice ("play AFI on
   MediaVerse"), and later custom buttons (shuffle, repeat, favourite).
-- **Samsung's 2025 TVs (Tizen) do not receive Google Cast.** "Cast to the TV" will therefore use our own TV app:
-  the phone offers its library over the home network the same way the PC does (the share API on port 47700,
-  `web/app/tv/api.ts`), and the TV app plays it, with the phone as the remote. Not built yet.
+- **Samsung 2025 TVs & Google Cast:** The owner's 2025 Samsung S95F TVs *do* answer Google Cast and DLNA (verified `2026-11-06`, see `Playback, Casting, and Platform Architecture.md`), alongside our own Tizen TV app (`D76`). Cast sender (`CastClient.kt`), DLNA (`Dlna.kt`), and the TV app share server (`ShareServer.kt`) are all active paths.
 - **Sideloaded apps in the car:** Android Auto lists only apps from Google Play unless *Unknown sources* is turned on
   in Android Auto's developer settings (Android Auto settings > tap the version ten times > menu > Developer
   settings > Unknown sources). Needed for the owner's car until the app is on Google Play.
@@ -89,13 +85,20 @@ the albums. Not yet tried from the real TVs. Next: the phone as the TV's remote 
   `tools\build-android.ps1 -Install`. Music: copy album folders into the phone's `Music` folder (File transfer
   over USB); Android indexes them by itself.
 
-## Next
+## Next (2026-12-08 Play Store & quality blockers)
 
-1. Try it on the Pixel 11 Pro and in the car (Desktop Head Unit first).
-2. Shuffle and repeat buttons in the notification and in Android Auto (Media3 media button preferences).
-3. Favourites and flags on the phone; lyrics (LRCLIB, as on the PC).
-4. Casting to the TV app: the share server is built (above); next, the phone as the remote ("play this on the TV").
-5. Releases: a signing key kept by the owner (never in the repository), then Google Play (internal testing first).
+1. **Google Play Store compliance (`docs/roadmap.md` Priority 1):**
+   - Remove `READ_MEDIA_IMAGES` from `AndroidManifest.xml` and `MainActivity.kt` (Google Play rejects audio players requesting photo permissions for folder covers); rely on embedded art / `MediaStore.Audio` / explicit user picks, and update `mediaverse.studio/privacy.html`.
+   - Switch `ArtProvider` from `exported="true"` (`tools:ignore="ExportedContentProvider"`) to `exported="false"` + `grantUriPermissions="true"` (or `MediaMetadata.artworkData`).
+   - Address security scanner flags in `network_security_config.xml` (global `cleartextTrafficPermitted="true"`) and `CastClient.kt` (empty `TrustAllX509TrustManager`).
+   - Request `ACCESS_LOCAL_NETWORK` only when Cast/sharing is enabled rather than on every `onStart()`, verify Play's `targetSdk` ceiling (`37` vs `36`), add an adaptive launcher icon (`mipmap-anydpi-v26/ic_launcher.xml`), and link `https://mediaverse.studio/privacy.html` inside `Settings > About`.
+   - Update `tools/build-android.ps1` and `apps/android/app/build.gradle.kts` to produce signed `.aab` bundles (`bundleRelease`) with R8 (`isMinifyEnabled = true` + `proguard-rules.pro`).
+2. **Android Auto fixes (`PlaybackService.kt`, `CarBrowseTest.kt`):**
+   - Remove unconditional `setSessionActivity(open)` (fixes "opened on phone" / split-view issue), fix `.setArtist("${track.artist} · ${track.album}")` duplication, resolve custom button overflow, expose Playlists/Smart Lists to the browse tree, handle empty libraries cleanly for Play reviewers, and fix `CarBrowseTest.kt` (`shuffleAndRepeatButtonsAreOfferedAndWork`).
+3. **Audio quality, lyrics & visualizer (`OutputEq.kt`, `Lyrics.kt`, `MainActivity.kt`, `web/app/phone/main.ts`):**
+   - Add `DynamicsProcessing` / headroom limiting to `OutputEq.kt`, detect the active routed device (`getAudioDevicesForAttributes`) instead of static ranking, unregister `AudioDeviceCallback` in `detach()`, and add ReplayGain normalization.
+   - Fix `Lyrics.kt` `MAX_TAG = 8 MB` truncation, add `.lrc` sidecar and LRCLIB lookup, fix `MediaPathHandler` hardcoding `"audio/mpeg"`, and replace full-file WebView visualizer decoding (`startVisualizer()`) with native ExoPlayer audio tapping or precomputed peaks.
+4. **Guided onboarding & ShareServer parity:** Add Settings permission deep-link on denial, align `ShareServer.kt` with `library-share.js` (playlists/flags), and complete Play Console Closed Testing (`docs/google-play-beta-testing-guide.md`).
 
 ## Playing on the TV (D58)
 

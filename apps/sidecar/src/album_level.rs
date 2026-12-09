@@ -15,11 +15,10 @@
 
 use crate::loudness::Loudness;
 
-/// The loudness quiet albums are brought up to, in LUFS: about where a modern master sits (owner, 2026-11-24: "bring quiet albums up to the standard of the
-/// modern recordings"). Nothing is ever turned DOWN: an album already at or above this is left exactly as it was ripped.
-pub const TARGET_LUFS: f64 = -12.0;
-/// The loudest the loud passages of an album may become after the gain, in LUFS (3-second readings).
-pub const LOUD_CEILING_LUFS: f64 = -8.0;
+/// ReplayGain 2.0 target loudness, in LUFS: loud albums are turned down to preserve headroom and quiet ones are lifted safely.
+pub const TARGET_LUFS: f64 = -18.0;
+/// The loudest the loud passages of an album may become after a positive lift, in LUFS (3-second readings).
+pub const LOUD_CEILING_LUFS: f64 = -12.0;
 /// Songs shorter than this (in samples at 44.1 kHz, 20 seconds) are not counted in an album's loudness.
 const MIN_SONG_SAMPLES: usize = 20 * 44_100;
 /// A song this much quieter than the album's median (LU) is an interlude and is not counted.
@@ -118,12 +117,14 @@ pub fn plan_album(songs: &[Loudness], year: Option<i32>, strength: Strength) -> 
         counted = songs.iter().collect();
     }
     let lufs = album_lufs(&counted);
-    // Only ever up: a loud album is left alone (owner, 2026-11-24).
-    let mut gain = (TARGET_LUFS - lufs).max(0.0);
-    reasons.push(if gain > 0.0 {
-        format!("the album measures {lufs:.1} LUFS, so {gain:+.1} dB brings it to {TARGET_LUFS:.0}")
+    // Standard ReplayGain 2.0 (-18 LUFS): attenuate loud masters for clean headroom, and safely boost quiet albums.
+    let mut gain = TARGET_LUFS - lufs;
+    reasons.push(if gain > 0.05 {
+        format!("the album measures {lufs:.1} LUFS, so {gain:+.1} dB brings it toward {TARGET_LUFS:.0} LUFS")
+    } else if gain < -0.05 {
+        format!("the album measures {lufs:.1} LUFS, so {gain:+.1} dB brings it down to {TARGET_LUFS:.0} LUFS with clean headroom")
     } else {
-        format!("the album measures {lufs:.1} LUFS, which is already as loud as {TARGET_LUFS:.0}, so it is left as it is")
+        format!("the album measures {lufs:.1} LUFS, right at {TARGET_LUFS:.0} LUFS")
     });
 
     // 1. The loud end of the album.
@@ -158,7 +159,7 @@ pub fn plan_album(songs: &[Loudness], year: Option<i32>, strength: Strength) -> 
         .iter()
         .map(|s| {
             if s.peak > 0.0 {
-                round_tenth(album_gain_db.min(-20.0 * s.peak.log10()).max(0.0))
+                round_tenth(album_gain_db.min(-20.0 * s.peak.log10()))
             } else {
                 album_gain_db
             }
@@ -266,18 +267,16 @@ mod tests {
     }
 
     #[test]
-    fn a_loud_album_is_never_turned_down() {
+    fn a_loud_album_is_turned_down_to_target_without_clipping() {
         let album = [song(-8.0, -6.0, 1.0, 200), song(-7.5, -5.5, 1.0, 200)];
         let plan = plan_album(&album, Some(2008), Strength::Standard);
-        assert_eq!(plan.album_gain_db, 0.0);
-        assert!(plan.gains_db.iter().all(|&g| g == 0.0));
-        // Not even a song whose peak is at full scale or beyond (a clipped master) is lowered.
-        let clipped = [song(-9.0, -7.0, 1.2, 200)];
-        assert_eq!(
-            plan_album(&clipped, Some(2008), Strength::Standard).gains_db,
-            vec![0.0]
-        );
-        assert!(plan.reasons.iter().any(|r| r.contains("left as it is")));
+        assert!(plan.album_gain_db < -9.0, "{}", plan.album_gain_db);
+        assert!(plan.gains_db.iter().all(|&g| g < -9.0));
+        // Even a track with intersample clipping (> 1.0 peak) is attenuated safely.
+        let clipped = [song(-18.0, -14.0, 1.2, 200)];
+        let clipped_plan = plan_album(&clipped, Some(2008), Strength::Standard);
+        assert!(clipped_plan.gains_db[0] <= -20.0 * 1.2f64.log10() + 0.05);
+        assert!(plan.reasons.iter().any(|r| r.contains("clean headroom")));
     }
 
     #[test]
