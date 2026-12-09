@@ -124,3 +124,19 @@ test("Ogg Opus comments and MP4 ilst atoms are read, and parseLrc handles synced
   assert.equal(lrc.lines[0].ms, 1500);
   assert.equal((lrc.lines[1] as ShownLine).gap, true);
 });
+
+test("ID3v2.3 unsynchronised tags and FLAC SYNCEDLYRICS are read", () => {
+  const titleFrame = concat(ascii("TIT2"), be32(5), new Uint8Array(2), new Uint8Array([0]), ascii("Test"));
+  // Insert unsync byte (0xFF 0x00) inside frame stream so deunsync restores 0xFF.
+  const unsyncBody = concat(ascii("TIT2"), be32(4), new Uint8Array(2), new Uint8Array([0]), ascii("A"), new Uint8Array([0xff, 0x00]), ascii("B"), new Uint8Array(10));
+  const tag = concat(ascii("ID3"), new Uint8Array([3, 0, 0x80]), synchsafe(unsyncBody.length), unsyncBody);
+  assert.equal(readTags(tag).title, "A\u00ffB");
+  const cleanUnsync = concat(titleFrame, new Uint8Array([0xff, 0x00]), new Uint8Array(10));
+  const unsyncTag = concat(ascii("ID3"), new Uint8Array([3, 0, 0x80]), synchsafe(cleanUnsync.length), cleanUnsync);
+  assert.equal(readTags(unsyncTag).title, "Test");
+
+  const syncedVorbis = concat(le32(6), ascii("vendor"), le32(2), ...["UNSYNCEDLYRICS=Plain", "SYNCEDLYRICS=[00:01.00]Synced"].map((c) => concat(le32(ascii(c).length), ascii(c))));
+  const block = (type: number, data: Uint8Array, last = false) => concat(new Uint8Array([(last ? 0x80 : 0) | type, (data.length >> 16) & 255, (data.length >> 8) & 255, data.length & 255]), data);
+  const flac = concat(ascii("fLaC"), block(0, new Uint8Array(34)), block(4, syncedVorbis, true));
+  assert.equal(readTags(flac).lyrics, "[00:01.00]Synced");
+});

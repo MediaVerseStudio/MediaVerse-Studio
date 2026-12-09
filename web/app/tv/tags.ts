@@ -89,7 +89,8 @@ function setField(tags: FileTags, field: keyof FileTags, value: string): void {
   } else if (field === "genre") {
     tags.genre = value.replace(/^\((\d+)\)$/, "").trim() || undefined; // bare ID3v1 genre numbers are dropped
   } else if (field === "lyrics") {
-    if (!tags.lyrics) tags.lyrics = value;
+    const synced = /^\[\d{1,3}:\d{2}/m;
+    if (!tags.lyrics || (synced.test(value) && !synced.test(tags.lyrics))) tags.lyrics = value;
   } else if (field !== "picture") {
     (tags as Record<string, unknown>)[field] = value;
   }
@@ -121,27 +122,44 @@ function id3Lyrics(frame: Uint8Array): string {
   return decodeId3TextBytes(encoding, frame.subarray(at)).replace(/\u0000/g, "").trim();
 }
 
+function deunsync(data: Uint8Array): Uint8Array {
+  const out = new Uint8Array(data.length);
+  let w = 0;
+  for (let i = 0; i < data.length; i++) {
+    out[w++] = data[i];
+    if (data[i] === 0xff && i + 1 < data.length && data[i + 1] === 0x00) i += 1;
+  }
+  return out.subarray(0, w);
+}
+
 function parseId3(bytes: Uint8Array): FileTags {
   const tags: FileTags = {};
   const version = bytes[3];
   const flags = bytes[5];
-  const end = Math.min(bytes.length, 10 + synchsafe(bytes, 6));
-  if (flags & 0x80 && version < 4) return tags; // whole-tag unsynchronisation (rare): not handled
-  let at = 10;
-  if (flags & 0x40) at += version >= 4 ? synchsafe(bytes, 10) : 4 + bigEndian(bytes, 10, 4); // extended header
+  const rawEnd = Math.min(bytes.length, 10 + synchsafe(bytes, 6));
+  const area = flags & 0x80 && version === 3 ? deunsync(bytes.subarray(10, rawEnd)) : bytes.subarray(10, rawEnd);
+  let at = 0;
+  const end = area.length;
+  if (flags & 0x40 && end >= 4) at += version >= 4 ? synchsafe(area, 0) : 4 + bigEndian(area, 0, 4); // extended header
   const idLength = version === 2 ? 3 : 4;
   const header = version === 2 ? 6 : 10;
   while (at + header <= end) {
-    const id = latin1.decode(bytes.subarray(at, at + idLength));
+    const id = latin1.decode(area.subarray(at, at + idLength));
     if (!/^[A-Z0-9]+$/.test(id)) break; // padding
-    const size = version === 2 ? bigEndian(bytes, at + 3, 3) : version >= 4 ? synchsafe(bytes, at + 4) : bigEndian(bytes, at + 4, 4);
+    const size = version === 2 ? bigEndian(area, at + 3, 3) : version >= 4 ? synchsafe(area, at + 4) : bigEndian(area, at + 4, 4);
     const start = at + header;
     if (size <= 0 || start + size > end) break;
-    const frame = bytes.subarray(start, start + size);
-    const field = ID3_FIELDS[id];
-    if (field) setField(tags, field, id3Text(frame));
-    else if ((id === "APIC" || id === "PIC") && !tags.picture) tags.picture = id3Picture(frame, version === 2);
-    else if ((id === "USLT" || id === "ULT") && !tags.lyrics) setField(tags, "lyrics", id3Lyrics(frame));
+    const f2 = version >= 3 ? area[at + 9] : 0;
+    const blocked = version === 3 ? (f2 & 0xc0) !== 0 : version >= 4 ? (f2 & 0x0c) !== 0 : false;
+    if (!blocked) {
+      let frame = area.subarray(start, start + size);
+      if (version >= 4 && ((flags & 0x80) !== 0 || (f2 & 0x02) !== 0)) frame = deunsync(frame);
+      if (version >= 4 && (f2 & 0x01) !== 0) frame = frame.subarray(4);
+      const field = ID3_FIELDS[id];
+      if (field) setField(tags, field, id3Text(frame));
+      else if ((id === "APIC" || id === "PIC") && !tags.picture) tags.picture = id3Picture(frame, version === 2);
+      else if ((id === "USLT" || id === "ULT") && !tags.lyrics) setField(tags, "lyrics", id3Lyrics(frame));
+    }
     at = start + size;
   }
   return tags;
@@ -187,6 +205,7 @@ const VORBIS_FIELDS: Record<string, keyof FileTags> = {
   YEAR: "year",
   ORIGINALDATE: "year",
   LYRICS: "lyrics",
+  SYNCEDLYRICS: "lyrics",
   UNSYNCEDLYRICS: "lyrics",
 };
 

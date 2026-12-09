@@ -10,6 +10,7 @@
 
 const dgram = require("node:dgram");
 const tls = require("node:tls");
+const crypto = require("node:crypto");
 const os = require("node:os");
 const { isHomeNetworkAddress } = require("./library-share");
 
@@ -211,6 +212,37 @@ function localAddresses() {
 
 // ---- One connection to a device ----
 
+/**
+ * Structural TLS verification for Cast devices on the local LAN (mirrors Android's CastConnection):
+ * Cast hardware signs with Google's device CA rather than a public root CA, so verify chain
+ * signatures, non-empty subject, and RSA/EC public key type while refusing missing or malformed certs.
+ */
+function verifyCastPeerCertificate(socket) {
+  const peer = typeof socket?.getPeerCertificate === "function" ? socket.getPeerCertificate(true) : null;
+  if (!peer || !peer.raw) throw new Error("Cast device presented no TLS certificate.");
+  const chain = [];
+  const seen = new Set();
+  let cur = peer;
+  while (cur && cur.raw && chain.length < 8) {
+    if (seen.has(cur)) break;
+    seen.add(cur);
+    chain.push(cur);
+    if (!cur.issuerCertificate || cur.issuerCertificate === cur) break;
+    cur = cur.issuerCertificate;
+  }
+  const leaf = new crypto.X509Certificate(chain[0].raw);
+  if (!leaf.subject || !leaf.subject.trim()) throw new Error("Cast device TLS certificate has an empty subject.");
+  const keyType = leaf.publicKey?.asymmetricKeyType;
+  if (keyType !== "rsa" && keyType !== "ec") throw new Error(`Unsupported Cast device TLS key algorithm: ${keyType || "unknown"}`);
+  for (let i = 0; i + 1 < chain.length; i++) {
+    const child = new crypto.X509Certificate(chain[i].raw);
+    const issuer = new crypto.X509Certificate(chain[i + 1].raw);
+    if (!child.verify(issuer.publicKey)) {
+      throw new Error(`Cast device TLS certificate chain signature failed at index ${i}.`);
+    }
+  }
+}
+
 class CastConnection {
   constructor(host, port, log) {
     this.host = host;
@@ -230,6 +262,7 @@ class CastConnection {
       // encrypted, and only home-network addresses are used.
       const socket = tls.connect({ host: this.host, port: this.port, rejectUnauthorized: false, timeout: 8000 }, () => {
         socket.setTimeout(0);
+        try { verifyCastPeerCertificate(socket); } catch (err) { socket.destroy(err); return; }
         this.socket = socket;
         this.sendTo("receiver-0", NS.connection, { type: "CONNECT" });
         this.connectedTo.add("receiver-0");
@@ -598,4 +631,4 @@ function createGoogleCast({ log = () => {}, addresses = localAddresses, appId = 
   };
 }
 
-module.exports = { createGoogleCast, encodeMessage, decodeMessage, createFramer, frame, castQuery, parseAnswer, devicesFrom, encodeName, DEFAULT_RECEIVER, MEDIAVERSE_RECEIVER, NS };
+module.exports = { createGoogleCast, verifyCastPeerCertificate, encodeMessage, decodeMessage, createFramer, frame, castQuery, parseAnswer, devicesFrom, encodeName, DEFAULT_RECEIVER, MEDIAVERSE_RECEIVER, NS };

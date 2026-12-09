@@ -1,5 +1,5 @@
 //! Writing the levelling into the music files, so every program and device that honours ReplayGain tags (Jellyfin and its apps, other players) hears it, not
-//! only this program's own player (owner, 2026-11-24). Only albums that are turned UP get tags (nothing is ever turned down). Each file's earlier values of the
+//! only this program's own player (owner, 2026-11-24). Follows the -18.0 LUFS standard (both boosts and attenuations for hot masters). Each file's earlier values of the
 //! four tags are saved in a journal before anything is written, so the whole thing can be put back exactly, and a file is replaced only after its new tag has been
 //! written to a copy and read back (the same safe path as every other tag change in the program).
 
