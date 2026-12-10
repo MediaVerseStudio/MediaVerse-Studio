@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analyseOnPage, analyseSamples, BANDS, bandEdges, fft, frameAt, GLOW_BANDS, GLOW_FPS, joinSpectra, spectrumOf } from "./spectrum.ts";
+import { analyseOnPage, analyseSamples, analyseSong, BANDS, bandEdges, estimateTotalSeconds, fft, frameAt, GLOW_BANDS, GLOW_FPS, isTooLongForAnalysis, joinSpectra, MAX_ANALYSIS_BYTES, MAX_ANALYSIS_SECONDS, spectrumOf, totalBytesFromContentRange } from "./spectrum.ts";
 
 test("the background thread's one-pass analysis matches the page's sliced one", async () => {
   // 50 seconds of stereo: a tone in one channel, a different one in the other, so mixing and slicing both count.
@@ -92,4 +92,34 @@ test("glow analysis produces valid bands and lighter slices at 11,025 Hz", async
   const frame = frameAt(glow, 1);
   assert.equal(frame.length, GLOW_BANDS);
   assert.ok(frame[0] > frame[GLOW_BANDS - 1], "90 Hz bass is strongest in the first glow band");
+});
+
+test("long-track OOM guards parse Content-Range, estimate duration, and skip tracks over TV limits before fetching", async () => {
+  assert.equal(totalBytesFromContentRange("bytes 0-1499999/35612345"), 35612345);
+  assert.equal(totalBytesFromContentRange("bytes 0-100/*"), null);
+  assert.equal(totalBytesFromContentRange(null), null);
+
+  // 14:50 track (890 s) exceeds 10-minute TV limit; 4-minute track (240 s) is allowed.
+  assert.equal(isTooLongForAnalysis(890), true);
+  assert.equal(isTooLongForAnalysis(MAX_ANALYSIS_SECONDS), false);
+  assert.equal(isTooLongForAnalysis(240, MAX_ANALYSIS_BYTES + 1), true);
+  assert.equal(isTooLongForAnalysis(240, 10 * 1024 * 1024), false);
+
+  // 38 s in 1.5 MB out of 35.6 MB estimates ~902 s (15 min) before fetching the whole file.
+  const est = estimateTotalSeconds(38, 1_500_000, 35_600_000);
+  assert.ok(est && est > 890 && est < 915);
+
+  // When duration is already known to exceed MAX_ANALYSIS_SECONDS, analyseSong skips without fetching.
+  let fetched = false;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    fetched = true;
+    throw new Error("should not fetch");
+  }) as typeof fetch;
+  try {
+    await analyseSong("http://127.0.0.1/long.mp3", { stopped: false }, () => {}, analyseOnPage, "glow", () => 890);
+    assert.equal(fetched, false);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

@@ -7,6 +7,7 @@ test("Jellyfin songs become tracks grouped by album", () => {
   assert.deepEqual(track, { id: "a1", title: "The End", artist: "Saves the Day", album: "Warped 2006", album_artist: "Various Artists", genre: "Punk", year: 2006, track_number: 1, folder: "Warped 2006", cover_key: "alb" });
   assert.equal(trackFromItem({ Id: "x" }).title, "Untitled");
   assert.equal(trackFromItem({ Id: "x", ParentId: "p" }).cover_key, "p");
+  assert.equal(trackFromItem({ Id: "long", RunTimeTicks: 8_900_000_000 }).duration_secs, 890);
 });
 
 test("Jellyfin lyrics: synced lines in ticks, or plain text", () => {

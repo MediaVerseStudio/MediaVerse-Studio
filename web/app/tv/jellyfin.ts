@@ -115,6 +115,7 @@ type Item = {
   IndexNumber?: number;
   Genres?: string[];
   ParentId?: string;
+  RunTimeTicks?: number;
 };
 
 /** A Jellyfin song as the TV app's track: the album's ID groups songs and names the cover. */
@@ -130,6 +131,7 @@ export function trackFromItem(item: Item): ServerTrack {
     track_number: item.IndexNumber ?? null,
     folder: item.Album ?? null,
     cover_key: item.AlbumId || item.ParentId || item.Id,
+    ...(typeof item.RunTimeTicks === "number" && item.RunTimeTicks > 0 ? { duration_secs: item.RunTimeTicks / 10_000_000 } : {}),
   };
 }
 

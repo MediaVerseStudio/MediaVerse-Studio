@@ -13,6 +13,8 @@ export type ServerTrack = {
   cover_key: string;
   /** The name of the song's own folder (not its path), used to name compilations. */
   folder?: string | null;
+  /** Track length in seconds when known upfront (e.g. Jellyfin RunTimeTicks), used to skip OOM-risk decodes on TV. */
+  duration_secs?: number | null;
 };
 
 export type Album = {

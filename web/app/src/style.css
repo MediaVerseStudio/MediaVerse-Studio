@@ -1777,8 +1777,10 @@ body[data-library="jellyfin"] [data-settings-section="review"] { display: none; 
 
 /* ---- The player bar's own controls (owner, 2026-11-23): round play button, a thin progress bar in the accent colour, times, volume: as on the TV ---- */
 .player-bar .player-play { width: 2.7rem; height: 2.7rem; padding: 0; border-radius: 50%; border: 2px solid var(--accent); background: transparent; color: var(--accent); display: grid; place-items: center; flex: none; }
-/* Play or pause sits in a ring, as on the TV and the phone (the app's square corners do not apply to it). */
+/* Play or pause sits in a ring, and player bar icon buttons use matching circular hover/focus rings (overriding the blanket square-corners rule). */
 .player-bar .player-play { border-radius: 50% !important; }
+.player-bar .icon-button { border-radius: 50% !important; border: 2px solid transparent; transition: border-color 120ms, background-color 120ms, color 120ms; }
+.player-bar .icon-button:hover:not(:disabled), .player-bar .icon-button:focus-visible:not(:disabled) { border-color: var(--accent); background: rgba(232, 134, 71, 0.14); }
 .player-bar .icon-button[aria-pressed="true"] { color: var(--accent); }
 .player-bar .player-play svg { width: 20px; height: 20px; }
 .player-bar .player-play:hover, .player-bar .player-play:focus-visible { background: var(--accent); color: var(--accent-ink); }

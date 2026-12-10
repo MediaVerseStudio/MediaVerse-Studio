@@ -61,7 +61,7 @@ h1, h2, p { margin: 0; }
 
 /* ---------- Connect ---------- */
 
-.connect-box { width: 1100px; margin: 110px auto 0; display: grid; gap: 28px; }
+.connect-box { width: 1380px; max-width: calc(100% - 160px); margin: 110px auto 0; display: grid; gap: 28px; }
 .connect-box h1 { font-size: 64px; font-weight: 600; }
 .hint { color: var(--ink-dim); line-height: 1.45; }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
@@ -84,9 +84,9 @@ h1, h2, p { margin: 0; }
 .fields:has(> :only-child) { grid-template-columns: 1fr; }
 #pair-keypad { grid-template-columns: repeat(11, 1fr); }
 .pair-value { letter-spacing: 0.2em; font-size: 64px; }
-.button-row { display: flex; gap: 20px; }
-.button-row > button { flex: none; white-space: nowrap; }
-.button-row > button, .source { padding: 18px 40px; background: var(--panel); border: 3px solid var(--line); font-weight: 600; }
+.button-row { display: flex; flex-wrap: wrap; gap: 18px; }
+.button-row > button { flex: none; white-space: nowrap; padding: 18px 28px; background: var(--panel); border: 3px solid var(--line); font-weight: 600; }
+.source { background: var(--panel); border: 3px solid var(--line); font-weight: 600; }
 .source-list { display: grid; gap: 14px; min-height: 0; }
 .source { display: grid; grid-template-columns: 200px 1fr auto; align-items: baseline; gap: 24px; text-align: left; padding: 26px 32px; }
 .source-kind { font-size: 22px; color: var(--ink-faint); letter-spacing: 0.06em; text-transform: uppercase; }
@@ -339,10 +339,10 @@ body[data-screen="playing"] #backdrop { visibility: hidden; }
 .row-marks .icon-heart { color: #ff6b8a; }
 .row-marks .icon-flag { color: #f0c24b; }
 
-/* Now Playing: round icon buttons in one row, play larger; the focused one names itself underneath. */
+/* Now Playing: round icon buttons in one row, play larger; only the highlighted button gets the circle. */
 .np-controls { align-items: center; gap: 18px; }
 .np-controls button { position: relative; min-width: 0; width: 84px; height: 84px; padding: 0; border-radius: 50%; border: 3px solid transparent; background: transparent; color: var(--ink); font-size: 0; display: grid; place-items: center; }
-.np-controls button.np-main { width: 108px; height: 108px; border-color: var(--accent); }
+.np-controls button.np-main { width: 108px; height: 108px; }
 .np-controls button:focus { background: rgba(255, 255, 255, 0.12); transform: scale(1.08); }
 .np-controls button:focus::after { content: attr(aria-label); position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 22px; font-weight: 600; color: var(--ink); background: rgba(10, 6, 3, 0.85); padding: 4px 12px; border-radius: 6px; pointer-events: none; }
 .np-controls button.is-on { color: var(--accent); }

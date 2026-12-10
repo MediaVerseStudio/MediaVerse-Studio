@@ -2597,20 +2597,33 @@ function startTrack(): void {
 
 let analyseTimer = 0;
 
+function stopAnalysis(): void {
+  window.clearTimeout(analyseTimer);
+  analysePending = false;
+  if (analysis) {
+    analysis.stopped = true;
+    analysis.abort.abort();
+    analysis = null;
+  }
+}
+
 /**
  * Starts the visualizer's analysis once the song has been playing smoothly for 3 s, not at the same moment it
  * starts: the analysis reads and decodes the whole song again, and at the start that competed with the player
  * (a slow USB stick read the file twice at once; the TV's player once stalled 1.5 s in).
  */
 function analyseSoon(): void {
-  if (analysis) analysis.stopped = true;
+  stopAnalysis();
   spectrum = null;
-  window.clearTimeout(analyseTimer);
+  analysedFor = null;
+  analysePending = true;
   const id = nowPlaying()?.id;
   const go = (): void => {
+    if (nowPlaying()?.id !== id) return;
     window.clearTimeout(analyseTimer);
     analyseTimer = window.setTimeout(() => {
       if (nowPlaying()?.id !== id) return;
+      analysePending = false;
       if (!audio.paused) analyseCurrent();
       else audio.addEventListener("playing", go, { once: true });
     }, 3000);
@@ -2997,7 +3010,8 @@ function renderLyrics(): void {
   // Still waiting for this song's lyrics: the layout stays as it was (the box is empty meanwhile).
   if (document.body.classList.contains("has-lyrics") !== has && !(lyricsPending && showLyrics)) {
     document.body.classList.toggle("has-lyrics", has);
-    if (!has && visualizerMode === "middle" && !lowPower && !audio.paused && (!spectrum || spectrum.bands !== BANDS)) {
+    const active = nowPlaying();
+    if (!has && visualizerMode === "middle" && !lowPower && !audio.paused && !analysePending && active && (analysedFor?.id !== active.id || analysedFor.detail !== "full")) {
       analyseCurrent();
     }
     // The two layouts differ a lot (small cover in a corner with lyrics): fade the new one in, not a jump.
@@ -3170,7 +3184,11 @@ function assembleWall(): void {
 // ---------- Now Playing: visualizer, cover wall, changing sides ----------
 
 let spectrum: Spectrum | null = null;
-let analysis: { stopped: boolean } | null = null;
+let analysis: { stopped: boolean; abort: AbortController } | null = null;
+/** True while `analyseSoon()` is waiting its 3-second head start so `startVisualizer()` does not double-decode. */
+let analysePending = false;
+/** The last track/detail analysed or intentionally skipped (> 10 min / > 32 MB), so pause/resume never retries it. */
+let analysedFor: { id: string; detail: "full" | "glow" } | null = null;
 
 function isGlowMode(): boolean {
   return document.body.classList.contains("has-lyrics") || visualizerMode === "glow";
@@ -3178,14 +3196,19 @@ function isGlowMode(): boolean {
 
 /** Analyses the playing song for the visualizer (the TV's player cannot be listened to directly). */
 function analyseCurrent(): void {
-  if (analysis) analysis.stopped = true;
+  stopAnalysis();
   spectrum = null;
   if (lowPower) return;
   const track = nowPlaying();
   const address = track && trackAudio(track);
   if (!track || !address) return;
-  const mine = (analysis = { stopped: false });
-  const detail = isGlowMode() ? "glow" : "full";
+  const detail: "full" | "glow" = isGlowMode() ? "glow" : "full";
+  analysedFor = { id: track.id, detail };
+  const mine = (analysis = { stopped: false, abort: new AbortController() });
+  const getDuration = (): number | null => {
+    if (typeof track.duration_secs === "number" && track.duration_secs > 0) return track.duration_secs;
+    return Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : null;
+  };
   void analyseSong(
     address,
     mine,
@@ -3194,6 +3217,7 @@ function analyseCurrent(): void {
     },
     analyseInBackground,
     detail,
+    getDuration,
   );
 }
 
@@ -3257,7 +3281,10 @@ function paletteFromCover(image: HTMLImageElement): void {
 }
 
 function startVisualizer(): void {
-  if (!lowPower && !audio.paused && nowPlaying() && (!analysis || analysis.stopped) && (!spectrum || (!isGlowMode() && spectrum.bands !== BANDS))) {
+  const track = nowPlaying();
+  const wantedDetail: "full" | "glow" = isGlowMode() ? "glow" : "full";
+  const alreadyHandled = !!track && analysedFor?.id === track.id && (analysedFor.detail === wantedDetail || analysedFor.detail === "full");
+  if (!lowPower && !audio.paused && track && !analysePending && !alreadyHandled && (!analysis || analysis.stopped)) {
     analyseCurrent();
   }
   if (!visFrame) visFrame = requestAnimationFrame(drawVisualizer);
@@ -3285,7 +3312,8 @@ function setVisualizerMode(mode: VisualizerMode): void {
   } catch {
     // kept until the app closes
   }
-  if (!lowPower && !isGlowMode() && !audio.paused && (!spectrum || spectrum.bands !== BANDS)) analyseCurrent();
+  const track = nowPlaying();
+  if (!lowPower && !isGlowMode() && !audio.paused && !analysePending && track && (analysedFor?.id !== track.id || analysedFor.detail !== "full")) analyseCurrent();
 }
 
 const LOW_POWER_STORE = "mediaverse.tv.lowPower";
@@ -3304,8 +3332,9 @@ function setLowPower(on: boolean): void {
     // kept until the app closes
   }
   if (on) {
-    if (analysis) analysis.stopped = true;
+    stopAnalysis();
     spectrum = null;
+    analysedFor = null;
   } else if (!audio.paused && nowPlaying()) {
     analyseCurrent();
   }

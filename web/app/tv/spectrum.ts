@@ -203,14 +203,36 @@ export function joinSpectra(first: Spectrum, from: number, rest: Spectrum): Spec
   return { ...first, frames: kept + rest.frames, data };
 }
 
-/** Recordings longer than this (12 minutes) are not analysed. */
-const MAX_SECONDS = 12 * 60;
+/** Recordings longer than this (10 minutes) are not analysed: decoding them can exceed a TV's WebApp RAM ceiling. */
+export const MAX_ANALYSIS_SECONDS = 10 * 60;
 
-/** Songs larger than this are not analysed (decoding them would need too much of the TV's memory). */
-const MAX_BYTES = 80 * 1024 * 1024;
+/** Songs larger than this (32 MB) are not decoded whole into TV memory (prevents OOM crashes on long/lossless tracks). */
+export const MAX_ANALYSIS_BYTES = 32 * 1024 * 1024;
 
 /** How much of the start of a song is analysed first, so the visualizer starts quickly (about a minute of MP3). */
 const QUICK_BYTES = 1_500_000;
+
+/** Parses the total file size from an HTTP Content-Range header like "bytes 0-1499999/35612345". */
+export function totalBytesFromContentRange(header: string | null): number | null {
+  if (!header) return null;
+  const match = /\/(\d+)\s*$/.exec(header);
+  if (!match) return null;
+  const total = Number(match[1]);
+  return Number.isFinite(total) && total > 0 ? total : null;
+}
+
+/** True when known duration or file size exceeds safe TV decode limits. */
+export function isTooLongForAnalysis(durationSeconds?: number | null, totalBytes?: number | null): boolean {
+  if (typeof durationSeconds === "number" && Number.isFinite(durationSeconds) && durationSeconds > MAX_ANALYSIS_SECONDS) return true;
+  if (typeof totalBytes === "number" && Number.isFinite(totalBytes) && totalBytes > MAX_ANALYSIS_BYTES) return true;
+  return false;
+}
+
+/** Estimates full track duration from a decoded leading byte slice and the file's total byte length. */
+export function estimateTotalSeconds(sliceDurationSeconds: number, sliceBytes: number, totalBytes: number | null): number | null {
+  if (!totalBytes || totalBytes <= 0 || sliceBytes <= 0 || !Number.isFinite(sliceDurationSeconds) || sliceDurationSeconds <= 0) return null;
+  return sliceDurationSeconds * (totalBytes / sliceBytes);
+}
 
 /**
  * Decodes audio bytes (a whole file, or the start of one) and analyses them from frame `fromFrame` on (the
@@ -222,8 +244,9 @@ async function analyseBytes(
   analyse: Analyser,
   fromFrame = 0,
   detail: SpectrumDetail = "full",
-): Promise<Spectrum | null> {
+): Promise<{ spectrum: Spectrum; duration: number } | null> {
   try {
+    if (bytes.byteLength > MAX_ANALYSIS_BYTES) return null;
     const decodeRate = detail === "glow" ? GLOW_SAMPLE_RATE : SAMPLE_RATE;
     const options: SpectrumOptions = detail === "glow" ? { fps: GLOW_FPS, bands: GLOW_BANDS } : { fps: FRAMES_PER_SECOND, bands: BANDS };
     const fps = options.fps ?? FRAMES_PER_SECOND;
@@ -232,7 +255,7 @@ async function analyseBytes(
     if (signal.stopped) return null;
     // Very long recordings (a live set, a DJ mix) are not analysed: decoded they would take hundreds of megabytes of the
     // TV's memory. The visualizer rests for them.
-    if (buffer.duration > MAX_SECONDS) return null;
+    if (buffer.duration > MAX_ANALYSIS_SECONDS) return null;
     // One mono copy, made straight from the decoded buffer (a copy can be handed to the background thread; the
     // buffer's own arrays cannot). Before, every channel was copied and the analyser mixed them down into a third
     // array: about twice the memory at the moment the TV can least spare it.
@@ -243,7 +266,8 @@ async function analyseBytes(
       const data = buffer.getChannelData(c);
       for (let i = 0; i < mono.length; i++) mono[i] += data[from + i] / count;
     }
-    return await analyse([mono], buffer.sampleRate, signal, options);
+    const spectrum = await analyse([mono], buffer.sampleRate, signal, options);
+    return spectrum ? { spectrum, duration: buffer.duration } : null;
   } catch {
     return null; // a cut-off start of some files cannot be decoded: the whole file still is
   }
@@ -252,51 +276,79 @@ async function analyseBytes(
 /**
  * Analyses one song in two steps: first its start (asked for with a Range request, or cut from a local file),
  * so the bars move within a second or two, then the whole song. `ready` is called after each step. Songs too
- * big to decode are skipped (the visualizer then rests); long songs yield between slices so the remote stays
- * responsive. Pass `detail = "glow"` when only the bottom glow is showing to cut decode memory and FFT work.
+ * big or too long to decode safely in TV RAM are skipped before fetching/decoding the full file; long songs yield
+ * between slices so the remote stays responsive. Pass `detail = "glow"` when only the bottom glow is showing to
+ * cut decode memory and FFT work.
  */
 export async function analyseSong(
   url: string,
-  signal: { stopped: boolean },
+  signal: { stopped: boolean; abort?: AbortController },
   ready: (spectrum: Spectrum) => void,
   analyse: Analyser = analyseOnPage,
   detail: SpectrumDetail = "full",
+  getDuration?: () => number | null,
 ): Promise<void> {
   try {
+    // Skip before any network fetch or decode when track duration already exceeds safe TV memory limits.
+    if (isTooLongForAnalysis(getDuration?.())) return;
+    const fetchSignal = signal.abort?.signal;
     const fps = detail === "glow" ? GLOW_FPS : FRAMES_PER_SECOND;
     const local = !/^https?:/i.test(url);
     let whole: ArrayBuffer | null = null;
     let quick: ArrayBuffer | null = null;
+    let totalBytes: number | null = null;
     if (local) {
-      whole = await (await fetch(url)).arrayBuffer();
-      if (whole.byteLength > MAX_BYTES) return;
+      const reply = await fetch(url, { signal: fetchSignal });
+      if (!reply.ok) return;
+      const contentLen = Number(reply.headers.get("content-length") ?? 0);
+      if (isTooLongForAnalysis(getDuration?.(), contentLen)) return;
+      whole = await reply.arrayBuffer();
+      totalBytes = whole.byteLength;
+      if (isTooLongForAnalysis(getDuration?.(), totalBytes)) return;
       if (whole.byteLength > QUICK_BYTES * 1.5) quick = whole.slice(0, QUICK_BYTES);
     } else {
-      const start = await fetch(url, { headers: { Range: `bytes=0-${QUICK_BYTES - 1}` } });
+      const start = await fetch(url, { headers: { Range: `bytes=0-${QUICK_BYTES - 1}` }, signal: fetchSignal });
       if (!start.ok) return;
-      if (start.status === 206) quick = await start.arrayBuffer();
-      else {
-        if (Number(start.headers.get("content-length") ?? 0) > MAX_BYTES) return;
+      if (start.status === 206) {
+        totalBytes = totalBytesFromContentRange(start.headers.get("content-range"));
+        if (isTooLongForAnalysis(getDuration?.(), totalBytes)) return;
+        quick = await start.arrayBuffer();
+      } else {
+        totalBytes = Number(start.headers.get("content-length") ?? 0) || null;
+        if (isTooLongForAnalysis(getDuration?.(), totalBytes)) return;
         whole = await start.arrayBuffer(); // the server sent it all
+        totalBytes = whole.byteLength;
+        if (isTooLongForAnalysis(getDuration?.(), totalBytes)) return;
       }
     }
     if (signal.stopped) return;
-    let first: Spectrum | null = null;
+    let first: { spectrum: Spectrum; duration: number } | null = null;
     if (quick) {
+      const quickLen = quick.byteLength;
       first = await analyseBytes(quick, signal, analyse, 0, detail);
-      if (first && !signal.stopped) ready(first);
+      if (first && !signal.stopped) {
+        // Estimate full track length from the tiny quick slice before fetching/decoding the entire file.
+        const estimated = estimateTotalSeconds(first.duration, quickLen, totalBytes);
+        if (isTooLongForAnalysis(getDuration?.()) || (estimated !== null && estimated > MAX_ANALYSIS_SECONDS * 0.95)) {
+          return;
+        }
+        ready(first.spectrum);
+      }
     }
+    if (signal.stopped || isTooLongForAnalysis(getDuration?.(), totalBytes)) return;
     if (!whole) {
-      const reply = await fetch(url);
-      if (!reply.ok || Number(reply.headers.get("content-length") ?? 0) > MAX_BYTES) return;
+      const reply = await fetch(url, { signal: fetchSignal });
+      const contentLen = Number(reply.headers.get("content-length") ?? 0) || null;
+      if (!reply.ok || isTooLongForAnalysis(getDuration?.(), contentLen)) return;
       whole = await reply.arrayBuffer();
+      if (isTooLongForAnalysis(getDuration?.(), whole.byteLength)) return;
     }
-    if (signal.stopped) return;
+    if (signal.stopped || isTooLongForAnalysis(getDuration?.(), whole.byteLength)) return;
     // The start is already done: analyse only from a second before where the quick part ended (its last
     // moments may be cut short) and join the two.
-    const from = first ? Math.max(0, first.frames - fps) : 0;
+    const from = first ? Math.max(0, first.spectrum.frames - fps) : 0;
     const rest = await analyseBytes(whole, signal, analyse, from, detail);
-    if (rest && !signal.stopped) ready(first && from > 0 ? joinSpectra(first, from, rest) : rest);
+    if (rest && !signal.stopped) ready(first && from > 0 ? joinSpectra(first.spectrum, from, rest.spectrum) : rest.spectrum);
   } catch {
     // the visualizer rests for this song
   }
