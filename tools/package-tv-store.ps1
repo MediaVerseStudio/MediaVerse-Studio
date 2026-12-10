@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Builds, signs, and pre-test verifies the Samsung Smart TV Seller Office submission bundle (.wgt + PDF + screenshots).
 .DESCRIPTION
@@ -113,13 +113,13 @@ app.whenReady().then(async () => {
     await run(tv, "document.querySelector('#sources-demo').click(); true");
     await waitFor(tv, "!document.querySelector('#browse').hidden && document.querySelectorAll('.tile').length === 6", 8000, "sample albums");
 
-    // Visualizer screenshot (Low Orbit, no lyrics)
+    // Visualizer screenshot (Low Orbit, no lyrics) — wait past analyseSoon()'s 3 s head-start so bars animate
     await run(tv, "[...document.querySelectorAll('.tile')].find((t) => t.textContent.includes('Low Orbit')).click(); true");
     await waitFor(tv, "!!document.querySelector('.album-view')", 5000, "album view");
     await run(tv, "document.querySelector('.album-view button.f').click(); true");
     await waitFor(tv, "!document.querySelector('#playing').hidden", 6000, "now playing");
     await run(tv, "document.querySelector('#audio').currentTime = 8; true");
-    await wait(1200);
+    await wait(4500);
     await saveJpg(tv, "screenshot-5-now-playing-visualizer.jpg");
 
     // Settings screenshot
