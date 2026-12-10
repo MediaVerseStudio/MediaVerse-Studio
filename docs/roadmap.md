@@ -1,13 +1,13 @@
 # Roadmap, priorities, and store plan
 
-This document holds the active engineering priorities and ordered roadmap as of **2026-12-08 (D227)**.
+This document holds the active engineering priorities and ordered roadmap as of **2026-12-09 (D231)**.
 `docs/outstanding.md` tracks detailed manual verification items; `docs/next-steps.md` is the session diary; `docs/decision-log.md` records dated architectural and product decisions. Follow [`../AGENTS.md`](../AGENTS.md) and verify status against live code, Git, and real devices rather than treating any older note as infallible.
 
-## 0. Current status (2026-12-08)
+## 0. Current status (2026-12-09)
 
 | | |
 |---|---|
-| **Release & repo** | Version **`0.9.3` (beta)** (2026-12-08); public GitHub repository (`MediaVerseStudio/MediaVerse-Studio`, opened `2026-11-25`, `D200`), license `GPL-3.0-or-later`. `main` = tested releases, `develop` = integration/testing branch. |
+| **Release & repo** | Version **`0.9.4` (beta)** (2026-12-09); public GitHub repository (`MediaVerseStudio/MediaVerse-Studio`, opened `2026-11-25`, `D200`), license `GPL-3.0-or-later`. `main` = tested releases, `develop` = integration/testing branch. Samsung TV App Store `v0.9.4` submitted (`App ID 3202612052690`); Google Play closed test active. |
 | **Library policy** | **MP3-focused playback library** (LAME `-V0` default / `-b 320` CBR option) with optional lossless FLAC masters kept in a separate, un-scanned archive (`D227`). User-imported FLAC/M4A/WAV/OGG/Opus remain supported. |
 | **What works today** | Windows desktop: CD ripping (`libcdio-paranoia` + AccurateRip + CTDB/MusicBrainz/gnudb/AcoustID), Fix tags with undo, Review hub, audio defect scan + silent-song re-rip list, Lyric AI (`w2v-bert` + Whisper + OCR), playback with EQ/crossfade/WASAPI switch, casting (TV app, DLNA, Google Cast), Jellyfin hub/library mode, and single-file setup installer. Android: Media3 player, Android Auto browse tree, per-output EQ, Cast/DLNA, TV share server, Wi-Fi/Jellyfin sync. Samsung TV: Tizen 6+/9 web player with AVPlay OLED protection, spectrum/glow visuals, lyrics, and Jellyfin/PC/USB sources. |
 | **Automated tests** | `web/app`: `npm test` (569 unit tests + `tsc --noEmit`), `npm run test:electron` (70 pass, 1 Windows symlink skip). Rust: `cargo fmt --all --check` and `cargo test --workspace` (Windows + Linux test workflow). **Gap:** CI does not yet build/test `apps/android` or `web/app` `tv:build`/`phone:build`, and `CarBrowseTest.kt` has a stale 2-button assertion. |

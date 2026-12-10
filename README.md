@@ -4,20 +4,20 @@ A free, open-source music library and player for people who still own CDs, and f
 
 **Website and beta sign-up: [mediaverse.studio](https://mediaverse.studio)**
 
-| Platform | State (0.9.3 beta, 2026-12-08) |
+| Platform | State (0.9.4 beta, 2026-12-09) |
 |---|---|
 | **Windows 11** | The full program: rip, fix tags, covers and lyrics (with the Lyric AI), library, playback, playlists, casting. **Public beta: the installer is on the [Releases page](../../releases)** |
 | **Android** | Playback app with Android Auto and casting; keeps the music you choose from your Jellyfin server or your computer on the phone, in step both ways, and sends new music back. **Public beta: an `.apk` is on the Releases page** (install it directly; Google Play comes after its closed test) |
-| **Samsung TVs** (Tizen) | An app for the remote that plays from your PC, a Jellyfin server or a USB drive. Working on real TVs, but **not a download yet**: Samsung only installs an app on TVs named in its developer's certificate, so other people get it through Samsung's store beta (`docs/beta-testing.md`); you can also build and sign it yourself for your own TV (`docs/tv-apps.md`) |
+| **Samsung TVs** (Tizen) | An app for the remote that plays from your PC, a Jellyfin server, a USB drive, or the built-in offline sample library. **Submitted for Samsung TV App Store certification (`v0.9.4`, 2022–2026 Tizen 6.5–10.0 models)**; you can also build and sign it yourself for your own TV (`docs/tv-apps.md`) |
 | **Google TV** | Next: the Android app laid out for the TV and its remote |
 | **Linux** | Planned: an AppImage first (`docs/linux-plan.md`) |
-| **Stores** | Planned: Microsoft Store, Google Play (after a closed test of at least 12 testers for 14 days) and Samsung's TV app store (`docs/beta-testing.md`) |
+| **Stores** | **Samsung TV App Store** (`v0.9.4` submitted for QA review), **Google Play** (closed test active), and **Microsoft Store** (planned; `docs/beta-testing.md`) |
 
 The Windows installer is not signed yet (code signing for free software needs a public repository first), so Windows SmartScreen says "Windows protected your PC": choose **More info**, then **Run anyway**. Each release has a `.sha256.txt` file to check the download and the matching source bundle (parts of the program are GPL or LGPL, so the source is offered with it).
 
 **Jellyfin** is built in: the PC, the phone and the TV sign in to your own Jellyfin server with a code, and the server becomes the shared home for playlists and for songs you flag on any device. The PC can use the server's shared folder as its music folder (everything works, Jellyfin only rescans) or the server alone as its library (play and cast only). **Casting** works to TVs running the app, Google Cast devices and DLNA renderers, from a folder or from the server.
 
-> **Status (0.9.3 beta, 2026-12-08):** the fourth public beta, bringing Google Play & Android Auto store readiness (closed test active), `-18 LUFS` ReplayGain loudness normalization with limiter protection, TV low-power/glow visualizer optimization & USB `.lrc`/OGG/Opus/MP4 tags, Android `.lrc`/opt-in LRCLIB lyrics & zero-decode live visualizer, non-MP3 cover/lyrics editing on Desktop, the 7-step Setup Wizard, and Cast receiver/TLS fixes. Back up your music before using tools that change files (most have an undo). Working on Windows: drive setup and
+> **Status (0.9.4 beta, 2026-12-09):** Samsung TV App Store submission (`v0.9.4`, App ID `3202612052690`) with Samsung certification hardening (Return-key exit modal, `webapis.network` offline recovery, background audio teardown, offline Sample Library for QA), long-track TV OOM crash fix, unified circular transport controls on TV and Desktop, Google Play & Android Auto closed test, `-18 LUFS` ReplayGain loudness normalization with limiter protection, Android `.lrc`/LRCLIB lyrics & zero-decode live visualizer, non-MP3 cover/lyrics editing on Desktop, the 7-step Setup Wizard, and Cast receiver/TLS fixes. Back up your music before using tools that change files (most have an undo). Working on Windows: drive setup and
 > calibration, secure ripping with AccurateRip, FLAC archive, LAME MP3 copies with tags, cover art and lyrics, MusicBrainz/gnudb/Discogs lookup, the library with tag editing, repair and review pages and a library organiser, playlists (also rule-based ones),
 > playback with Now Playing, time-stamped lyrics, gapless and crossfade, a ten-band equalizer, `-18 LUFS` ReplayGain loudness normalization with limiter protection (optionally written into the files as ReplayGain tags, with undo), optional exclusive (WASAPI) output and a mini player,
 > casting, a single-file installer, the **Lyric AI** (finds, checks and times lyrics by listening, drafts lyrics for songs nobody has; AI models are separate, optional downloads), a lyrics editor with AI-assisted timing, an audio defect scan that also finds silent songs
