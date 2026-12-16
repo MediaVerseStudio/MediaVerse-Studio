@@ -51,16 +51,28 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // The phone's web front end, built by `npm run phone:build` in web/app into web/app/dist-phone/web.
+    // The phone's web front end (web/app/dist-phone/web) and the Google TV front end (web/app/dist-tv -> assets/tv).
+    val tvAssetsOut = layout.buildDirectory.dir("generated/tv-assets")
     sourceSets {
         getByName("main") {
             assets.directories.add("../../../web/app/dist-phone")
+            assets.directories.add(tvAssetsOut.get().asFile.path)
         }
     }
 
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+}
+
+val syncTvWebAssets by tasks.registering(Sync::class) {
+    from(file("../../../web/app/dist-tv"))
+    exclude("config.xml", "icon.png", "icon-prism*.png")
+    into(layout.buildDirectory.dir("generated/tv-assets/tv"))
+}
+
+tasks.named("preBuild") {
+    dependsOn(syncTvWebAssets)
 }
 
 dependencies {

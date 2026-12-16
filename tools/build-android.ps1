@@ -29,6 +29,8 @@ if (-not $SkipWeb) {
     try {
         npm run phone:build
         if ($LASTEXITCODE -ne 0) { throw "The phone's web front end did not build." }
+        npm run tv:build
+        if ($LASTEXITCODE -ne 0) { throw "The Google TV web front end did not build." }
     } finally { Pop-Location }
 }
 

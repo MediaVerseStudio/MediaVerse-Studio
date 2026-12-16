@@ -55,14 +55,27 @@ function registerRemoteKeys(): void {
 
 type AppCommon = { setScreenSaver(state: unknown, ok?: () => void, fail?: () => void): void; AppCommonScreenSaverState: { SCREEN_SAVER_ON: unknown; SCREEN_SAVER_OFF: unknown } };
 
+type AndroidTvBridge = {
+  getLocalIp?(): string;
+  getSubnetMask?(): string;
+  keepScreenOn?(on: boolean): void;
+  exitApp?(): void;
+};
+const androidTv = (): AndroidTvBridge | undefined => (window as unknown as { mvAndroidTv?: AndroidTvBridge }).mvAndroidTv;
+
 /**
- * Keeps the TV's screen saver away while music plays (Samsung's AppCommon API) and allows it again when the
- * music stops. The app looks after the OLED screen itself meanwhile (drift, changing sides, dimming).
+ * Keeps the TV's screen saver away while music plays (Samsung's AppCommon API or Android TV FLAG_KEEP_SCREEN_ON)
+ * and allows it again when the music stops. The app looks after the OLED screen itself meanwhile.
  */
 /** Whether the Tizen Power API's "keep the screen on" request is held. */
 let screenHeld = false;
 
 function holdScreenSaver(playing: boolean): void {
+  try {
+    androidTv()?.keepScreenOn?.(playing);
+  } catch {
+    // non-Android-TV host
+  }
   // The Tizen Power API as well (owner, 2026-11-05: the screen saver still came after about a minute of music with
   // lyrics): a plain "keep the screen on" while music plays, released when it stops. Ignored where unsupported.
   try {
@@ -342,7 +355,11 @@ function exitApp(): void {
   stopNativeClip();
   holdScreenSaver(false);
   try {
-    tizen?.application?.getCurrentApplication().exit();
+    if (tizen?.application) {
+      tizen.application.getCurrentApplication().exit();
+    } else {
+      androidTv()?.exitApp?.();
+    }
   } catch {
     // In a browser there is nothing to exit.
   }
@@ -815,20 +832,20 @@ function refreshLibrary(tracks: ServerTrack[]): void {
 }
 type Webapis = { network?: { getIp(): string; getSubnetMask?(): string } };
 
-/** The TV's network mask (Samsung's network API), or null: wider home networks are then searched too. */
+/** The TV's network mask (Samsung's network API or Android TV bridge), or null: wider home networks are then searched too. */
 function ownMask(): string | null {
   try {
-    const mask = (window as unknown as { webapis?: Webapis }).webapis?.network?.getSubnetMask?.();
+    const mask = (window as unknown as { webapis?: Webapis }).webapis?.network?.getSubnetMask?.() || androidTv()?.getSubnetMask?.();
     return typeof mask === "string" && /^\d+\.\d+\.\d+\.\d+$/.test(mask) ? mask : null;
   } catch {
     return null;
   }
 }
 
-/** The TV's own address (Samsung's network API), to know which home network to look on. */
+/** The TV's own address (Samsung's network API or Android TV bridge), to know which home network to look on. */
 function ownAddress(): string | null {
   try {
-    const ip = (window as unknown as { webapis?: Webapis }).webapis?.network?.getIp();
+    const ip = (window as unknown as { webapis?: Webapis }).webapis?.network?.getIp() || androidTv()?.getLocalIp?.();
     return typeof ip === "string" && /^\d+\.\d+\.\d+\.\d+$/.test(ip) ? ip : null;
   } catch {
     return null;

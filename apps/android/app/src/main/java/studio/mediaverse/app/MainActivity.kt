@@ -2,9 +2,11 @@ package studio.mediaverse.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.UiModeManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -119,11 +121,19 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
+        // On Google TV / Android TV, always launch the remote-first TV UI even if opened via the standard LAUNCHER intent.
+        val uiMode = getSystemService(UI_MODE_SERVICE) as? UiModeManager
+        if (uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) {
+            super.onCreate(savedInstanceState)
+            startActivity(Intent(this, TvActivity::class.java))
+            finish()
+            return
+        }
         // Dark only: light status and gesture bar icons whatever the phone's own theme.
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         web = WebView(this)
-        web.setBackgroundColor(0xFF0B0806.toInt())
+        web.setBackgroundColor(0xFF06070B.toInt())
         setContentView(web)
 
         val loader = WebViewAssetLoader.Builder()

@@ -7,6 +7,9 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+    <style name="Theme.MediaVerse.Tv" parent="Theme.MediaVerse">
+        <item name="android:windowFullscreen">true</item>
+    </style>
     <color name="background">#06070B</color>
     <color name="accent">#00B8F0</color>
 </resources>
