@@ -93,8 +93,8 @@ export function renderDisplaySettings(root: HTMLElement, ambient: Ambient, showA
   chosenName.textContent = nameOf(prefs.accent);
   for (const choice of ACCENT_CHOICES) {
     const swatch = el("label", "accent-swatch");
-    swatch.title = choice.name;
-    swatch.style.setProperty("--swatch", choice.hex);
+    swatch.title = `${choice.name} (${choice.hex} → ${choice.secondary})`;
+    swatch.style.setProperty("--swatch", `linear-gradient(135deg, ${choice.hex} 0%, ${choice.secondary} 100%)`);
     const radio = el("input");
     radio.type = "radio";
     radio.name = "display-accent";

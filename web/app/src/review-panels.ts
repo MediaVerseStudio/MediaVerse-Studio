@@ -76,12 +76,12 @@ export function initReviewPanels(
   async function loadGaps(root: HTMLElement, rerender: () => void): Promise<void> {
     if (files !== null || scanning) return;
     scanning = true;
-    const checking = createProgress("Checking your library");
+    const checking = createProgress("Finding songs in your library");
     root.replaceChildren(checking.element);
     try {
       const reply = await runJob<{ files: GapFile[]; folders?: Record<string, FolderArt> }>("library_gaps", {}, (p) => {
-        const { done, total } = progressCounts(p);
-        checking.set(done, total);
+        const { done, total, phase } = progressCounts(p);
+        checking.set(done, total, total > 0 || phase === "checking" ? "Checking songs for artwork & lyrics" : "Finding songs in your library");
       });
       checking.stop();
       folderArt = reply.folders ?? {};

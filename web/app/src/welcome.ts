@@ -281,8 +281,8 @@ export async function openSetupWizard(onChange: () => void, onClose: () => void,
       const nameOut = el("p", "field-hint", ACCENT_CHOICES.find((c) => c.hex === prefs.accent)?.name ?? "");
       for (const choice of ACCENT_CHOICES) {
         const lbl = el("label", "accent-swatch");
-        lbl.title = choice.name;
-        lbl.style.setProperty("--swatch", choice.hex);
+        lbl.title = `${choice.name} (${choice.hex} → ${choice.secondary})`;
+        lbl.style.setProperty("--swatch", `linear-gradient(135deg, ${choice.hex} 0%, ${choice.secondary} 100%)`);
         const r = el("input");
         r.type = "radio";
         r.name = "wizard-accent";

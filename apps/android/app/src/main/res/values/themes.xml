@@ -7,6 +7,6 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
-    <color name="background">#0B0806</color>
-    <color name="accent">#E88647</color>
+    <color name="background">#06070B</color>
+    <color name="accent">#00B8F0</color>
 </resources>

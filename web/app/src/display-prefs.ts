@@ -2,7 +2,7 @@
 // They belong to this computer's screen, so they are kept in the page's local storage (with defaults when
 // storage is unavailable). Pure apart from `loadDisplayPrefs`/`saveDisplayPrefs`, so the rules are unit tested.
 
-import { accentChoice } from "../tv/accent-choices.ts";
+import { DEFAULT_ACCENT, accentChoice } from "../tv/accent-choices.ts";
 
 export type Motion = "full" | "gentle" | "still";
 
@@ -21,7 +21,7 @@ export type DisplayPrefs = {
   ignoreSystemMotion: boolean;
 };
 
-export const DEFAULT_DISPLAY: DisplayPrefs = { motion: "full", sleepMinutes: 30, nowPlayingIdleMinutes: 5, accent: "#e88647", lyricsSize: 0, ignoreSystemMotion: false };
+export const DEFAULT_DISPLAY: DisplayPrefs = { motion: "full", sleepMinutes: 30, nowPlayingIdleMinutes: 5, accent: DEFAULT_ACCENT, lyricsSize: 0, ignoreSystemMotion: false };
 export const LYRICS_SIZE_STEPS = 3;
 /** The factor for a lyrics size step: 10% smaller per step down (to 70%), 14% larger per step up (to 142%). */
 export function lyricsScale(step: number): number {

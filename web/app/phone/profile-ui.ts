@@ -17,7 +17,16 @@ export type ProfileUiDeps = {
 };
 
 const NAMES = "mediaverse.phone.profile-names";
-const COLOURS = ["#e88647", "#4fa3e0", "#6cc070", "#d65db1", "#f0c24b", "#8f7ae5", "#e05d5d", "#3fbfb0"];
+const COLOURS = [
+  "linear-gradient(135deg, #00b8f0 0%, #aa5cc3 100%)",
+  "linear-gradient(135deg, #ff1e8e 0%, #ff7a00 100%)",
+  "linear-gradient(135deg, #00e676 0%, #00d2ff 100%)",
+  "linear-gradient(135deg, #8c6eff 0%, #00d4ff 100%)",
+  "linear-gradient(135deg, #ffd000 0%, #ff5500 100%)",
+  "linear-gradient(135deg, #ff2bd6 0%, #5b6cff 100%)",
+  "linear-gradient(135deg, #00e5cc 0%, #3d8bff 100%)",
+  "linear-gradient(135deg, #eef2f7 0%, #9aa6b8 100%)",
+];
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);

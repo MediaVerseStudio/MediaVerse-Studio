@@ -4,7 +4,7 @@ import { DEFAULT_DISPLAY, effectiveMotion, flipInterval, idleAction, lyricsScale
 
 test("stored display preferences keep valid values and fall back for the rest", () => {
   assert.deepEqual(parseDisplayPrefs(null), DEFAULT_DISPLAY);
-  assert.deepEqual(parseDisplayPrefs({ motion: "gentle", sleepMinutes: 10, nowPlayingIdleMinutes: 0, accent: "#FF2E88" }), { motion: "gentle", sleepMinutes: 10, nowPlayingIdleMinutes: 0, accent: "#ff2e88", lyricsSize: 0, ignoreSystemMotion: false });
+  assert.deepEqual(parseDisplayPrefs({ motion: "gentle", sleepMinutes: 10, nowPlayingIdleMinutes: 0, accent: "#FF1E8E" }), { motion: "gentle", sleepMinutes: 10, nowPlayingIdleMinutes: 0, accent: "#ff1e8e", lyricsSize: 0, ignoreSystemMotion: false });
   assert.equal(parseDisplayPrefs({ lyricsSize: -3 }).lyricsSize, -3);
   assert.equal(parseDisplayPrefs({ lyricsSize: 2 }).lyricsSize, 2);
   assert.equal(parseDisplayPrefs({ lyricsSize: 4 }).lyricsSize, 0, "only three steps each way");

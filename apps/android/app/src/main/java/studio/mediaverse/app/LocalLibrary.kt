@@ -55,6 +55,8 @@ class Library(val tracks: List<Track>) {
     val genresByKey: Map<String, Genre> = genres.associateBy { it.key }
     /** Every song in album order (artist, year, album, track). */
     val songs: List<Track> = albums.flatMap { it.tracks }
+    /** Hierarchical folder view of the phone's music folders (for Android Auto folder browsing). */
+    val folders: FolderTree = FolderTree(songs)
 
     /** The library as the web page wants it: the TV app's ServerTrack shape plus the length. */
     fun toJson(): JSONArray {
@@ -282,5 +284,87 @@ object Grouping {
             }
         }
         return byKey.map { (key, b) -> Genre(key, b.names.maxBy { it.value }.key, b.albums.toList(), b.tracks) }.sortedWith(compareBy(byName) { it.name })
+    }
+}
+
+/** One browsable folder in the phone's music tree (for Android Auto Folders tab). */
+data class FolderEntry(
+    val path: String,
+    val name: String,
+    val childFolderCount: Int,
+    val trackCount: Int,
+    val firstTrackId: Long?,
+)
+
+/** Pure folder hierarchy built from MediaStore relative paths, skipping redundant single-root prefixes (e.g. "Music"). */
+class FolderTree(tracks: List<Track>) {
+    private val normalizedByDir: Map<String, List<Track>>
+    private val allDirs: Set<String>
+    val rootPath: String
+
+    init {
+        val byDir = LinkedHashMap<String, MutableList<Track>>()
+        val dirs = LinkedHashSet<String>()
+        for (track in tracks) {
+            val dir = normalize(track.folderPath)
+            byDir.getOrPut(dir) { ArrayList() }.add(track)
+            if (dir.isNotEmpty()) {
+                var cur = dir
+                while (cur.isNotEmpty()) {
+                    dirs.add(cur)
+                    cur = parentOf(cur)
+                }
+            }
+        }
+        normalizedByDir = byDir
+        allDirs = dirs
+        // Collapse leading single-child wrapper folders (like "Music") so Android Auto opens straight into Artist/Album folders.
+        var root = ""
+        while (true) {
+            val direct = normalizedByDir[root].orEmpty()
+            val children = childDirsOf(root)
+            if (direct.isEmpty() && children.size == 1) root = children.first() else break
+        }
+        rootPath = root
+    }
+
+    private fun normalize(raw: String): String = raw.replace('\\', '/').trim('/')
+
+    private fun parentOf(path: String): String {
+        val slash = path.lastIndexOf('/')
+        return if (slash <= 0) "" else path.substring(0, slash)
+    }
+
+    private fun childDirsOf(dir: String): List<String> =
+        allDirs.filter { parentOf(it) == dir }
+            .sortedWith(compareBy { Grouping.sortKey(it.substringAfterLast('/')) })
+
+    fun nameOf(dir: String): String = dir.substringAfterLast('/').ifEmpty { "Folders" }
+
+    fun directSongs(dir: String): List<Track> = normalizedByDir[normalize(dir)].orEmpty()
+
+    fun allSongsUnder(dir: String): List<Track> {
+        val clean = normalize(dir)
+        val prefix = if (clean.isEmpty()) "" else "$clean/"
+        val out = ArrayList<Track>()
+        for ((folder, list) in normalizedByDir) {
+            if (clean.isEmpty() || folder == clean || folder.startsWith(prefix)) out.addAll(list)
+        }
+        return out
+    }
+
+    fun subfolders(dir: String): List<FolderEntry> {
+        val clean = normalize(dir)
+        return childDirsOf(clean).map { child ->
+            val under = allSongsUnder(child)
+            val grandChildren = childDirsOf(child).size
+            FolderEntry(
+                path = child,
+                name = child.substringAfterLast('/'),
+                childFolderCount = grandChildren,
+                trackCount = under.size,
+                firstTrackId = under.firstOrNull()?.id,
+            )
+        }
     }
 }

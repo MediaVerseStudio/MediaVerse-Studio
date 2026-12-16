@@ -9,8 +9,9 @@ test("times are shown as minutes and seconds, with hours only when needed", () =
   assert.equal(clockText(-5), "0:00");
 });
 
-test("a bar with no total yet only says how long it has been going", () => {
+test("a bar with no total yet only says how long it has been going, or the found count while discovering", () => {
   assert.equal(describeProgress("Reading the songs", 0, 0, 3000), "Reading the songs… 0:03 so far");
+  assert.equal(describeProgress("Finding songs", 1200, 0, 8000), "Finding songs: 1,200 found, 0:08 so far");
 });
 
 test("a bar says how far, how long, and about how long is left once there is something to go on", () => {

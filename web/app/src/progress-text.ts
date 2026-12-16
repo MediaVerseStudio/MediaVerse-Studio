@@ -8,9 +8,12 @@ export function clockText(ms: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/** "Reading the songs: 1,200 of 13,849 (9 %), 0:42 so far, about 6:30 left". With no total yet it only says how long it has been going. */
+/** "Reading the songs: 1,200 of 13,849 (9 %), 0:42 so far, about 6:30 left". With no total yet it shows the running count (if any) and elapsed time. */
 export function describeProgress(label: string, done: number, total: number, elapsedMs: number): string {
-  if (!(total > 0)) return `${label}… ${clockText(elapsedMs)} so far`;
+  if (!(total > 0)) {
+    if (done > 0) return `${label}: ${done.toLocaleString("en-US")} found, ${clockText(elapsedMs)} so far`;
+    return `${label}… ${clockText(elapsedMs)} so far`;
+  }
   const share = Math.min(1, done / total);
   const parts = [`${label}: ${done.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} (${Math.floor(share * 100)} %)`, `${clockText(elapsedMs)} so far`];
   // A guess from the speed so far, shown only once there is something to go on.

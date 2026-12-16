@@ -12,31 +12,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 const CONVERTIBLE: [&str; 7] = ["m4a", "aac", "flac", "wav", "wma", "ogg", "opus"];
 
+pub(crate) fn is_convertible_ext(ext: &str) -> bool {
+    CONVERTIBLE
+        .iter()
+        .any(|candidate| ext.eq_ignore_ascii_case(candidate))
+}
+
 fn convertible(root: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let mut pending = vec![root.to_path_buf()];
-    while let Some(dir) = pending.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            match entry.file_type() {
-                Ok(kind) if kind.is_dir() => pending.push(path),
-                Ok(kind)
-                    if kind.is_file()
-                        && path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-                            CONVERTIBLE.contains(&e.to_ascii_lowercase().as_str())
-                        }) =>
-                {
-                    found.push(path)
-                }
-                _ => {}
-            }
-        }
-    }
-    found.sort();
-    found
+    let never_stop = AtomicBool::new(false);
+    crate::tag_standard::walk_audio_files(root, &never_stop, &|_| {}).1
 }
 
 /// Where originals go: beside the library folder, never inside it (they would be read as songs again).

@@ -59,7 +59,7 @@ function setupMediaControls({ app, BrowserWindow, globalShortcut, ipcMain, nativ
       skipTaskbar: true,
       show: false,
       title: "MediaVerse Studio mini player",
-      backgroundColor: "#0b0807",
+      backgroundColor: "#06070b",
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "mini-preload.js"), backgroundThrottling: false },
     });
     manageMiniPlace(mini, placeFile);

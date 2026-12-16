@@ -171,7 +171,17 @@ fn is_urgent(line: &str) -> bool {
     let command = request.get("command").and_then(Value::as_str).unwrap_or("");
     matches!(
         command,
-        "loudness_gains" | "track_lyrics" | "lookup_lyrics" | "get_lyrics_review"
+        "loudness_gains"
+            | "track_lyrics"
+            | "lookup_lyrics"
+            | "get_lyrics_review"
+            | "get_metadata_settings"
+            | "get_archive_settings"
+            | "get_listen_settings"
+            | "get_lyrics_settings"
+            | "get_tag_settings"
+            | "list_history"
+            | "collection_status"
     ) || command.starts_with("native_audio_")
         || request
             .get("args")
@@ -359,6 +369,17 @@ mod lane_tests {
         assert!(is_picture_read(r#"{"id":5,"command":"art_source"}"#));
         for lyrics in ["track_lyrics", "lookup_lyrics", "get_lyrics_review"] {
             assert!(is_urgent(&format!(r#"{{"id":6,"command":"{lyrics}"}}"#)));
+        }
+        for setting in [
+            "get_metadata_settings",
+            "get_archive_settings",
+            "get_listen_settings",
+            "get_lyrics_settings",
+            "get_tag_settings",
+            "list_history",
+            "collection_status",
+        ] {
+            assert!(is_urgent(&format!(r#"{{"id":8,"command":"{setting}"}}"#)));
         }
         // Saving stays in the one-at-a-time queue: two writers must never meet on a file.
         assert!(!is_urgent(r#"{"id":7,"command":"update_track_media"}"#));

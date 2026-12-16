@@ -6,35 +6,41 @@ import { describeProgress } from "./progress-text";
 
 export type ProgressBar = {
   element: HTMLElement;
-  /** `total` 0 means unknown: the bar then just moves to and fro. */
-  set: (done: number, total: number) => void;
+  /** `total` 0 means unknown (discovery phase): `done` > 0 shows a running found count with an animated indeterminate bar. */
+  set: (done: number, total: number, nextLabel?: string) => void;
   /** Stops the clock; the bar stays on screen until it is removed. */
   stop: () => void;
 };
 
-export function createProgress(label: string): ProgressBar {
-  const box = el("div", "progress-bar");
+export function createProgress(initialLabel: string): ProgressBar {
+  const box = el("div", "progress-bar is-indeterminate");
   const bar = el("progress");
   bar.max = 1;
   const text = el("p", "field-hint");
   box.append(bar, text);
   const started = Date.now();
+  let label = initialLabel;
   let done = 0;
   let total = 0;
   const paint = (): void => {
     if (total > 0) {
+      box.classList.remove("is-indeterminate");
       bar.max = total;
       bar.value = done;
-    } else bar.removeAttribute("value"); // no value: an indeterminate bar
+    } else {
+      box.classList.add("is-indeterminate");
+      bar.removeAttribute("value"); // no value: an indeterminate bar
+    }
     text.textContent = describeProgress(label, done, total, Date.now() - started);
   };
   const timer = window.setInterval(paint, 1000);
   paint();
   return {
     element: box,
-    set(nextDone, nextTotal) {
+    set(nextDone, nextTotal, nextLabel) {
       done = nextDone;
       total = nextTotal;
+      if (nextLabel !== undefined) label = nextLabel;
       paint();
     },
     stop() {
@@ -44,6 +50,8 @@ export function createProgress(label: string): ProgressBar {
 }
 
 /** The counts in a `job-progress` event, whichever names the job used. */
-export function progressCounts(payload: { done?: number; total?: number; tracks_done?: number; tracks_total?: number }): { done: number; total: number } {
-  return { done: payload.tracks_done ?? payload.done ?? 0, total: payload.tracks_total ?? payload.total ?? 0 };
+export function progressCounts(payload: { done?: number; total?: number; tracks_done?: number; tracks_total?: number; found?: number; phase?: string }): { done: number; total: number; phase?: string } {
+  const total = payload.tracks_total ?? payload.total ?? 0;
+  const done = total > 0 ? (payload.tracks_done ?? payload.done ?? 0) : (payload.found ?? payload.tracks_done ?? payload.done ?? 0);
+  return { done, total, phase: payload.phase };
 }

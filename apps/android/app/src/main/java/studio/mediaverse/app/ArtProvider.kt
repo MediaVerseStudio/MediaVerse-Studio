@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import android.util.Size
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Album covers by song: `content://studio.mediaverse.app.art/track/<id>/<size>`. The notification, the lock screen
@@ -110,18 +111,32 @@ class ArtProvider : ContentProvider() {
             return scaled
         }
 
-        /** A "no cover" answer is only trusted for an hour: a song copied or re-scanned later gets another look. */
-        private const val NONE_VALID_MS = 60 * 60 * 1000L
+        /** A "no cover" answer is only trusted briefly: a song synced or re-scanned soon gets another look. */
+        private const val NONE_VALID_MS = 5 * 60 * 1000L
+        private val locks = ConcurrentHashMap<String, Any>()
 
-        /** The song's own cover: Android's thumbnail, else the picture read straight from the file's tag, else the album folder. */
+        /** The song's own cover: Android's thumbnail, else MediaMetadataRetriever, else direct ID3v2 APIC scan, else the album folder. */
         private fun ownCover(context: Context, trackId: Long, size: Int): Bitmap? {
             val audio = android.content.ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, trackId)
             try {
-                return context.contentResolver.loadThumbnail(audio, Size(size, size), null)
+                val thumb = context.contentResolver.loadThumbnail(audio, Size(size, size), null)
+                if (thumb.width > 0 && thumb.height > 0) return thumb
+                thumb.recycle()
             } catch (_: Exception) {
             }
             embedded(context, audio, size)?.let { return it }
+            readId3Apic(context, audio, size)?.let { return it }
             return folderPicture(context, trackId, size)
+        }
+
+        private fun decodeScaled(bytes: ByteArray, offset: Int, length: Int, size: Int): Bitmap? {
+            if (length <= 0) return null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, offset, length, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= size && bounds.outHeight / (sample * 2) >= size) sample *= 2
+            return BitmapFactory.decodeByteArray(bytes, offset, length, BitmapFactory.Options().apply { inSampleSize = sample })
         }
 
         private fun embedded(context: Context, audio: Uri, size: Int): Bitmap? {
@@ -129,17 +144,101 @@ class ArtProvider : ContentProvider() {
             return try {
                 retriever.setDataSource(context, audio)
                 val bytes = retriever.embeddedPicture ?: return null
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                if (bounds.outWidth <= 0) return null
-                var sample = 1
-                while (bounds.outWidth / (sample * 2) >= size && bounds.outHeight / (sample * 2) >= size) sample *= 2
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                decodeScaled(bytes, 0, bytes.size, size)
             } catch (_: Exception) {
                 null
             } finally {
                 try { retriever.release() } catch (_: Exception) {}
             }
+        }
+
+        /** Direct ID3v2.3/v2.4 APIC frame reader fallback for MP3s that MediaStore / MediaMetadataRetriever skip. */
+        private fun readId3Apic(context: Context, audio: Uri, size: Int): Bitmap? {
+            return try {
+                context.contentResolver.openInputStream(audio)?.use { stream ->
+                    val header = ByteArray(10)
+                    if (readFully(stream, header, 10) < 10) return null
+                    if (header[0] != 'I'.code.toByte() || header[1] != 'D'.code.toByte() || header[2] != '3'.code.toByte()) return null
+                    val version = header[3].toInt() and 0xFF
+                    if (version != 3 && version != 4) return null
+                    val tagSize = ((header[6].toInt() and 0x7F) shl 21) or
+                        ((header[7].toInt() and 0x7F) shl 14) or
+                        ((header[8].toInt() and 0x7F) shl 7) or
+                        (header[9].toInt() and 0x7F)
+                    if (tagSize <= 0 || tagSize > 8 * 1024 * 1024) return null
+                    val tag = ByteArray(tagSize)
+                    val got = readFully(stream, tag, tagSize)
+                    if (got < 10) return null
+                    var pos = 0
+                    val flags = header[5].toInt() and 0xFF
+                    if ((flags and 0x40) != 0 && pos + 4 <= got) {
+                        val ext = if (version == 4) synchsafe(tag, pos) else bigEndian32(tag, pos)
+                        pos += if (version == 4) ext else (ext + 4)
+                    }
+                    var fallback: Triple<ByteArray, Int, Int>? = null
+                    while (pos + 10 <= got) {
+                        if (tag[pos].toInt() == 0) break
+                        val id = String(tag, pos, 4, Charsets.ISO_8859_1)
+                        val frameSize = if (version == 4) synchsafe(tag, pos + 4) else bigEndian32(tag, pos + 4)
+                        pos += 10
+                        if (frameSize <= 0 || pos + frameSize > got) break
+                        if (id == "APIC") {
+                            val pic = parseApicImage(tag, pos, frameSize)
+                            if (pic != null) {
+                                if (pic.first == 3) {
+                                    decodeScaled(tag, pic.second, pic.third, size)?.let { return it }
+                                } else if (fallback == null || pic.first == 0) {
+                                    fallback = Triple(tag, pic.second, pic.third)
+                                }
+                            }
+                        }
+                        pos += frameSize
+                    }
+                    fallback?.let { (buf, off, len) -> decodeScaled(buf, off, len, size) }
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        private fun readFully(stream: java.io.InputStream, buf: ByteArray, len: Int): Int {
+            var total = 0
+            while (total < len) {
+                val n = stream.read(buf, total, len - total)
+                if (n <= 0) break
+                total += n
+            }
+            return total
+        }
+
+        private fun synchsafe(b: ByteArray, off: Int): Int =
+            ((b[off].toInt() and 0x7F) shl 21) or ((b[off + 1].toInt() and 0x7F) shl 14) or
+                ((b[off + 2].toInt() and 0x7F) shl 7) or (b[off + 3].toInt() and 0x7F)
+
+        private fun bigEndian32(b: ByteArray, off: Int): Int =
+            ((b[off].toInt() and 0xFF) shl 24) or ((b[off + 1].toInt() and 0xFF) shl 16) or
+                ((b[off + 2].toInt() and 0xFF) shl 8) or (b[off + 3].toInt() and 0xFF)
+
+        /** Parses an ID3v2 APIC frame body into (pictureType, imageOffset, imageLength). */
+        private fun parseApicImage(buf: ByteArray, start: Int, len: Int): Triple<Int, Int, Int>? {
+            val end = start + len
+            if (len < 6) return null
+            val encoding = buf[start].toInt() and 0xFF
+            var p = start + 1
+            while (p < end && buf[p].toInt() != 0) p++
+            p++ // skip NUL after MIME
+            if (p >= end) return null
+            val picType = buf[p].toInt() and 0xFF
+            p++
+            if (encoding == 1 || encoding == 2) {
+                while (p + 1 < end && !(buf[p].toInt() == 0 && buf[p + 1].toInt() == 0)) p += 2
+                p += 2
+            } else {
+                while (p < end && buf[p].toInt() != 0) p++
+                p++
+            }
+            if (p >= end) return null
+            return Triple(picType, p, end - p)
         }
 
         /** Another song of the same album that has a cover: albums look the same on every song (an orphan track borrows its album's). */
@@ -160,26 +259,40 @@ class ArtProvider : ContentProvider() {
             }
         }
 
-        /** The cover file for a song at a size, made on first use; null when neither the song nor its album has one. */
+        /** The cover file for a song at a size, made on first use; null when neither the song nor its album has one.
+         *  Synchronized per track+size with unique temp files so Android Auto, SystemUI and WebView never race. */
         fun cover(context: Context, trackId: Long, size: Int): File? {
             val dir = File(context.cacheDir, "covers").apply { mkdirs() }
             val file = File(dir, "$trackId-$size.jpg")
-            val none = File(dir, "$trackId-$size.none")
-            if (file.isFile) return file
-            if (none.isFile) {
-                if (System.currentTimeMillis() - none.lastModified() < NONE_VALID_MS) return null
-                none.delete()
+            if (file.isFile && file.length() > 0) return file
+            val key = "$trackId-$size"
+            val lock = locks.computeIfAbsent(key) { Any() }
+            synchronized(lock) {
+                if (file.isFile && file.length() > 0) return file
+                val none = File(dir, "$trackId-$size.none")
+                if (none.isFile) {
+                    if (System.currentTimeMillis() - none.lastModified() < NONE_VALID_MS) return null
+                    none.delete()
+                }
+                val bitmap = ownCover(context, trackId, size) ?: albumMateCover(context, trackId, size)
+                if (bitmap == null) {
+                    runCatching { none.createNewFile() }
+                    return null
+                }
+                val partial = File(dir, "$trackId-$size-${Thread.currentThread().id}-${System.nanoTime()}.tmp")
+                try {
+                    partial.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                } finally {
+                    bitmap.recycle()
+                }
+                if (!partial.renameTo(file)) {
+                    if (!file.isFile || file.length() == 0L) {
+                        runCatching { partial.copyTo(file, overwrite = true) }
+                    }
+                    partial.delete()
+                }
+                return if (file.isFile && file.length() > 0) file else null
             }
-            val bitmap = ownCover(context, trackId, size) ?: albumMateCover(context, trackId, size)
-            if (bitmap == null) {
-                none.createNewFile()
-                return null
-            }
-            val partial = File(dir, "$trackId-$size.tmp")
-            partial.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-            bitmap.recycle()
-            partial.renameTo(file)
-            return file
         }
     }
 }

@@ -1,14 +1,20 @@
-// The TV visualizer's looks (D43): colours taken from the playing album's cover, and several styles that take
-// turns (bars, mirrored bars, a ring, a wave) so the picture keeps changing on an OLED screen. Drawing only;
-// the levels come from tv/spectrum.ts through main.ts.
+// The TV visualizer's looks (D43/D232): dual-tone palettes taken from the playing album's cover (or the chosen
+// theme), rendered across four non-bar styles (Prism Ribbons, Zune Aurora, Harmonic Halo, Metro Horizon) that take
+// turns so the picture keeps moving smoothly on OLED screens without boxy equalizer bars. Drawing only; the band
+// levels come from tv/spectrum.ts through main.ts.
 
 export type Rgb = [number, number, number];
-export type Palette = { hi: Rgb; mid: Rgb; lo: Rgb };
+export type Palette = { hi: Rgb; mid: Rgb; lo: Rgb; alt?: Rgb };
 
-/** The app's own orange, for covers with no strong colour (black and white, grey) or none at all. */
-export const DEFAULT_PALETTE: Palette = { hi: [255, 209, 168], mid: [232, 134, 71], lo: [138, 61, 28] };
+/** Jellyfin Prism cyan-to-purple default, for covers with no readable colour or none at all. */
+export const DEFAULT_PALETTE: Palette = {
+  hi: [148, 232, 255],
+  mid: [0, 184, 240],
+  lo: [10, 74, 128],
+  alt: [170, 92, 195],
+};
 
-export const STYLES = ["bars", "mirror", "ring", "wave"] as const;
+export const STYLES = ["ribbons", "aurora", "halo", "horizon"] as const;
 export type Style = (typeof STYLES)[number];
 
 function rgbToHsl([r, g, b]: Rgb): [number, number, number] {
@@ -33,16 +39,19 @@ export function hslToRgb(h: number, s: number, l: number): Rgb {
   return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
 }
 
-/** Silver shades for black-and-white and grey covers (owner, 2026-11-06: the colours should come from the cover,
- * not fall back to the app's orange). */
-export const NEUTRAL_PALETTE: Palette = { hi: [236, 238, 242], mid: [178, 184, 194], lo: [86, 90, 100] };
+/** Silver & brushed platinum shades for black-and-white and grey covers. */
+export const NEUTRAL_PALETTE: Palette = {
+  hi: [240, 244, 250],
+  mid: [192, 200, 214],
+  lo: [88, 96, 112],
+  alt: [138, 150, 168],
+};
 
 /**
- * The cover's most striking colour family (RGBA pixels, e.g. a 32 x 32 copy of the cover), as a light, middle
- * and dark shade that read well on the dark screen. Pixels are grouped by hue and weighted by how colourful
- * they are (to the fourth power, so a vivid accent beats a large muted area: 1876's red logo on a sepia photo),
- * so a small red logo on a grey cover still wins over the grey. Muted browns and tans (skin, wood, old paper) count for less: on the owner's library they made
- * nearly half the covers come out orange-ish (2026-11-06). A cover with almost no colour gives silver.
+ * The cover's most striking colour family (RGBA pixels, e.g. a 32 x 32 copy of the cover), as light, middle,
+ * dark and complementary secondary shades that read well on OLED black. Pixels are grouped by hue and weighted
+ * by saturation^4 so a vivid accent beats a large muted area. Muted browns/tans count for less; B&W covers give
+ * brushed silver.
  */
 export function paletteFromPixels(pixels: ArrayLike<number>): Palette {
   const buckets = Array.from({ length: 12 }, () => ({ weight: 0, x: 0, y: 0, s: 0 }));
@@ -56,186 +65,253 @@ export function paletteFromPixels(pixels: ArrayLike<number>): Palette {
     if (h >= 10 && h <= 50 && s < 0.5) weight *= 0.35; // muted browns and tans
     const bucket = buckets[Math.floor(h / 30) % 12];
     bucket.weight += weight;
-    bucket.x += Math.cos((h * Math.PI) / 180) * weight; // hues averaged on the circle
+    bucket.x += Math.cos((h * Math.PI) / 180) * weight;
     bucket.y += Math.sin((h * Math.PI) / 180) * weight;
     bucket.s += s * weight;
   }
-  if (!seen) return DEFAULT_PALETTE; // nothing to read
+  if (!seen) return DEFAULT_PALETTE;
   const best = buckets.reduce((a, b) => (b.weight > a.weight ? b : a));
-  if (best.weight <= 0 || best.weight < seen * 0.001) return NEUTRAL_PALETTE; // hardly any colour
+  if (best.weight <= 0 || best.weight < seen * 0.001) return NEUTRAL_PALETTE;
   const hue = ((Math.atan2(best.y, best.x) * 180) / Math.PI + 360) % 360;
   const saturation = Math.min(0.9, Math.max(0.55, best.s / best.weight));
-  return { hi: hslToRgb(hue, saturation * 0.85, 0.82), mid: hslToRgb(hue, saturation, 0.58), lo: hslToRgb(hue, saturation, 0.3) };
+  return {
+    hi: hslToRgb(hue, saturation * 0.85, 0.82),
+    mid: hslToRgb(hue, saturation, 0.58),
+    lo: hslToRgb(hue, saturation, 0.3),
+    alt: hslToRgb((hue + 52) % 360, Math.min(0.92, Math.max(0.6, saturation)), 0.58),
+  };
+}
+
+function altOf(p: Palette): Rgb {
+  return p.alt ?? p.hi;
 }
 
 /** A step of `t` (0..1) from one palette towards another, for slow colour changes between songs. */
 export function mixPalette(from: Palette, to: Palette, t: number): Palette {
   const mix = (a: Rgb, b: Rgb): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-  return { hi: mix(from.hi, to.hi), mid: mix(from.mid, to.mid), lo: mix(from.lo, to.lo) };
+  return {
+    hi: mix(from.hi, to.hi),
+    mid: mix(from.mid, to.mid),
+    lo: mix(from.lo, to.lo),
+    alt: mix(altOf(from), altOf(to)),
+  };
 }
 
 export const css = ([r, g, b]: Rgb, alpha = 1): string => `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${alpha})`;
 
-/**
- * What can be made once per palette and canvas size and reused frame after frame: the gradients and colour
- * strings. Building them 60 times a second made work (and garbage) for the TV's small processor.
- */
+function mixRgb(a: Rgb, b: Rgb, t: number): Rgb {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+/** Cached gradients and CSS strings per palette & canvas size so Samsung TVs avoid per-frame GC churn. */
 type Kit = {
   palette: Palette;
   width: number;
   height: number;
-  barsGradient?: CanvasGradient;
-  mirrorGradient?: CanvasGradient;
-  hi: string;
-  /** Ring spoke colours by shade (lo, mid, hi) and opacity step (0..10). */
-  spokes: string[][];
-  layers: string[];
+  ribbonFills: CanvasGradient[];
+  ribbonEdges: string[];
+  auroraColors: Rgb[];
+  auroraStrokes: string[];
+  haloFills: string[];
+  haloStrokes: string[];
+  horizonStrokes: string[];
 };
 let kit: Kit | null = null;
 
 function kitFor(pen: CanvasRenderingContext2D, palette: Palette): Kit {
   const { width, height } = pen.canvas;
   if (kit && kit.palette === palette && kit.width === width && kit.height === height) return kit;
-  const shades = [palette.lo, palette.mid, palette.hi];
-  kit = {
-    palette,
-    width,
-    height,
-    hi: css(palette.hi),
-    spokes: shades.map((shade) => Array.from({ length: 11 }, (_, step) => css(shade, 0.5 + step * 0.05))),
-    layers: shades.map((shade) => css(shade)),
-  };
+  const c1 = palette.mid;
+  const c2 = altOf(palette);
+  const white: Rgb = [255, 255, 255];
+
+  const ribbonFills: CanvasGradient[] = [];
+  const ribbonEdges: string[] = [];
+  const auroraColors: Rgb[] = [];
+  const auroraStrokes: string[] = [];
+  for (let l = 0; l < 5; l++) {
+    const frac = l / 4;
+    const col = mixRgb(c1, c2, frac);
+    const baseY = height * (0.58 + frac * 0.22);
+    const amp = height * (0.3 - frac * 0.035);
+    const grad = pen.createLinearGradient(0, Math.max(0, baseY - amp), 0, height);
+    grad.addColorStop(0, css(col, 0.36 - frac * 0.03));
+    grad.addColorStop(0.65, css(col, 0.09));
+    grad.addColorStop(1, css(col, 0));
+    ribbonFills.push(grad);
+    ribbonEdges.push(css(mixRgb(col, white, 0.35), 0.8 - frac * 0.08));
+    auroraColors.push(col);
+    auroraStrokes.push(css(mixRgb(col, white, 0.38), 0.54));
+  }
+
+  const haloFills: string[] = [];
+  const haloStrokes: string[] = [];
+  for (let r = 0; r < 3; r++) {
+    const col = mixRgb(c1, c2, r / 2);
+    haloFills.push(css(col, 0.1));
+    haloStrokes.push(css(mixRgb(col, white, 0.3), 0.8 - r * 0.14));
+  }
+
+  const horizonStrokes: string[] = [];
+  for (let l = 0; l < 7; l++) {
+    const frac = l / 6;
+    const col = mixRgb(c1, c2, frac);
+    horizonStrokes.push(css(col, 0.86 - frac * 0.34));
+  }
+
+  kit = { palette, width, height, ribbonFills, ribbonEdges, auroraColors, auroraStrokes, haloFills, haloStrokes, horizonStrokes };
   return kit;
 }
 
-/** Drawings a second are limited (owner, 2026-11-17: nothing gains from going above 60; the song analysis has 25 frames a
- * second and the bars are smoothed in time, so 30 looks the same): at most one drawing per 32 ms on the TV and the phone,
- * one per 48 ms while the TV's controls are faded. */
+/** Frame pacing: at most ~30 fps on TV/phone, ~20 fps while TV controls are faded. */
 export const VIS_FRAME_MS = 32;
 export const VIS_IDLE_FRAME_MS = 48;
 
-/** How many of the lowest bands are the bass, and where the body of the sound ends, for any number of bands (the first
- * 10 and up to 30 of 48 before the number of bands was lowered). */
 export const bassBands = (bands: number): number => Math.max(1, Math.round(bands * 0.2));
 export const bodyEnd = (bands: number): number => Math.max(2, Math.round(bands * 0.62));
 
-/** Draws one frame. `levels` and `peaks` are 0..1 per band (low to high); `time` in seconds turns the ring. */
+/** Draws one frame. `levels` and `peaks` are 0..1 per band (low to high); `time` in seconds drives gentle motion. */
 export function drawStyle(pen: CanvasRenderingContext2D, style: Style, levels: Float32Array, peaks: Float32Array, palette: Palette, time: number): void {
+  void peaks;
   const { width, height } = pen.canvas;
   const parts = kitFor(pen, palette);
   pen.clearRect(0, 0, width, height);
   const bands = levels.length;
-  if (style === "bars") {
-    const base = height * 0.68;
-    const gap = 4;
-    const bar = (width - gap * (bands - 1)) / bands;
-    const tall = height * 0.62;
-    if (!parts.barsGradient) {
-      parts.barsGradient = pen.createLinearGradient(0, base - tall, 0, base);
-      parts.barsGradient.addColorStop(0, css(palette.hi));
-      parts.barsGradient.addColorStop(0.45, css(palette.mid));
-      parts.barsGradient.addColorStop(1, css(palette.lo));
-    }
-    // Drawn in three passes (bars, reflections, peaks) so the colour and opacity change three times a frame,
-    // not three times a bar.
-    pen.fillStyle = parts.barsGradient;
-    pen.globalAlpha = 0.95;
-    for (let b = 0; b < bands; b++) {
-      const h = Math.max(2, levels[b] * tall);
-      pen.fillRect(b * (bar + gap), base - h, bar, h);
-    }
-    pen.globalAlpha = 0.18; // reflection
-    for (let b = 0; b < bands; b++) pen.fillRect(b * (bar + gap), base + 6, bar, Math.max(2, levels[b] * tall) * 0.45);
-    pen.globalAlpha = 0.9;
-    pen.fillStyle = parts.hi;
-    for (let b = 0; b < bands; b++) pen.fillRect(b * (bar + gap), base - Math.max(2, peaks[b] * tall) - 8, bar, 4);
-  } else if (style === "mirror") {
-    // Low notes in the middle, spreading out to both sides; bars grow up and down from the centre line.
-    const middle = height / 2;
-    const count = bands * 2;
-    const gap = 3;
-    const bar = (width - gap * (count - 1)) / count;
-    const tall = height * 0.42;
-    if (!parts.mirrorGradient) {
-      parts.mirrorGradient = pen.createLinearGradient(0, middle - tall, 0, middle + tall);
-      parts.mirrorGradient.addColorStop(0, css(palette.lo, 0.6));
-      parts.mirrorGradient.addColorStop(0.35, css(palette.mid));
-      parts.mirrorGradient.addColorStop(0.5, css(palette.hi));
-      parts.mirrorGradient.addColorStop(0.65, css(palette.mid));
-      parts.mirrorGradient.addColorStop(1, css(palette.lo, 0.6));
-    }
-    pen.fillStyle = parts.mirrorGradient;
-    pen.globalAlpha = 0.92;
-    for (let i = 0; i < count; i++) {
-      const band = Math.abs(i - (count - 1) / 2) | 0;
-      const h = Math.max(2, levels[Math.min(bands - 1, band)] * tall);
-      pen.fillRect(i * (bar + gap), middle - h, bar, h * 2);
-    }
-  } else if (style === "ring") {
-    const cx = width / 2;
-    const cy = height / 2;
-    const radius = Math.min(width, height) * 0.2;
-    const reach = Math.min(width, height) * 0.28;
-    const spokes = bands * 2;
-    const turn = time * 0.06;
-    pen.lineCap = "round";
-    pen.lineWidth = ((2 * Math.PI * radius) / spokes) * 0.6;
-    for (let i = 0; i < spokes; i++) {
-      const band = i < bands ? i : spokes - 1 - i; // mirrored, so the ring has no seam
-      const level = levels[band];
-      const angle = turn + (i / spokes) * Math.PI * 2;
-      const inner = radius;
-      const outer = radius + 6 + level * reach;
-      pen.strokeStyle = parts.spokes[level > 0.66 ? 2 : level > 0.33 ? 1 : 0][Math.min(10, Math.round(level * 10))];
+  if (!bands) return;
+
+  if (style === "ribbons") {
+    // Prism Ribbons: 5 layered translucent wave ribbons with luminous leading edges.
+    const steps = Math.min(26, Math.max(12, bands));
+    const xs = new Float32Array(steps + 1);
+    const ys = new Float32Array(steps + 1);
+    for (let l = 0; l < 5; l++) {
+      const frac = l / 4;
+      const baseY = height * (0.58 + frac * 0.22);
+      const amp = height * (0.3 - frac * 0.035);
+      const speed = 0.55 + l * 0.22;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const bIdx = Math.min(bands - 1, Math.floor(u * bands));
+        const energy = levels[bIdx];
+        const wave = Math.sin(u * Math.PI * (2.2 + l * 0.45) + time * speed + l * 1.4) * 0.5 + 0.5;
+        const envelope = Math.sin(u * Math.PI);
+        xs[i] = u * width;
+        ys[i] = baseY - (energy * 0.72 + wave * 0.28) * amp * (0.35 + 0.65 * envelope);
+      }
       pen.beginPath();
-      pen.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
-      pen.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer);
+      pen.moveTo(0, height);
+      pen.lineTo(xs[0], ys[0]);
+      for (let i = 1; i <= steps; i++) {
+        pen.quadraticCurveTo(xs[i - 1], ys[i - 1], (xs[i - 1] + xs[i]) * 0.5, (ys[i - 1] + ys[i]) * 0.5);
+      }
+      pen.lineTo(width, ys[steps]);
+      pen.lineTo(width, height);
+      pen.closePath();
+      pen.fillStyle = parts.ribbonFills[l];
+      pen.fill();
+
+      pen.beginPath();
+      pen.moveTo(xs[0], ys[0]);
+      for (let i = 1; i <= steps; i++) {
+        pen.quadraticCurveTo(xs[i - 1], ys[i - 1], (xs[i - 1] + xs[i]) * 0.5, (ys[i - 1] + ys[i]) * 0.5);
+      }
+      pen.lineTo(width, ys[steps]);
+      pen.strokeStyle = parts.ribbonEdges[l];
+      pen.lineWidth = Math.max(2, height * 0.006);
       pen.stroke();
     }
+  } else if (style === "aurora") {
+    // Zune Aurora: orbiting translucent light-field silk loops breathing with bass and mids.
     let bass = 0;
+    let mid = 0;
     const low = bassBands(bands);
+    const midEnd = bodyEnd(bands);
     for (let b = 0; b < low; b++) bass += levels[b] / low;
-    const glow = pen.createRadialGradient(cx, cy, 0, cx, cy, radius * 0.95);
-    glow.addColorStop(0, css(palette.mid, 0.15 + bass * 0.45));
-    glow.addColorStop(1, css(palette.lo, 0));
-    pen.fillStyle = glow;
-    pen.beginPath();
-    pen.arc(cx, cy, radius * 0.95, 0, Math.PI * 2);
-    pen.fill();
-  } else {
-    // Wave: three soft layers drawn through the band levels, the brightest in front.
-    const base = height * 0.7;
-    const layers: Array<[number, string, number]> = [
-      [1, parts.layers[0], 0.55],
-      [0.75, parts.layers[1], 0.7],
-      [0.5, parts.layers[2], 0.85],
-    ];
-    for (const [scale, colour, alpha] of layers) {
-      // A path keeps the position it was traced at, so the reflection is traced again under its own transform.
-      const trace = (): void => {
-        pen.beginPath();
-        pen.moveTo(0, base);
-        for (let b = 0; b <= bands; b++) {
-          const x = (b / bands) * width;
-          const y = base - (levels[Math.min(bands - 1, b)] ?? 0) * height * 0.6 * scale;
-          const px = ((b - 0.5) / bands) * width;
-          const py = base - (levels[Math.max(0, b - 1)] ?? 0) * height * 0.6 * scale;
-          pen.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
-        }
-        pen.lineTo(width, base);
-        pen.closePath();
-      };
-      pen.fillStyle = colour;
-      pen.globalAlpha = alpha;
-      trace();
-      pen.fill();
+    for (let b = low; b < midEnd; b++) mid += levels[b] / Math.max(1, midEnd - low);
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    pen.save();
+    pen.globalCompositeOperation = "lighter";
+    for (let l = 0; l < 5; l++) {
+      const frac = l / 4;
+      const col = parts.auroraColors[l];
+      const rx = width * (0.24 + frac * 0.09 + bass * 0.07);
+      const ry = height * (0.22 + (1 - frac) * 0.1 + mid * 0.08);
+      const angle = time * (0.18 + l * 0.06) * (l % 2 === 0 ? 1 : -1) + l * 0.7;
       pen.save();
-      pen.translate(0, base * 1.4 + 8); // mirrored about the base line, squashed to 40%
-      pen.scale(1, -0.4);
-      pen.globalAlpha = alpha * 0.2;
-      trace();
+      pen.translate(cx + Math.cos(time * 0.4 + l) * width * 0.05, cy + Math.sin(time * 0.35 + l) * height * 0.04);
+      pen.rotate(angle);
+      const grad = pen.createRadialGradient(0, 0, Math.min(rx, ry) * 0.2, 0, 0, Math.max(rx, ry));
+      grad.addColorStop(0, css(col, 0.02));
+      grad.addColorStop(0.75, css(col, 0.22 + bass * 0.14));
+      grad.addColorStop(1, css(col, 0));
+      pen.beginPath();
+      pen.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      pen.fillStyle = grad;
       pen.fill();
+      pen.strokeStyle = parts.auroraStrokes[l];
+      pen.lineWidth = Math.max(2, height * 0.005);
+      pen.stroke();
       pen.restore();
     }
-  }  pen.globalAlpha = 1;
+    pen.restore();
+  } else if (style === "halo") {
+    // Harmonic Halo: 3 nested smooth closed organic waveform rings rotating gently in opposite directions.
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    const baseR = Math.min(width, height) * 0.24;
+    const pts = 48;
+    const px = new Float32Array(pts);
+    const py = new Float32Array(pts);
+    pen.save();
+    pen.globalCompositeOperation = "lighter";
+    for (let r = 0; r < 3; r++) {
+      const spin = time * (r % 2 === 0 ? 0.22 : -0.17) + r * 1.2;
+      for (let i = 0; i < pts; i++) {
+        const u = i / pts;
+        const mirrorBand = i < pts / 2 ? Math.floor((i / (pts / 2)) * bands) : Math.floor(((pts - 1 - i) / (pts / 2)) * bands);
+        const lvl = levels[Math.min(bands - 1, mirrorBand)];
+        const angle = spin + u * Math.PI * 2;
+        const radius = baseR * (0.78 + r * 0.24) + lvl * baseR * (0.48 - r * 0.08) + Math.sin(angle * 3 + time * 2 + r) * 6;
+        px[i] = cx + Math.cos(angle) * radius;
+        py[i] = cy + Math.sin(angle) * radius;
+      }
+      pen.beginPath();
+      pen.moveTo((px[pts - 1] + px[0]) * 0.5, (py[pts - 1] + py[0]) * 0.5);
+      for (let i = 0; i < pts; i++) {
+        const next = (i + 1) % pts;
+        pen.quadraticCurveTo(px[i], py[i], (px[i] + px[next]) * 0.5, (py[i] + py[next]) * 0.5);
+      }
+      pen.closePath();
+      pen.fillStyle = parts.haloFills[r];
+      pen.fill();
+      pen.strokeStyle = parts.haloStrokes[r];
+      pen.lineWidth = Math.max(2.2, height * 0.0065);
+      pen.stroke();
+    }
+    pen.restore();
+  } else {
+    // Metro Horizon: architectural Zune/Windows 8 light contours rising cleanly behind lyrics.
+    const steps = 36;
+    for (let l = 0; l < 7; l++) {
+      const frac = l / 6;
+      const yBase = height * (0.42 + frac * 0.46);
+      pen.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const x = u * width;
+        const distCenter = Math.abs(u - 0.5) * 2;
+        const band = Math.min(bands - 1, Math.floor(distCenter * (bands - 1)));
+        const lift = levels[band] * height * (0.16 * (1 - frac * 0.45)) * Math.cos(distCenter * Math.PI * 0.5);
+        const ripple = Math.sin(u * 10 + time * (1.2 + frac) + l) * (4 + levels[band] * 8);
+        const y = yBase - lift + ripple;
+        if (i === 0) pen.moveTo(x, y);
+        else pen.lineTo(x, y);
+      }
+      pen.strokeStyle = parts.horizonStrokes[l];
+      pen.lineWidth = Math.max(1.8, (1.4 - frac * 0.6) * height * 0.006);
+      pen.stroke();
+    }
+  }
+  pen.globalAlpha = 1;
 }

@@ -7,6 +7,7 @@ import { blobFromBase64 } from "./cover-util";
 import { invoke, listen, musicbrainzAddRelease, openExternal } from "./desktop-bridge";
 import { type ShareDetails, attachUrl, detailsFromCandidate, detailsFromManual, gnudbArgs, musicbrainzRelease, shareOptions } from "./rip-share";
 import { el } from "./dom";
+import { loadRipPrefs, RIP_PREFS_EVENT, saveRipPrefs } from "./rip-prefs";
 import { type AlbumEdit, blankAlbum, describeDifferences, differences, discLengths, editProblem, fromCandidate, toCandidate, withAlbumArtist, withPastedTitles } from "./rip-album-edit";
 import { createSourceStatus } from "./source-status";
 import { type DriveEntry, describeError, driveName, formatDevice, toApiError } from "./drive-format";
@@ -63,6 +64,17 @@ export function initRipPage(root: HTMLElement): { refresh: () => Promise<void> }
   const mp3Box = q<HTMLInputElement>("#rip-mp3");
   const qualitySelect = q<HTMLSelectElement>("#rip-quality");
   const keepWavBox = q<HTMLInputElement>("#rip-keep-wav");
+  const applyRipPrefs = (): void => {
+    const prefs = loadRipPrefs();
+    mp3Box.checked = prefs.mp3;
+    qualitySelect.value = prefs.mp3Quality;
+    keepWavBox.checked = prefs.keepWav;
+  };
+  applyRipPrefs();
+  window.addEventListener(RIP_PREFS_EVENT, () => {
+    applyRipPrefs();
+    updateControls();
+  });
   const problemLine = q("#rip-problem");
   const ripButton = q<HTMLButtonElement>("#rip-start");
   const progressBox = q("#rip-progress");
@@ -846,11 +858,21 @@ export function initRipPage(root: HTMLElement): { refresh: () => Promise<void> }
 
   manualToggle.addEventListener("change", onManualToggle);
   for (const control of [driveSelect, manualToggle, archiveBox, mp3Box, qualitySelect, keepWavBox]) {
+    const syncPrefs = (): void => {
+      if (control === mp3Box || control === qualitySelect || control === keepWavBox) {
+        saveRipPrefs({
+          mp3: mp3Box.checked,
+          mp3Quality: qualitySelect.value === "cbr320" ? "cbr320" : "v0",
+          keepWav: keepWavBox.checked,
+        });
+      }
+      updateControls();
+    };
     control.addEventListener("input", () => {
       if (control === driveSelect) renderDrives();
-      updateControls();
+      syncPrefs();
     });
-    control.addEventListener("change", updateControls);
+    control.addEventListener("change", syncPrefs);
   }
   lookupButton.addEventListener("click", () => void startLookup());
   searchButton.addEventListener("click", () => void startSearch());

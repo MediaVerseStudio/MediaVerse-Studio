@@ -64,6 +64,9 @@ export type FromApp =
   | { type: "movedToRoot"; id: string; moved: number; failed: number; needPermission: string[] }
   | { type: "eq"; eq: EqState }
   | { type: "spectrum"; bands: number[] }
+  | { type: "glow"; level: number }
+  | { type: "env"; delay: number; step: number; v: number[] }
+  | { type: "envClear" }
   | ({ type: "state" } & PlayerState);
 
 /** A TV playing from the phone that takes commands, with what it last said it plays. */

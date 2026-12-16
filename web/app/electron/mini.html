@@ -5,29 +5,29 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'self'">
 <title>MediaVerse Studio mini player</title>
 <style>
-  :root { --accent: #e2793a; }
+  :root { --accent: #00b8f0; }
   * { box-sizing: border-box; border-radius: 0; }
-  html, body { margin: 0; height: 100%; background: #0b0807; color: #f4ece5; font: 13px "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
+  html, body { margin: 0; height: 100%; background: #06070b; color: #f2f5fa; font: 13px "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
   .mini { display: grid; grid-template-columns: 124px 1fr; height: 100%; -webkit-app-region: drag; }
-  .cover { width: 124px; height: 124px; background: #1a1411 center / cover no-repeat; }
+  .cover { width: 124px; height: 124px; background: #0e1017 center / cover no-repeat; }
   .body { display: flex; flex-direction: column; justify-content: space-between; padding: 10px 12px 10px 14px; min-width: 0; }
   .title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .artist { color: #c9b7aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-  .bar { height: 3px; background: #2c1f18; margin: 6px 0; -webkit-app-region: no-drag; cursor: pointer; }
+  .artist { color: #aeb7c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .bar { height: 3px; background: #1e2436; margin: 6px 0; -webkit-app-region: no-drag; cursor: pointer; }
   .bar > i { display: block; height: 100%; width: 0; background: var(--accent); }
   .row { display: flex; align-items: center; gap: 6px; -webkit-app-region: no-drag; }
-  button { background: transparent; color: #f4ece5; border: 0; width: 30px; height: 28px; font: 16px "Segoe UI Symbol", "Segoe UI", sans-serif; cursor: pointer; }
+  button { background: transparent; color: #f2f5fa; border: 0; width: 30px; height: 28px; font: 16px "Segoe UI Symbol", "Segoe UI", sans-serif; cursor: pointer; }
   button:hover:not(:disabled) { color: var(--accent); }
-  button:disabled { color: #5b4c43; cursor: default; }
+  button:disabled { color: #546078; cursor: default; }
   .row button { display: grid; place-items: center; padding: 0; flex: none; }
   .row svg { width: 18px; height: 18px; fill: currentColor; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   button.play { color: var(--accent); width: 32px; height: 32px; border: 2px solid var(--accent); border-radius: 50%; }
-  button.play:disabled { border-color: #5b4c43; }
+  button.play:disabled { border-color: #546078; }
   .play .when-playing, .play.is-playing .when-paused { display: none; }
   .play.is-playing .when-playing { display: block; }
   input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); height: 18px; }
   .corner { position: absolute; top: 2px; right: 2px; display: flex; -webkit-app-region: no-drag; }
-  .corner button { width: 22px; height: 22px; font-size: 12px; color: #8a7a6f; }
+  .corner button { width: 22px; height: 22px; font-size: 12px; color: #7d879b; }
   .corner button[aria-pressed=false] { opacity: 0.4; filter: grayscale(1); }
 </style>
 </head>

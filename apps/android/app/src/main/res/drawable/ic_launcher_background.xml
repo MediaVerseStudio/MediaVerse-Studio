@@ -10,10 +10,10 @@
             <gradient
                 android:type="radial"
                 android:centerX="54"
-                android:centerY="42"
+                android:centerY="48"
                 android:gradientRadius="72"
-                android:startColor="#22150E"
-                android:endColor="#060404" />
+                android:startColor="#101320"
+                android:endColor="#06070B" />
         </aapt:attr>
     </path>
 </vector>

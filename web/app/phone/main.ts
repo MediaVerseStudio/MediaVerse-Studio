@@ -3,11 +3,28 @@
 // (apps/android), so the music goes on with the screen off and in the car. See docs/android-app.md.
 
 import { buildAlbums, buildArtists, buildGenres, buildGuestArtists, clock, searchLibrary, type Album, type Artist, type Genre } from "../tv/library.ts";
-import { analyseSong, BANDS, frameAt, type Spectrum } from "../tv/spectrum.ts";
-import { analyseInBackground } from "../tv/spectrum-thread.ts";
-import { DEFAULT_PALETTE, drawStyle, mixPalette, paletteFromPixels, VIS_FRAME_MS, type Palette } from "../tv/visuals.ts";
+import { css, DEFAULT_PALETTE, mixPalette, paletteFromPixels, type Palette } from "../tv/visuals.ts";
 import { ACCENT_CHOICES, applyAccent, loadAccent, paletteFromHex, saveAccent } from "../tv/accent-choices.ts";
 import { coverAccent, createAccent } from "../src/accent.ts";
+
+/** Whether the subtle GPU-composited ambient glow is enabled on Now Playing (kept on this phone; default on). */
+const GLOW_STORE = "mediaverse.phone.glow";
+let glowEnabled = (() => {
+  try {
+    return localStorage.getItem(GLOW_STORE) !== "off";
+  } catch {
+    return true;
+  }
+})();
+function setGlowEnabled(on: boolean): void {
+  glowEnabled = on;
+  try {
+    localStorage.setItem(GLOW_STORE, on ? "on" : "off");
+  } catch {}
+  $("#playing").classList.toggle("glow-off", !on);
+  bridge.send({ type: "visualizer", active: on && !$("#playing").hidden && !document.hidden });
+  if (on && !$("#playing").hidden && !document.hidden) startVisualizer();
+}
 
 /** The highlight colour chosen in Settings (D75, one of 20, kept on this phone), as on the PC and the TV. */
 const ACCENT_STORE = "mediaverse.phone.accent";
@@ -316,11 +333,24 @@ function onMessage(message: FromApp): void {
       eqState = message.eq;
       if (!eqDragging) document.querySelector<HTMLElement>("#eq-box") && fillEq(document.querySelector<HTMLElement>("#eq-box")!);
       break;
+    case "env":
+      pushEnvBatch(message.delay, message.step, message.v);
+      if (glowEnabled && !visFrame && !$("#playing").hidden && !document.hidden) visFrame = requestAnimationFrame(drawVisualizer);
+      break;
+    case "envClear":
+      envQueue.length = 0;
+      break;
+    case "glow":
+      pushEnvBatch(0, 16, [message.level]);
+      if (glowEnabled && !visFrame && !$("#playing").hidden && !document.hidden) visFrame = requestAnimationFrame(drawVisualizer);
+      break;
     case "spectrum":
       if (message.bands.length) {
-        liveBands = message.bands;
-        liveBandsAt = performance.now();
-        if (!visFrame && !$("#playing").hidden && !document.hidden) visFrame = requestAnimationFrame(drawVisualizer);
+        let sum = 0;
+        const low = Math.max(1, Math.min(8, message.bands.length));
+        for (let i = 0; i < low; i++) sum += message.bands[i] ?? 0;
+        pushEnvBatch(0, 16, [Math.round(sum / low)]);
+        if (glowEnabled && !visFrame && !$("#playing").hidden && !document.hidden) visFrame = requestAnimationFrame(drawVisualizer);
       }
       break;
     case "network":
@@ -429,12 +459,57 @@ function go(page: Page): void {
   render(true);
 }
 
-function switchTab(tab: Tab): void {
-  scrollOf.set(pageKey(currentPage()), view.scrollTop);
+const TAB_ORDER: Tab[] = ["artists", "genres", "albums", "songs", "favorites", "playlists", "queue", "settings"];
+let pendingSlide: "left" | "right" | null = null;
+
+function switchTab(tab: Tab, slide: "left" | "right" | null = null): void {
+  const prev = currentPage();
+  if (prev.kind === "tab" && prev.tab === tab) return;
+  if (!slide && prev.kind === "tab") {
+    const fromIdx = TAB_ORDER.indexOf(prev.tab);
+    const toIdx = TAB_ORDER.indexOf(tab);
+    if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
+      slide = toIdx > fromIdx ? "right" : "left";
+    }
+  }
+  pendingSlide = slide;
+  scrollOf.set(pageKey(prev), view.scrollTop);
   stack.length = 0;
   stack.push({ kind: "tab", tab });
   closeSearch(false);
   render();
+}
+
+// Zune HD side-to-side horizontal swipe between top-level pivot screens.
+{
+  let startX = 0;
+  let startY = 0;
+  let tracking = false;
+  view.addEventListener("touchstart", (event) => {
+    if (event.touches.length !== 1 || currentPage().kind !== "tab") { tracking = false; return; }
+    const target = event.target as HTMLElement | null;
+    if (target && target.closest("input[type='range'], .letters, .accent-swatches")) { tracking = false; return; }
+    startX = event.touches[0].clientX;
+    startY = event.touches[0].clientY;
+    tracking = true;
+  }, { passive: true });
+  view.addEventListener("touchend", (event) => {
+    if (!tracking || currentPage().kind !== "tab") return;
+    tracking = false;
+    const touch = event.changedTouches[0];
+    if (!touch) return;
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    const page = currentPage();
+    if (page.kind !== "tab") return;
+    const idx = TAB_ORDER.indexOf(page.tab);
+    if (idx < 0) return;
+    const nextIdx = dx < 0 ? idx + 1 : idx - 1;
+    if (nextIdx >= 0 && nextIdx < TAB_ORDER.length) {
+      switchTab(TAB_ORDER[nextIdx], dx < 0 ? "right" : "left");
+    }
+  }, { passive: true });
 }
 
 /** The phone's Back: Now Playing closes, then menus, then pages go back one by one; at the start, leave. */
@@ -469,7 +544,18 @@ function render(fresh = false): void {
   if (!libraryLoaded) return;
   const page = currentPage();
   const rootTab = stack[0].kind === "tab" ? stack[0].tab : null;
-  for (const button of document.querySelectorAll<HTMLButtonElement>(".tab")) button.classList.toggle("is-on", button.dataset.tab === rootTab);
+  for (const button of document.querySelectorAll<HTMLButtonElement>(".tab")) {
+    const active = button.dataset.tab === rootTab;
+    button.classList.toggle("is-on", active);
+    if (active) button.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }
+  if (pendingSlide) {
+    const cls = pendingSlide === "right" ? "swipe-from-right" : "swipe-from-left";
+    pendingSlide = null;
+    view.classList.remove("swipe-from-right", "swipe-from-left");
+    void view.offsetWidth;
+    view.classList.add(cls);
+  }
   stopVirtual();
   $("#letters").hidden = true;
   view.replaceChildren();
@@ -1150,14 +1236,31 @@ function settingsPage(): void {
   box.append(computerLink.settings());
   box.append(flagSettings());
   box.append(eqSection());
-  // The highlight colour (D75): tap a swatch. Now Playing's visualizer still follows the cover.
+  box.append(el("h2", undefined, "Now Playing"));
+  const glowRow = el("button", "switch-row");
+  glowRow.type = "button";
+  glowRow.setAttribute("role", "switch");
+  glowRow.setAttribute("aria-checked", String(glowEnabled));
+  const glowText = el("span", "row-text");
+  const glowSub = el("span", "row-sub", glowEnabled ? "Smooth ambient glow matched to the album cover" : "Off — saves battery and keeps Now Playing minimal");
+  glowText.append(el("span", "row-title", "Ambient music glow"), glowSub);
+  const glowToggle = el("span", glowEnabled ? "toggle is-on" : "toggle");
+  glowRow.append(glowText, glowToggle);
+  glowRow.addEventListener("click", () => {
+    setGlowEnabled(!glowEnabled);
+    glowRow.setAttribute("aria-checked", String(glowEnabled));
+    glowToggle.classList.toggle("is-on", glowEnabled);
+    glowSub.textContent = glowEnabled ? "Smooth ambient glow matched to the album cover" : "Off — saves battery and keeps Now Playing minimal";
+  });
+  box.append(glowRow);
+  // The highlight colour (D75): tap a swatch. Now Playing's glow still follows the cover.
   box.append(el("h2", undefined, "Highlight colour"));
   const swatches = el("div", "accent-swatches");
   const colourName = el("p", "hint accent-name", ACCENT_CHOICES.find((c) => c.hex === chosenAccent)?.name ?? "");
   for (const choice of ACCENT_CHOICES) {
     const swatch = el("button", choice.hex === chosenAccent ? "swatch is-on" : "swatch");
     swatch.type = "button";
-    swatch.style.setProperty("--swatch", choice.hex);
+    swatch.style.setProperty("--swatch", `linear-gradient(135deg, ${choice.hex} 0%, ${choice.secondary} 100%)`);
     swatch.setAttribute("aria-label", choice.name);
     swatch.setAttribute("aria-pressed", String(choice.hex === chosenAccent));
     swatch.addEventListener("click", () => {
@@ -2182,9 +2285,10 @@ seek.addEventListener("change", () => {
 function openPlaying(): void {
   if (!player.id) return;
   $("#playing").hidden = false;
+  $("#playing").classList.toggle("glow-off", !glowEnabled);
   document.body.classList.add("is-playing-open");
   playingAccent.setCover(coverColour);
-  bridge.send({ type: "visualizer", active: true });
+  bridge.send({ type: "visualizer", active: glowEnabled });
   startVisualizer();
   tick();
 }
@@ -2268,96 +2372,133 @@ document.addEventListener("visibilitychange", () => {
   if (!$("#playing").hidden) startVisualizer();
 });
 
-// ---------- The visualizer (the TV app's, fed from the phone's own copy of the song) ----------
+// ---------- Beat-locked GPU-composited Now Playing glow ----------
 
-const canvas = $<HTMLCanvasElement>("#np-vis");
-const pen = canvas.getContext("2d")!;
-const levels = new Float32Array(BANDS);
-const peaks = new Float32Array(BANDS);
-let spectrum: Spectrum | null = null;
-let analysis = { stopped: true };
-let analysedId: string | null = null;
+const glowLayer = $<HTMLElement>("#np-glow");
+$("#playing").classList.toggle("glow-off", !glowEnabled);
 let palette: Palette = chosenPalette;
 let targetPalette: Palette = chosenPalette;
+let glowAvg = 0;
+let glowOut = 0;
+/** Timestamped 16 ms PCM energy slices scheduled at the exact speaker output time (`performance.now()`). */
+const envQueue: Array<{ t: number; v: number }> = [];
 let visFrame = 0;
 let lastDrawn = 0;
-let liveBands: number[] | null = null;
-let liveBandsAt = 0;
-let visFallbackTimer: number | undefined;
+let shownOpacity = "";
+let shownTransform = "";
+let shownGlowColour = "";
+
+function pushEnvBatch(delayMs: number, stepMs: number, values: number[]): void {
+  if (!values.length) return;
+  const rx = performance.now();
+  const step = Math.max(8, stepMs || 16);
+  const expectedStart = rx + Math.max(0, delayMs);
+  // Stitch smoothly onto the tail slice when within ±55 ms of expected time to eliminate IPC jitter;
+  // snap directly to AudioSink's hardware-compensated delay whenever latency shifts (e.g., Bluetooth).
+  const tail = envQueue.length ? envQueue[envQueue.length - 1] : null;
+  const startT = tail && Math.abs(tail.t + step - expectedStart) <= 55 ? tail.t + step : expectedStart;
+  for (let i = 0; i < values.length; i++) {
+    envQueue.push({ t: startT + i * step, v: Math.max(0, Math.min(1, (values[i] ?? 0) / 255)) });
+  }
+  // Keep at most 4 seconds of lookahead in the queue.
+  if (envQueue.length > 260) envQueue.splice(0, envQueue.length - 260);
+}
+
+function sampleEnvAt(now: number): number | null {
+  if (!envQueue.length) return null;
+  // Advance past expired slices, keeping the latest slice at or before `now` as `prev`.
+  let drop = 0;
+  while (drop + 1 < envQueue.length && envQueue[drop + 1]!.t <= now) drop++;
+  if (drop > 0) envQueue.splice(0, drop);
+  const first = envQueue[0]!;
+  if (first.t > now) {
+    // Next slice is slightly in the future (e.g., first 80 ms after pressing Play): ease gently into it.
+    return first.t - now < 250 ? first.v * 0.5 : null;
+  }
+  const second = envQueue[1];
+  if (second && second.t > first.t) {
+    const frac = Math.max(0, Math.min(1, (now - first.t) / (second.t - first.t)));
+    return first.v + (second.v - first.v) * frac;
+  }
+  // Tail slice reached: decay smoothly if no new slice arrives for > 300 ms.
+  const age = now - first.t;
+  if (age > 650) {
+    envQueue.length = 0;
+    return null;
+  }
+  return age > 120 ? first.v * Math.max(0, 1 - (age - 120) / 530) : first.v;
+}
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) bridge.send({ type: "visualizer", active: false });
-  else if (!$("#playing").hidden) {
-    bridge.send({ type: "visualizer", active: true });
-    if (!visFrame) visFrame = requestAnimationFrame(drawVisualizer);
+  if (document.hidden) {
+    envQueue.length = 0;
+    bridge.send({ type: "visualizer", active: false });
+  } else if (!$("#playing").hidden) {
+    bridge.send({ type: "visualizer", active: glowEnabled });
+    if (glowEnabled && !visFrame) visFrame = requestAnimationFrame(drawVisualizer);
   }
 });
 
 function startVisualizer(): void {
-  const id = player.id;
-  const nativeBridge = !!window.mvNative;
-  const isNewSong = !!(id && id !== analysedId);
-  const needsResumeFallback = !!(id && id === analysedId && player.playing && !spectrum && analysis.stopped);
-  if (isNewSong || needsResumeFallback) {
-    analysis.stopped = true;
-    if (isNewSong) {
-      spectrum = null;
-      liveBands = null;
-      liveBandsAt = 0;
-      analysedId = id;
-    }
-    window.clearTimeout(visFallbackTimer);
-    visFallbackTimer = undefined;
-    const beginFallback = () => {
-      if (!player.playing || player.id !== id || (liveBands && performance.now() - liveBandsAt < 1000)) return;
-      const mine = (analysis = { stopped: false });
-      void analyseSong(`/media/audio/${encodeURIComponent(id)}`, mine, (found) => {
-        if (!mine.stopped && player.id === id) spectrum = found;
-      }, analyseInBackground);
-    };
-    if (player.playing) {
-      if (nativeBridge) visFallbackTimer = window.setTimeout(beginFallback, 1500);
-      else beginFallback();
-    }
+  if (!glowEnabled) return;
+  if (!visFrame && !$("#playing").hidden && !document.hidden) {
+    visFrame = requestAnimationFrame(drawVisualizer);
   }
-  if (!visFrame) visFrame = requestAnimationFrame(drawVisualizer);
 }
 
 /**
- * Kept cool for the phone (heat pass, 2026-11-17), as on the TV: at most 30 drawings a second whatever the screen's refresh
- * rate (the Pixel's screen runs at 120 Hz, and this used to draw on every one of those), nothing drawn while the page is
- * hidden, and the loop ends once the song is paused and the bars have settled (the next state message starts it again).
+ * Pure GPU-composited ambient glow (opacity + translate3d/scale only — zero canvas redraws, zero FFT, zero MP3
+ * decoding). Samples the speaker-synchronized 16 ms PCM envelope at the exact millisecond the audio leaves the
+ * speaker/headphones and animates smoothly at native 60–120 Hz.
  */
 function drawVisualizer(now: number): void {
   visFrame = 0;
-  if ($("#playing").hidden || document.hidden) {
+  if (!glowEnabled || $("#playing").hidden || document.hidden) {
     lastDrawn = 0;
     return;
   }
-  const elapsed = lastDrawn ? now - lastDrawn : VIS_FRAME_MS; // the first frame is always drawn
-  if (elapsed < VIS_FRAME_MS) {
-    visFrame = requestAnimationFrame(drawVisualizer); // not time for the next one yet
-    return;
-  }
+  const dt = lastDrawn ? Math.min(now - lastDrawn, 50) : 16.7;
   lastDrawn = now;
-  const steps = Math.min(elapsed, 100) / 16.7;
-  const rise = 1 - 0.4 ** steps;
-  const fall = 0.9 ** steps;
-  const peakFall = 0.006 * steps;
-  const live = player.playing && liveBands && now - liveBandsAt < 350 ? liveBands : null;
-  const frame = live ? null : (spectrum && player.playing ? frameAt(spectrum, positionNow(player, stateAt, performance.now()) / 1000) : null);
-  let moving = false;
-  for (let b = 0; b < BANDS; b++) {
-    const raw = live ? (live[b] ?? 0) : frame && frame.length ? frame[b] : 0;
-    const target = raw / 255;
-    levels[b] = target > levels[b] ? levels[b] + (target - levels[b]) * rise : levels[b] * fall;
-    peaks[b] = Math.max(levels[b], peaks[b] - peakFall);
-    if (levels[b] > 0.002 || peaks[b] > 0.002) moving = true;
+  const steps = dt / 16.7;
+
+  let target = 0;
+  if (player.playing) {
+    const sampled = sampleEnvAt(now);
+    if (sampled !== null) {
+      // Adaptive ~1.2 s song loudness memory + punchy transient beat detector so kick/snare hits pop clearly.
+      glowAvg += (sampled - glowAvg) * (1 - 0.985 ** steps);
+      const transient = Math.max(0, sampled - glowAvg * 0.82);
+      target = Math.min(1, 0.2 * glowAvg + 2.6 * transient);
+    } else {
+      target = 0.14;
+    }
+  } else {
+    envQueue.length = 0;
   }
-  if (palette !== targetPalette) palette = mixPalette(palette, targetPalette, 1 - 0.97 ** steps);
-  drawStyle(pen, "mirror", levels, peaks, palette, now / 1000);
-  if (moving || player.playing) visFrame = requestAnimationFrame(drawVisualizer);
-  else lastDrawn = 0;
+
+  // Crisp fast attack (~18 ms) and smooth musical release (~110 ms), normalized across 60/90/120 Hz displays.
+  const rate = target > glowOut ? 1 - 0.42 ** steps : 1 - 0.85 ** steps;
+  glowOut += (target - glowOut) * rate;
+
+  if (palette !== targetPalette) palette = mixPalette(palette, targetPalette, 1 - 0.96 ** steps);
+  const colour = css(palette.mid);
+  if (colour !== shownGlowColour) glowLayer.style.setProperty("--glow-colour", (shownGlowColour = colour));
+
+  const opacityNum = player.playing ? Math.min(0.96, 0.14 + glowOut * 0.82) : glowOut * 0.45;
+  const opacity = opacityNum.toFixed(3);
+  if (opacity !== shownOpacity) glowLayer.style.opacity = shownOpacity = opacity;
+
+  const swayX = Math.sin(now / 5400) * 6.5;
+  const scaleX = 0.95 + glowOut * 0.14;
+  const scaleY = 0.68 + glowOut * 0.48;
+  const transform = `translate3d(${swayX.toFixed(2)}%, 0, 0) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
+  if (transform !== shownTransform) glowLayer.style.transform = shownTransform = transform;
+
+  if (player.playing || glowOut > 0.005) {
+    visFrame = requestAnimationFrame(drawVisualizer);
+  } else {
+    lastDrawn = 0;
+  }
 }
 
 /** The visualizer's colours from the album cover, as on the TV. */

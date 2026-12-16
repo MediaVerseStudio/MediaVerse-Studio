@@ -219,10 +219,13 @@ class MainActivity : ComponentActivity() {
         } else {
             hadAudioPermission = audioGranted
         }
-        SpectrumTap.listener = { bands ->
+        SpectrumTap.envelopeListener = { delayMs, stepMs, levels ->
             val list = JSONArray()
-            for (b in bands) list.put(b)
-            send(JSONObject().put("type", "spectrum").put("bands", list))
+            for (v in levels) list.put(v)
+            send(JSONObject().put("type", "env").put("delay", delayMs).put("step", stepMs).put("v", list))
+        }
+        SpectrumTap.resetListener = {
+            send(JSONObject().put("type", "envClear"))
         }
         ShareServer.onChange = { sendShare() }
         ShareServer.onRemote = { sendTvs() }
@@ -273,6 +276,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         SpectrumTap.active = false
         SpectrumTap.listener = null
+        SpectrumTap.envelopeListener = null
+        SpectrumTap.resetListener = null
         CastHub.stopDiscovery()
         main.removeCallbacks(ticker)
         controllerFuture?.let { MediaController.releaseFuture(it) }

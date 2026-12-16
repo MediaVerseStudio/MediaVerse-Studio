@@ -1434,7 +1434,33 @@ async function unfavoriteTicked(tracks: ServerTrack[]): Promise<void> {
   toast(removed ? `Removed ${removed === 1 ? "1 song" : `${removed} songs`} from your favorites.` : "Could not remove those favorites.", 2500);
 }
 
+let selectingTracks = false;
+
+function syncSelectingClass(): void {
+  view.classList.toggle("is-selecting", selectingTracks || ticked.size > 0);
+}
+
+function selectTracksButton(): HTMLButtonElement {
+  const b = actionButton(selectingTracks ? "Done selecting" : "Select", () => {
+    selectingTracks = !selectingTracks;
+    if (!selectingTracks && ticked.size > 0) {
+      ticked.clear();
+      for (const box of view.querySelectorAll<HTMLElement>(".row-check")) {
+        box.classList.remove("is-on");
+        box.setAttribute("aria-checked", "false");
+      }
+      renderTickBar();
+    }
+    b.textContent = selectingTracks ? "Done selecting" : "Select";
+    syncSelectingClass();
+    if (selectingTracks) focus(view.querySelector<HTMLElement>(".row-check") ?? b);
+  });
+  b.classList.add("select-toggle");
+  return b;
+}
+
 function renderTickBar(): void {
+  syncSelectingClass();
   let bar = view.querySelector<HTMLElement>(".tick-bar");
   const chosen = tickedTracks();
   if (!chosen.length) {
@@ -1467,11 +1493,14 @@ function renderTickBar(): void {
         : [button("Add to favorites", "fav", () => void favoriteTicked(chosen), "heart")]),
     button("Clear", "clear", () => {
       ticked.clear();
+      selectingTracks = false;
       for (const box of view.querySelectorAll<HTMLElement>(".row-check")) {
         box.classList.remove("is-on");
         box.setAttribute("aria-checked", "false");
       }
       renderTickBar();
+      const toggleBtn = view.querySelector<HTMLElement>(".select-toggle");
+      if (toggleBtn) toggleBtn.textContent = "Select";
       focus(view.querySelector<HTMLElement>(".row"));
     }),
   );
@@ -1702,8 +1731,12 @@ function hideLetters(): void {
 }
 
 function renderView(): void {
-  if (renderedState !== viewState) ticked.clear(); // a different list: start with nothing ticked
+  if (renderedState !== viewState) {
+    ticked.clear(); // a different list: start with nothing ticked
+    selectingTracks = false;
+  }
   renderedState = viewState;
+  syncSelectingClass();
   hideLetters();
   view.replaceChildren();
   view.scrollTop = 0;
@@ -1743,7 +1776,10 @@ function renderView(): void {
     view.append(libraryPivots("songs", `${songs.length.toLocaleString()} songs`));
     const actions = document.createElement("div");
     actions.className = "actions";
-    actions.append(actionButton("Shuffle all", () => play(songs, Math.floor(Math.random() * songs.length), true), "shuffle"));
+    actions.append(
+      actionButton("Shuffle all", () => play(songs, Math.floor(Math.random() * songs.length), true), "shuffle"),
+      selectTracksButton(),
+    );
     view.append(actions);
     const list = document.createElement("div");
     list.className = "rows";
@@ -1803,6 +1839,7 @@ function renderView(): void {
       actionButton("Play", () => play(album.tracks, 0), "play", true),
       actionButton("Shuffle", () => play(album.tracks, Math.floor(Math.random() * album.tracks.length), true), "shuffle"),
       ...queueButtons(() => album.tracks),
+      selectTracksButton(),
     );
     const variousArtists = new Set(album.tracks.map((t) => t.artist)).size > 1;
     const list = document.createElement("div");
@@ -1869,6 +1906,7 @@ function renderView(): void {
         actionButton("Play all", () => play(favorites, 0), "play", true),
         actionButton("Shuffle", () => play(favorites, Math.floor(Math.random() * favorites.length), true), "shuffle"),
         ...queueButtons(() => favorites),
+        selectTracksButton(),
       );
       view.append(actions);
       const list = document.createElement("div");
@@ -1907,6 +1945,10 @@ function renderView(): void {
       view.append(emptyHint(hint));
       chunkedView = null;
     } else {
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      actions.append(selectTracksButton());
+      view.append(actions);
       const list = document.createElement("div");
       list.className = "name-grid";
       view.append(list);
@@ -1942,6 +1984,7 @@ function renderView(): void {
         actionButton("Play all", () => play(tracks, 0), "play", true),
         actionButton("Shuffle", () => play(tracks, Math.floor(Math.random() * tracks.length), true), "shuffle"),
         ...queueButtons(() => tracks),
+        selectTracksButton(),
       );
       view.append(actions);
       const list = document.createElement("div");
@@ -1956,6 +1999,10 @@ function renderView(): void {
       view.append(emptyHint("Nothing is queued. Play an album or a song, or tick songs and choose Play next or Add to queue."));
       chunkedView = null;
     } else {
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      actions.append(selectTracksButton());
+      view.append(actions);
       const list = document.createElement("div");
       list.className = "rows";
       view.append(list);
@@ -2275,7 +2322,7 @@ function renderSettings(): void {
     const swatch = document.createElement("button");
     swatch.type = "button";
     swatch.className = choice.hex === chosenAccent ? "swatch f is-on" : "swatch f";
-    swatch.style.setProperty("--swatch", choice.hex);
+    swatch.style.setProperty("--swatch", `linear-gradient(135deg, ${choice.hex} 0%, ${choice.secondary} 100%)`);
     swatch.setAttribute("aria-label", choice.name);
     swatch.addEventListener("focus", () => (colourName.textContent = choice.name));
     swatch.addEventListener("blur", () => (colourName.textContent = nameOf(chosenAccent)));

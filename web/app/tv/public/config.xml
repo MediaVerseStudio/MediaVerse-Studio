@@ -6,7 +6,7 @@
     <tizen:profile name="tv-samsung"/>
     <content src="index.html"/>
     <feature name="http://tizen.org/feature/screen.size.all"/>
-    <icon src="icon.png"/>
+    <icon src="icon-prism-v2.png"/>
     <name>MediaVerse Studio</name>
     <description>Play your personal music library on Samsung Smart TV with large album covers, time-stamped lyrics, and visualizers from MediaVerse Studio on your computer, a Jellyfin server, or a USB drive.</description>
     <author href="https://github.com/MediaVerseStudio/MediaVerse-Studio">MediaVerse Studio</author>

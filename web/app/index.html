@@ -18,10 +18,20 @@
     </div>
     <main>
       <header class="app-header">
-        <img class="brand-logo" src="./mediaverse-emblem.png" alt="" />
-        <div>
+        <svg class="brand-logo" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="mv-brand-grad" x1="40" y1="36" x2="226" y2="218" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="var(--accent, #00b8f0)"/>
+              <stop offset="100%" stop-color="var(--accent-2, #aa5cc3)"/>
+            </linearGradient>
+          </defs>
+          <polygon points="44,72 78,32 224,128 78,224 44,184" stroke="url(#mv-brand-grad)" stroke-width="12.5" stroke-linejoin="round"/>
+          <polygon points="94,80 176,128 94,176" stroke="url(#mv-brand-grad)" stroke-width="12.5" stroke-linejoin="round"/>
+          <path d="M78 32 L94 80 M44 72 L94 80 M44 184 L94 176 M78 224 L94 176 M176 128 L224 128" stroke="url(#mv-brand-grad)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="brand-meta">
           <p class="eyebrow">PERSONAL MUSIC LIBRARY</p>
-          <h1 class="brand-title"><img class="brand-wordmark" src="./mediaverse-wordmark.png" alt="MediaVerse Studio" /></h1>
+          <h1 class="brand-title"><span class="brand-wordmark-text">MediaVerse <span class="brand-studio">Studio</span></span></h1>
           <p id="status" role="status">Loading your library…</p>
         </div>
         <nav aria-label="Primary navigation">
@@ -224,7 +234,6 @@
         </div>
         <div class="settings-panel" data-settings-panel="rip" role="tabpanel">
         <div id="settings-archive"></div>
-        <p class="field-hint">Drive checks and the MP3 quality are on the Rip a CD page.</p>
         </div>
         <div class="settings-panel" data-settings-panel="lyrics" role="tabpanel">
         <div id="settings-lyrics"></div>

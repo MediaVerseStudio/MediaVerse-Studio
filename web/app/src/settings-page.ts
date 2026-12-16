@@ -25,6 +25,7 @@ import {
 
 import { el } from "./dom";
 import type { ArchiveView } from "./rip-format";
+import { loadRipPrefs, RIP_PREFS_EVENT, saveRipPrefs } from "./rip-prefs";
 
 let idCounter = 0;
 const nextId = (prefix: string): string => `${prefix}-${(idCounter += 1)}`;
@@ -286,7 +287,10 @@ export function initSettingsPage(root: HTMLElement): { refresh: () => Promise<vo
     formBox.append(identity.box, mb.box, cddb.box, acoustid.box, discogs.box, photos.box, gracenote.box, art.box);
   }
 
+  let lastArchiveView: ArchiveView | null = null;
+
   function renderArchive(view: ArchiveView): void {
+    lastArchiveView = view;
     archiveBox.replaceChildren();
     const box = group("Media Library Archive", "A separate folder where lossless FLAC copies of your CDs are kept. It is write-only: it never appears in your library or playback, and it must be a different folder from your music library, not inside it and not containing it.");
     box.add(
@@ -305,8 +309,46 @@ export function initSettingsPage(root: HTMLElement): { refresh: () => Promise<vo
       clear.addEventListener("click", () => void setArchive(null));
       box.add(clear);
     }
-    archiveBox.append(box.box);
+
+    const prefs = loadRipPrefs();
+    const defaults = group("CD ripping defaults", "These defaults are shared with the Rip a CD page and remembered for every disc you rip.");
+    const qualitySelect = el("select");
+    for (const [value, label] of [
+      ["v0", "Best variable quality (V0, recommended)"],
+      ["cbr320", "Constant 320 kbps"],
+    ] as const) {
+      const option = el("option", undefined, label);
+      option.value = value;
+      qualitySelect.append(option);
+    }
+    qualitySelect.value = prefs.mp3Quality;
+    qualitySelect.disabled = !prefs.mp3;
+    qualitySelect.addEventListener("change", () => {
+      const current = loadRipPrefs();
+      saveRipPrefs({ ...current, mp3Quality: qualitySelect.value === "cbr320" ? "cbr320" : "v0" });
+    });
+    const openRip = el("button", "secondary", "Open Rip a CD (optical drives & ripping)");
+    openRip.type = "button";
+    openRip.addEventListener("click", () => document.querySelector<HTMLButtonElement>("[data-page=rip]")?.click());
+    defaults.add(
+      checkbox("Make MP3 copies for my music library", prefs.mp3, (on) => {
+        const current = loadRipPrefs();
+        qualitySelect.disabled = !on;
+        saveRipPrefs({ ...current, mp3: on });
+      }),
+      labelled("MP3 quality", qualitySelect),
+      checkbox("Keep the temporary WAV files afterwards", prefs.keepWav, (on) => {
+        const current = loadRipPrefs();
+        saveRipPrefs({ ...current, keepWav: on });
+      }),
+      openRip,
+    );
+
+    archiveBox.append(box.box, defaults.box);
   }
+  window.addEventListener(RIP_PREFS_EVENT, () => {
+    if (lastArchiveView) renderArchive(lastArchiveView);
+  });
 
   type ListenView = { seconds: number; min: number; max: number; recommended_min: number; recommended_max: number };
 
@@ -329,9 +371,9 @@ export function initSettingsPage(root: HTMLElement): { refresh: () => Promise<vo
 
   async function loadListen(): Promise<void> {
     try {
-      renderListen(await invoke<ListenView>("get_listen_settings"));
+      renderListen(await invoke<ListenView>("get_listen_settings", { urgent: true }));
     } catch (thrown) {
-      showProblems(splitProblems(toApiError(thrown).message));
+      listenBox.replaceChildren(el("p", "field-hint", toApiError(thrown).message));
     }
   }
 
@@ -361,9 +403,9 @@ export function initSettingsPage(root: HTMLElement): { refresh: () => Promise<vo
 
   async function loadLyricsSettings(): Promise<void> {
     try {
-      renderLyrics(await invoke<LyricsView>("get_lyrics_settings"));
+      renderLyrics(await invoke<LyricsView>("get_lyrics_settings", { urgent: true }));
     } catch (thrown) {
-      showProblems(splitProblems(toApiError(thrown).message));
+      lyricsBox.replaceChildren(el("p", "field-hint", toApiError(thrown).message));
     }
   }
 
@@ -397,9 +439,9 @@ export function initSettingsPage(root: HTMLElement): { refresh: () => Promise<vo
 
   async function loadHistory(): Promise<void> {
     try {
-      renderHistory(await invoke<HistoryView>("list_history"));
+      renderHistory(await invoke<HistoryView>("list_history", { urgent: true }));
     } catch (thrown) {
-      showProblems(splitProblems(toApiError(thrown).message));
+      historyBox.replaceChildren(el("p", "field-hint", toApiError(thrown).message));
     }
   }
 
@@ -467,25 +509,39 @@ export function initSettingsPage(root: HTMLElement): { refresh: () => Promise<vo
     }
   }
 
-  async function refresh(): Promise<void> {
-    say("Loading settings…");
+  async function loadArchive(): Promise<void> {
     try {
-      draft = await invoke<MetadataView>("get_metadata_settings");
+      renderArchive(await invoke<ArchiveView>("get_archive_settings", { urgent: true }));
+    } catch (thrown) {
+      archiveBox.replaceChildren(el("p", "field-hint", toApiError(thrown).message));
+    }
+  }
+
+  async function loadMetadata(): Promise<void> {
+    try {
+      draft = await invoke<MetadataView>("get_metadata_settings", { urgent: true });
       edits = {};
       editing = new Set();
       showProblems([]);
       render();
-      renderArchive(await invoke<ArchiveView>("get_archive_settings"));
-      await loadHistory();
-      await loadLyricsSettings();
-      await loadListen();
-      say("");
     } catch (thrown) {
       draft = null;
       formBox.replaceChildren();
       const error = toApiError(thrown);
       say(error.code === "unknown_command" ? "Settings are not available in this version of the app." : error.message);
     }
+  }
+
+  async function refresh(): Promise<void> {
+    say("Loading settings…");
+    await Promise.allSettled([
+      loadMetadata(),
+      loadArchive(),
+      loadHistory(),
+      loadLyricsSettings(),
+      loadListen(),
+    ]);
+    if (statusLine.textContent === "Loading settings…") say("");
   }
 
   saveButton.addEventListener("click", () => void save());

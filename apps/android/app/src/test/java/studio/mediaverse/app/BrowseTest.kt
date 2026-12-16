@@ -32,4 +32,19 @@ class BrowseTest {
     fun malformedPlaylistJsonReturnsEmpty() {
         assertTrue(Playlists.parse("not-json").isEmpty())
     }
+
+    @Test
+    fun folderTreeCollapsesCommonRootAndListsSubfoldersAndSongs() {
+        val lib = Library(sample)
+        assertEquals("Music", lib.folders.rootPath)
+        val top = lib.folders.subfolders(lib.folders.rootPath)
+        assertEquals(listOf("Artist A", "Artist B"), top.map { it.name })
+        assertEquals(2, top[0].trackCount)
+        assertEquals(1, top[0].childFolderCount)
+
+        val artistAChildren = lib.folders.subfolders("Music/Artist A")
+        assertEquals(listOf("Album X"), artistAChildren.map { it.name })
+        assertEquals(listOf(1L, 2L), lib.folders.directSongs("Music/Artist A/Album X").map { it.id })
+        assertEquals(listOf(1L, 2L), lib.folders.allSongsUnder("Music/Artist A").map { it.id })
+    }
 }

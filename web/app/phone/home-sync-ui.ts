@@ -466,6 +466,7 @@ export function createHomeSync(deps: HomeSyncDeps): HomeSync {
     box.append(el("p", "hint", `Connected to ${session.name}. ${say("Chosen music is kept on this phone and played from here; edits made on the server (tags, covers, lyrics) come down at the next sync, and songs you stop keeping are taken off.")} ${deps.computer ? "Favorites, flags and playlists are kept in step both ways." : "Playlists and flags are kept in step both ways."}`));
     statusLine = el("p", "hint", status || "Ready.");
     statusLine.setAttribute("role", "status");
+    const syncRow = el("div", "sync-actions");
     const sync = el("button", "primary", running ? "Stop" : "Sync everything");
     sync.type = "button";
     sync.addEventListener("click", () => {
@@ -475,13 +476,14 @@ export function createHomeSync(deps: HomeSyncDeps): HomeSync {
         setStatus("Stopping after this song…");
       } else void run(false, true);
     });
-    box.append(sync);
+    syncRow.append(sync);
     if (!running) {
       const part = el("button", "secondary", "Sync 5 minutes' worth");
       part.type = "button";
       part.addEventListener("click", () => void run(true, true));
-      box.append(part);
+      syncRow.append(part);
     }
+    box.append(syncRow);
     bar = el("progress", "sync-progress");
     paintBar();
     box.append(bar, statusLine);

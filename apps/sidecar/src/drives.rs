@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-pub const COMMANDS: [&str; 147] = [
+pub const COMMANDS: [&str; 148] = [
     "list_lyrics_instrumental",
     "mark_lyrics_instrumental",
     "unmark_lyrics_instrumental",
@@ -73,6 +73,7 @@ pub const COMMANDS: [&str; 147] = [
     "reject_lyrics_candidate",
     "remove_lyrics_review",
     "tag_untagged",
+    "tag_tools_survey",
     "convert_survey",
     "convert_to_mp3",
     "id3_survey",
@@ -1602,6 +1603,36 @@ impl Drives {
                     }
                 }))
             }
+            "tag_tools_survey" => {
+                let Some(root) = (self.library_root)() else {
+                    return Err(failure(
+                        "invalid_arguments",
+                        "No music library folder is chosen.",
+                    ));
+                };
+                let target = if self.settings.id3v24() { 4 } else { 3 };
+                Ok(self.start_job(move |this, id| {
+                    let (canceller, stop) = Canceller::flag();
+                    if let Ok(mut jobs) = this.jobs.lock() {
+                        jobs.insert(id.to_owned(), canceller);
+                    }
+                    let progress = |phase: &str, done: usize, total: usize| {
+                        this.output.emit(
+                            "job-progress",
+                            json!({
+                                "job_id": id,
+                                "kind": "tag_tools_survey",
+                                "phase": phase,
+                                "done": done,
+                                "total": total,
+                            }),
+                        );
+                    };
+                    Ok(crate::tag_standard::combined_survey(
+                        &root, target, &stop, &progress,
+                    ))
+                }))
+            }
             "convert_survey" => {
                 let Some(root) = (self.library_root)() else {
                     return Err(failure(
@@ -2458,8 +2489,11 @@ impl Drives {
                     ));
                 };
                 Ok(self.start_job(move |this, id| {
+                    let mut on_find = |found: usize| {
+                        this.output.emit("job-progress", json!({ "job_id": id, "kind": "gaps", "phase": "finding", "found": found }));
+                    };
                     let mut progress = |done: usize, total: usize| {
-                        this.output.emit("job-progress", json!({ "job_id": id, "kind": "gaps", "tracks_done": done, "tracks_total": total }));
+                        this.output.emit("job-progress", json!({ "job_id": id, "kind": "gaps", "phase": "checking", "tracks_done": done, "tracks_total": total }));
                     };
                     // A folder that cannot be read (a network drive not connected yet) is an error, not an empty library:
                     // an empty answer read as "nothing missing", and forgot what earlier checks had read.
@@ -2473,7 +2507,7 @@ impl Drives {
                         ));
                     }
                     let cache = this.data_dir.join("library-gaps-cache.json");
-                    Ok(crate::library_gaps::scan_with_cache(&root, Some(&cache), &mut progress))
+                    Ok(crate::library_gaps::scan_with_cache_and_find(&root, Some(&cache), &mut on_find, &mut progress))
                 }))
             }
             "scan_defects" => {

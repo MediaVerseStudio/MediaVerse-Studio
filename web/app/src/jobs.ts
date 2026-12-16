@@ -5,7 +5,7 @@ import { invoke, listen } from "./desktop-bridge";
 
 type Finished<T> = { job_id: string; ok: true; result: T } | { job_id: string; ok: false; error: { code: string; message: string } };
 
-export type JobProgress = { job_id?: string; kind?: string; done?: number; total?: number; tracks_done?: number; tracks_total?: number; current?: string };
+export type JobProgress = { job_id?: string; kind?: string; phase?: string; found?: number; done?: number; total?: number; tracks_done?: number; tracks_total?: number; current?: string };
 
 /** `onProgress` hears the job's own `job-progress` events (for a progress bar), including any sent before the reply that names the job arrived. */
 export async function runJob<T>(command: string, args: Record<string, unknown>, onProgress?: (progress: JobProgress) => void): Promise<T> {

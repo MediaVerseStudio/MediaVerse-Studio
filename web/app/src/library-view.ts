@@ -43,7 +43,7 @@ type Settings = {
 
 const SETTINGS_KEY = "mediaverse.library-view.v1";
 const DEFAULTS: Settings = {
-  columns: ["number", "title", "length", "artist", "genre", "bitrate", "added"],
+  columns: ["number", "title", "length"],
   widths: {},
   albumOrder: "year-asc",
   ignoreArticles: true,
@@ -236,12 +236,74 @@ export function initLibraryView(libraryRoot: HTMLElement, artistRoot: HTMLElemen
   let wallKey = "";
   let wallSongs: LibraryTrack[] | null = null;
 
+  /** Fast deterministic hash for subtle per-artist stacking variation. */
+  function artistHash(name: string): number {
+    let h = 2166136261;
+    for (let i = 0; i < name.length; i++) {
+      h ^= name.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  /**
+   * Builds a zero-blur multi-sleeve CSS box-shadow representing the artist's remaining albums beneath the top 3
+   * real covers. Zero extra image reads or decodes, yet 2 vs 8 vs 27 albums is unmistakable at a glance.
+   */
+  function buildStackDepthShadow(extraAlbums: number, seed: number, leanDir: number): string {
+    const layers = Math.min(extraAlbums, 24);
+    const tones = [
+      "rgba(218, 206, 194, 0.56)",
+      "rgba(156, 144, 134, 0.50)",
+      "rgba(238, 228, 218, 0.48)",
+      "rgba(176, 162, 150, 0.52)",
+    ];
+    const shadows: string[] = [];
+    let state = (seed ^ 0x9e3779b9) >>> 0;
+    for (let i = 1; i <= layers; i++) {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      const jitter = (((state >>> 24) % 5) - 2) * 0.65; // -1.3px .. +1.3px natural hand-stacked edge variance
+      const dx = (leanDir * i * 0.36 + jitter).toFixed(1);
+      const yEdge = (i * 1.75).toFixed(1);
+      const yGroove = (i * 1.75 + 0.95).toFixed(1);
+      const tone = tones[(seed + i) % tones.length];
+      shadows.push(`${dx}px ${yEdge}px 0 0 ${tone}`);
+      shadows.push(`${dx}px ${yGroove}px 0 0 rgba(9, 7, 6, 0.96)`);
+    }
+    const baseY = (layers * 1.75 + 6).toFixed(1);
+    const baseBlur = Math.min(26, 11 + Math.round(layers * 0.65));
+    shadows.push(`0 ${baseY}px ${baseBlur}px rgba(0, 0, 0, 0.82)`);
+    return shadows.join(", ");
+  }
+
   /**
    * The covers of an artist's albums, piled. With `photo` (the artist wall, not album results), the artist's own photo
    * (the "Artist" picture in their songs) is laid on top of the pile when they have one (D97).
+   * Only the top 3 covers load images (keeping scrolling snappy); remaining albums render as a physical stacked sleeve
+   * pile underneath so a 2-album artist and a 27-album discography read unmistakably different at a glance.
    */
   function stack(albums: AlbumGroup[], name: string, photo = false): HTMLElement {
+    const hash = artistHash(name);
+    const styleVariant = hash % 4;
+    const leanDir = styleVariant === 0 ? -1 : styleVariant === 1 ? 1 : styleVariant === 2 ? -0.55 : 0.55;
     const box = el("span", "lib-stack");
+    box.dataset.stackStyle = String(styleVariant);
+    box.dataset.albumCount = String(albums.length);
+
+    // Up to three real covers: the newest on top, two older ones fanned behind it.
+    const shown = albums.slice(-3);
+    const extra = Math.max(0, albums.length - shown.length);
+    const liftPx = Math.min(extra * 0.62, 14);
+    box.style.setProperty("--stack-lift", `${liftPx.toFixed(1)}px`);
+
+    if (extra > 0) {
+      box.classList.add("has-deep-stack");
+      const depth = el("span", "lib-stack-depth");
+      depth.setAttribute("aria-hidden", "true");
+      depth.style.boxShadow = buildStackDepthShadow(extra, hash, leanDir);
+      box.append(depth);
+    }
+
     if (photo && deps.artistPhotoUrl) {
       const paths = albums.slice(0, 4).map((album) => album.songs[0].source_uri);
       const photoUrl = deps.artistPhotoUrl;
@@ -260,8 +322,7 @@ export function initLibraryView(libraryRoot: HTMLElement, artistRoot: HTMLElemen
       );
       watcher.observe(box);
     }
-    // Up to three covers: the newest on top, two older ones turned out behind it.
-    const shown = albums.slice(-3);
+
     shown.forEach((album, index) => {
       const card = el("span", `lib-stack-card lib-stack-${shown.length - index}`);
       card.append(el("span", "lib-stack-initial", (album.name === "Unknown album" ? name : album.name).slice(0, 1).toUpperCase()));
@@ -326,7 +387,7 @@ export function initLibraryView(libraryRoot: HTMLElement, artistRoot: HTMLElemen
       if (groups.length || guests.length) wall.append(grid);
       if (found.albums.length) {
         wall.append(el("h3", "lib-letter-heading lib-result-heading", "albums"));
-        const albums = el("div", "lib-artist-grid");
+        const albums = el("div", "lib-album-grid");
         for (const album of found.albums.slice(0, 120)) albums.append(albumTile(album.name, album.artist, album.songs));
         wall.append(albums);
       }
@@ -381,13 +442,15 @@ export function initLibraryView(libraryRoot: HTMLElement, artistRoot: HTMLElemen
         present.add(letter);
         const heading = el("h3", "lib-letter-heading", letter);
         heading.dataset.letter = letter === "#" ? "num" : letter;
-        grid = el("div", "lib-artist-grid");
+        grid = el("div", "lib-album-grid");
         wall.append(heading, grid);
       }
       const ordered = [...album.songs].sort((a, b) => (a.disc_number ?? 1) - (b.disc_number ?? 1) || (a.track_number ?? 0) - (b.track_number ?? 0));
       const tile = albumTile(album.name, album.artist, ordered);
-      // Open the artist's page at this album, rather than at the top.
-      tile.addEventListener("click", () => (pendingAlbum = album.name), { capture: true });
+      // Open the artist's page at this album, rather than at the top (ignore 1-click hover Play).
+      tile.addEventListener("click", (event) => {
+        if (!(event.target instanceof Element && event.target.closest(".lib-quick-play"))) pendingAlbum = album.name;
+      }, { capture: true });
       grid!.append(tile);
     }
     for (const [letter, button] of letterButtons) button.disabled = !present.has(letter);
@@ -409,37 +472,74 @@ export function initLibraryView(libraryRoot: HTMLElement, artistRoot: HTMLElemen
   }
 
   function artistTile(artist: ReturnType<typeof artistWall>[number]["artists"][number]): HTMLElement {
-    const tile = el("button", "lib-artist");
-    tile.type = "button";
+    const tile = el("div", "lib-artist");
+    tile.tabIndex = 0;
+    tile.setAttribute("role", "button");
+    const stackBox = stack(artist.albums, artist.name, true);
+    const quickPlay = el("button", "lib-quick-play");
+    quickPlay.type = "button";
+    quickPlay.setAttribute("aria-label", `Play ${artist.name}`);
+    quickPlay.title = `Play ${artist.name}`;
+    quickPlay.append(icon("play", { size: 16, filled: true }));
+    quickPlay.addEventListener("click", (event) => {
+      event.stopPropagation();
+      deps.play(inPlayOrder(artist.songs as LibraryTrack[]), 0);
+    });
+    stackBox.append(quickPlay);
     const text = el("span", "lib-artist-text");
     text.append(
       el("span", "lib-artist-name", artist.name),
-      el("span", "lib-artist-line", artist.albums.length > 1 ? `${plural(artist.albums.length, "album")}, ${plural(artist.songs.length, "song")}` : plural(artist.songs.length, "song")),
+      el("span", "lib-artist-line", artist.albums.length > 1 ? `${plural(artist.albums.length, "album")} · ${plural(artist.songs.length, "song")}` : plural(artist.songs.length, "song")),
     );
     const total = formatTotal(artist.lengthMs);
-    if (total) text.append(el("span", "lib-artist-line", total));
-    if (artist.genre) text.append(el("span", "lib-artist-genre", artist.genre));
-    tile.append(stack(artist.albums, artist.name, true), text);
+    const sub = [total, artist.genre].filter(Boolean).join(" · ");
+    if (sub) text.append(el("span", "lib-artist-genre", sub));
+    tile.append(stackBox, text);
     tile.addEventListener("click", () => deps.openArtist(artist.name));
+    tile.addEventListener("keydown", (event) => {
+      if (event.target === tile && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        deps.openArtist(artist.name);
+      }
+    });
     // Right-click (or the menu key): play the artist, or add them to what is playing (owner, 2026-11-06).
     onMenu(tile, (x, y) => artistMenu(x, y, artist.name, inPlayOrder(artist.songs as LibraryTrack[])));
     return tile;
   }
 
-  /** An album found by the search: its cover, name and artist; click opens the artist, right-click plays it. */
+  /** An album tile in the Albums gallery or search results: bold square artwork, 1-click hover play, click opens artist at this album. */
   function albumTile(name: string, artist: string, songs: LibraryTrack[]): HTMLElement {
-    const tile = el("button", "lib-artist lib-album-result");
-    tile.type = "button";
-    const cover = el("span", "lib-stack");
-    const card = el("span", "lib-stack-card lib-stack-1");
-    card.append(el("span", "lib-stack-initial", name.slice(0, 1).toUpperCase()));
-    lazyCover(card, songs[0].source_uri);
-    cover.append(card);
-    const text = el("span", "lib-artist-text");
+    const tile = el("div", "lib-album-tile lib-album-result");
+    tile.tabIndex = 0;
+    tile.setAttribute("role", "button");
+    const cover = el("div", "lib-album-cover");
+    const art = el("span", "lib-album-art");
+    art.append(el("span", "lib-stack-initial", name.slice(0, 1).toUpperCase()));
+    lazyCover(art, songs[0].source_uri, `Cover of ${name}`);
+    const quickPlay = el("button", "lib-quick-play");
+    quickPlay.type = "button";
+    quickPlay.setAttribute("aria-label", `Play ${name}`);
+    quickPlay.title = `Play ${name}`;
+    quickPlay.append(icon("play", { size: 18, filled: true }));
+    quickPlay.addEventListener("click", (event) => {
+      event.stopPropagation();
+      deps.play(songs, 0);
+    });
+    cover.append(art, quickPlay);
+    const text = el("div", "lib-album-meta");
     const year = songs.find((s) => s.release_year)?.release_year;
-    text.append(el("span", "lib-artist-name", name), el("span", "lib-artist-line", artist), el("span", "lib-artist-genre", [year ? String(year) : "", plural(songs.length, "song")].filter(Boolean).join(" · ")));
+    text.append(
+      el("span", "lib-album-name", name),
+      el("span", "lib-album-sub", [artist, year ? String(year) : ""].filter(Boolean).join(" · ")),
+    );
     tile.append(cover, text);
     tile.addEventListener("click", () => deps.openArtist(artist));
+    tile.addEventListener("keydown", (event) => {
+      if (event.target === tile && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        deps.openArtist(artist);
+      }
+    });
     onMenu(tile, (x, y) =>
       openMenu(x, y, [
         { label: "Play album", action: () => deps.play(songs, 0) },
@@ -565,7 +665,9 @@ export function initLibraryView(libraryRoot: HTMLElement, artistRoot: HTMLElemen
       if (albums.length) holder.append(el("hr", "lib-result-rule"));
       holder.append(el("h3", "lib-letter-heading lib-result-heading lib-also-heading", ` also appears in:`), songTable(alsoAlbums));
     }
-    artistRoot.replaceChildren(top, heading, holder);
+    const sheet = el("div", "lib-artist-sheet");
+    sheet.append(heading, holder);
+    artistRoot.replaceChildren(top, sheet);
     barHeight.observe(top);
     setBarHeight(top);
     setTimeout(() => setBarHeight(top), 0); // once the page is showing
@@ -767,7 +869,7 @@ export function initLibraryView(libraryRoot: HTMLElement, artistRoot: HTMLElemen
     const colgroup = el("colgroup");
     if (settings.showArt) {
       const art = el("col");
-      art.style.width = "220px";
+      art.style.width = "256px";
       colgroup.append(art);
     }
     for (const column of columns) {
@@ -892,16 +994,22 @@ export function initLibraryView(libraryRoot: HTMLElement, artistRoot: HTMLElemen
     const art = el("button", "lib-art");
     art.type = "button";
     art.title = `Play ${album.name}`;
-    art.append(el("span", "lib-stack-initial", album.name.slice(0, 1).toUpperCase()));
-    lazyCover(art, album.songs[0].source_uri, `Cover of ${album.name}`);
+    const artInner = el("span", "lib-art-img");
+    artInner.append(el("span", "lib-stack-initial", album.name.slice(0, 1).toUpperCase()));
+    lazyCover(artInner, album.songs[0].source_uri, `Cover of ${album.name}`);
+    const playBadge = el("span", "lib-art-play");
+    playBadge.setAttribute("aria-hidden", "true");
+    playBadge.append(icon("play", { size: 20, filled: true }));
+    art.append(artInner, playBadge);
     art.addEventListener("click", () => deps.play(album.songs, 0));
     const facts = el("div", "lib-album-facts");
     const artists = [...new Set(album.songs.map((s) => s.artist).filter(Boolean))];
+    const topMeta = [album.year ? String(album.year) : "", album.genre ?? ""].filter(Boolean).join(" · ");
+    const subMeta = [plural(album.songs.length, "song"), formatTotal(album.lengthMs)].filter(Boolean).join(" · ");
     facts.append(
-      el("span", undefined, artists.length > 2 ? "Various artists" : artists.join(", ")),
-      el("span", undefined, album.genre ?? ""),
-      el("span", undefined, album.year ? String(album.year) : ""),
-      el("span", "lib-album-count", [plural(album.songs.length, "song"), formatTotal(album.lengthMs)].filter(Boolean).join(" · ")),
+      el("span", "lib-album-artist-line", artists.length > 2 ? "Various artists" : artists.join(", ")),
+      ...(topMeta ? [el("span", undefined, topMeta)] : []),
+      el("span", "lib-album-count", subMeta),
     );
     const actions = el("div", "lib-album-actions");
     const pictures = el("button", "icon-button");

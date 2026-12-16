@@ -124,6 +124,7 @@ const allowedCommands = new Set([
   "apply_tag_repair",
   "undo_tag_repair",
   "id3_survey",
+  "tag_tools_survey",
   "standardize_id3",
   "tag_untagged",
   "get_tag_settings",
@@ -265,7 +266,7 @@ function createWindow() {
     // Title bar and taskbar icon (D86). brand/ holds the sources; tools/make-brand-assets.ps1 remakes it.
     // Windows takes the .ico (several sizes); elsewhere an .ico is not read, so the PNG is used.
     icon: path.join(__dirname, process.platform === "win32" ? "icon.ico" : "icon.png"),
-    backgroundColor: "#050404",
+    backgroundColor: "#06070b",
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

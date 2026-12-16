@@ -92,7 +92,20 @@
 
     <section id="browse" class="screen" hidden>
       <header class="tabs">
-        <span class="brand">MediaVerse</span>
+        <span class="brand">
+          <svg class="brand-mark" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="mv-tv-grad" x1="40" y1="36" x2="226" y2="218" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="var(--accent, #00b8f0)"/>
+                <stop offset="100%" stop-color="var(--accent-2, #aa5cc3)"/>
+              </linearGradient>
+            </defs>
+            <polygon points="44,72 78,32 224,128 78,224 44,184" stroke="url(#mv-tv-grad)" stroke-width="14" stroke-linejoin="round"/>
+            <polygon points="94,80 176,128 94,176" stroke="url(#mv-tv-grad)" stroke-width="14" stroke-linejoin="round"/>
+            <path d="M78 32 L94 80 M44 72 L94 80 M44 184 L94 176 M78 224 L94 176 M176 128 L224 128" stroke="url(#mv-tv-grad)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>MediaVerse</span>
+        </span>
 <!-- Owner's order (2026-11-06): Now playing, the library (artists, albums, genres and songs chosen inside it), search
      beside it, favorites, playlists (the queue is there too), Settings. Fewer tabs, so the listener's name fits. -->
         <button class="tab f" type="button" data-tab="playing">Now playing</button>

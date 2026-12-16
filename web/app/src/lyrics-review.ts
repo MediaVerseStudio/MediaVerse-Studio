@@ -241,7 +241,7 @@ export function initLyricsReview(deps: LyricsReviewDeps): {
     }
 
     // The editor's own playback controls: the window hides the player bar, and timing a song means going back a few seconds again and again (owner, 2026-11-23).
-    const playButton = button("▶ Play", () => toggle(), "", "Play or pause the song (Space, when the cursor is not in the words)");
+    const playButton = button("▶ Play", () => toggle(), "secondary lyric-play-btn", "Play or pause the song (Space, when the cursor is not in the words)");
     const seekBar = el("input", "sync-seek");
     seekBar.type = "range";
     seekBar.min = "0";
@@ -328,7 +328,7 @@ export function initLyricsReview(deps: LyricsReviewDeps): {
     type AiAnswer = { lines: { ms: number; placed: boolean; flags: string[] }[]; placed: number; doubtful: number; anchored: number; words_fit: boolean };
     let beforeAi: SyncLine[] | null = null;
     let aiRunning = false;
-    const aiButton = button("Lyric AI: time the lines", (event) => void aiTime(event.shiftKey), "", "The Lyric AI listens to the song and times the lines. Lines you timed by hand (marked) stay exactly where you put them, and the AI places the others between them. Press it again after fixing a few lines. Shift-click: time every line again, ignoring your own.");
+    const aiButton = button("Lyric AI: time the lines", (event) => void aiTime(event.shiftKey), "secondary lyric-ai-btn", "The Lyric AI listens to the song and times the lines. Lines you timed by hand (marked) stay exactly where you put them, and the AI places the others between them. Press it again after fixing a few lines. Shift-click: time every line again, ignoring your own.");
     const undoAi = button("Undo the AI's timing", () => {
       if (!beforeAi) return;
       retime(beforeAi);
@@ -634,7 +634,7 @@ export function initLyricsReview(deps: LyricsReviewDeps): {
 
     /** The buttons under the words. */
     function bottomRow(shown: Entry): HTMLElement {
-      const foot = el("div", "row-actions");
+      const foot = el("div", "row-actions lyric-editor-foot");
       foot.append(button(own ? "Save to the song" : "Confirm and save to the song", () => void save(), ""));
       if (!own) foot.append(button("Not a match: reject", () => void reject()));
       foot.append(
@@ -643,7 +643,7 @@ export function initLyricsReview(deps: LyricsReviewDeps): {
         button("This song is instrumental", () => void instrumental(), "secondary", "There is nothing sung: remove the lyrics and suggestions, and mark the song instrumental"),
       );
       if (own && shown.candidates.some((candidate) => candidate.source === "file")) foot.append(button("Remove the lyrics", () => void removeLyrics(), "secondary"));
-      foot.append(button("Close", () => close()));
+      foot.append(button("Close", () => close(), "secondary"));
       return foot;
     }
 
@@ -686,8 +686,12 @@ export function initLyricsReview(deps: LyricsReviewDeps): {
         }),
       );
       footRow = bottomRow(entry);
-      const hint = el("p", "field-hint", "Click in the words to edit them like a document: select several lines to copy, cut or paste them between other lines (pasted lines have no time yet: press now on each one). Enter splits a line, Backspace joins two, Ctrl+Z undoes, and Ctrl+Enter times the line the cursor is in as it starts. Misspelled words are underlined; right-click one for suggestions. Space plays or pauses (outside the words) and Alt+Left or Right jumps 5 seconds (with Shift, 1). Lines you time by hand are marked: the Lyric AI keeps those where they are and times the others around them.");
-      box.replaceChildren(headRow, searched, transport, tools, status, hint, list, message, footRow);
+      const tips = el("details", "te-tips");
+      tips.append(
+        el("summary", undefined, "Tips & keyboard shortcuts"),
+        el("p", "field-hint", "Click in the words to edit them like a document: select several lines to copy, cut or paste them between other lines (pasted lines have no time yet: press now on each one). Enter splits a line, Backspace joins two, Ctrl+Z undoes, and Ctrl+Enter times the line the cursor is in as it starts. Misspelled words are underlined; right-click one for suggestions. Space plays or pauses (outside the words) and Alt+Left or Right jumps 5 seconds (with Shift, 1). Lines you time by hand are marked: the Lyric AI keeps those where they are and times the others around them."),
+      );
+      box.replaceChildren(headRow, searched, transport, tools, status, tips, list, message, footRow);
       drawLines();
       refreshTransport();
       if (first.note) message.textContent = first.note;

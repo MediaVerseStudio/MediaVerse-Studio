@@ -8,7 +8,7 @@ import { songKey } from "../phone/flags.ts";
 import { el } from "./dom";
 import type { Flag } from "./flag-format";
 import type { FlagStore } from "./flags";
-import { chooseServer, chosenServer, desktopJellyfin, onChosenServerChange, readSaved as read, SESSION_STORE, writeSaved as write } from "./jellyfin-desktop";
+import { chooseServer, chosenServer, desktopJellyfin, onChosenServerChange, readSaved as read, savedDesktopSession, SESSION_STORE, writeSaved as write } from "./jellyfin-desktop";
 import { shareFlagLists } from "./jellyfin-profiles.ts";
 import { describeProblemSync, syncProblemTracks, type SongLike } from "./problem-sync.ts";
 import { describePlaylistSync, syncPlaylists, type PcPlaylist, type PlaylistSyncState } from "./playlist-sync.ts";
@@ -65,7 +65,8 @@ export function renderProblemSync(root: HTMLElement, deps: ProblemSyncDeps): { s
       serverSongs: { value: async (s: Session) => (await jf.serverSongs(s)).map((song) => ({ id: song.id, path: byId.get(song.id.toLowerCase()) ?? `jellyfin:loose-${song.id.toLowerCase()}/${song.id.toLowerCase()}` })) },
     }) as typeof jf;
   }
-  let session = read<Session | null>(SESSION_STORE, null);
+  let session = savedDesktopSession();
+  let signedInUser: { id: string; name: string; admin: boolean } | null = null;
   let status = "";
   let code = "";
   let syncing = false;
@@ -74,6 +75,34 @@ export function renderProblemSync(root: HTMLElement, deps: ProblemSyncDeps): { s
   let rescanTimer: number | undefined;
   /** Whether the server is asked to look for changed files after this program saves something (it needs an administrator's account on the server). */
   let rescanOn = read<boolean>(RESCAN_STORE, true);
+
+  async function refreshSignedInUser(): Promise<void> {
+    const active = session;
+    if (!active) {
+      signedInUser = null;
+      draw();
+      return;
+    }
+    const me = await jf.me(active).catch(() => null);
+    if (session?.token !== active.token) return;
+    signedInUser = me ? { id: me.id, name: me.name, admin: me.admin } : null;
+    draw();
+  }
+
+  window.addEventListener("mediaverse-jellyfin-session", () => {
+    const next = savedDesktopSession();
+    const changed = next?.token !== session?.token || next?.userId !== session?.userId || next?.serverId !== session?.serverId;
+    session = next;
+    if (changed) {
+      signedInUser = null;
+      if (session) {
+        void refreshSignedInUser();
+        scheduleSync();
+      } else {
+        draw();
+      }
+    }
+  });
 
   /** The server is asked to rescan its library a little after the last save, so the TV and phone see new tags, lyrics and covers. */
   function rescanSoon(): void {
@@ -214,6 +243,7 @@ export function renderProblemSync(root: HTMLElement, deps: ProblemSyncDeps): { s
       window.dispatchEvent(new Event("mediaverse-jellyfin-session"));
       status = `Signed in to ${signedIn.name}.`;
       code = "";
+      void refreshSignedInUser();
       draw();
       void sync();
     } catch (error) {
@@ -225,17 +255,28 @@ export function renderProblemSync(root: HTMLElement, deps: ProblemSyncDeps): { s
     }
   }
 
+  const accountLine = el("p", "jellyfin-account-line");
   const message = el("p", "field-hint");
   message.setAttribute("role", "status");
   const codeBox = el("p", "jellyfin-code");
   const actions = el("div", "dialog-actions");
 
   function draw(): void {
+    const chosen = chosenServer();
+    if (session) {
+      const serverName = chosen?.name || session.name || "Jellyfin";
+      accountLine.hidden = false;
+      accountLine.textContent = signedInUser
+        ? `Signed in to ${serverName} as ${signedInUser.name} (${signedInUser.admin ? "administrator" : "profile"}).`
+        : `Signed in to ${serverName}.`;
+    } else {
+      accountLine.hidden = true;
+      accountLine.textContent = "";
+    }
     message.textContent = status;
     codeBox.textContent = code;
     codeBox.hidden = !code;
     actions.replaceChildren();
-    const chosen = chosenServer();
     if (!chosen) {
       actions.append(el("p", "field-hint", "Choose your default server above (Use this server), then sign in to it here."));
       return;
@@ -247,6 +288,7 @@ export function renderProblemSync(root: HTMLElement, deps: ProblemSyncDeps): { s
       const out = button("Sign out");
       out.addEventListener("click", () => {
         session = null;
+        signedInUser = null;
         write(SESSION_STORE, null);
         status = "Signed out. Flags stay as they are.";
         window.dispatchEvent(new Event("mediaverse-jellyfin-session"));
@@ -279,6 +321,7 @@ export function renderProblemSync(root: HTMLElement, deps: ProblemSyncDeps): { s
   root.replaceChildren(
     el("h4", undefined, "Sign in, flags and playlists"),
     el("p", "field-hint", "Signed in to the default server, this program shares your flags and playlists with your TVs and phones. Songs they flag arrive on the Review page (even if this program was closed), and \"Done\" there clears them everywhere. Playlists you make here are copied to the server, and playlists made on a TV, a phone or in Jellyfin come here. Only songs are shared, not flag reasons or notes."),
+    accountLine,
     codeBox,
     message,
     actions,
@@ -286,6 +329,7 @@ export function renderProblemSync(root: HTMLElement, deps: ProblemSyncDeps): { s
     el("p", "field-hint", "Editing songs here works because this program changes the files in your music folder directly (for a server's shared folder, through the share); Jellyfin only needs telling to look again. The rescan needs an administrator's account on the server."),
   );
   draw();
+  if (session) void refreshSignedInUser();
 
   // Sync at start and every few minutes while signed in (the server may have been away).
   if (session) setTimeout(() => void sync(), 5_000);

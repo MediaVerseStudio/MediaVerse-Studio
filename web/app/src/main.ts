@@ -141,6 +141,23 @@ const chooseFolderButton = document.querySelector<HTMLButtonElement>("#choose-fo
 const rescanButton = document.querySelector<HTMLButtonElement>("#rescan-collection");
 const collectionRootElement = document.querySelector<HTMLElement>("#collection-root");
 const statusElement = document.querySelector<HTMLElement>("#status");
+if (statusElement) {
+  let statusHideTimer = 0;
+  const syncStatusToast = (): void => {
+    window.clearTimeout(statusHideTimer);
+    const text = statusElement.textContent?.trim() ?? "";
+    if (!text) {
+      statusElement.classList.remove("is-visible");
+      return;
+    }
+    statusElement.classList.add("is-visible");
+    if (!text.includes("…") && !text.endsWith("...")) {
+      statusHideTimer = window.setTimeout(() => statusElement.classList.remove("is-visible"), 4500);
+    }
+  };
+  new MutationObserver(syncStatusToast).observe(statusElement, { childList: true, characterData: true, subtree: true });
+  syncStatusToast();
+}
 const libraryPage = document.querySelector<HTMLElement>("#library-page")!;
 const artistPage = document.querySelector<HTMLElement>("#artist-page")!;
 const drivesPage = document.querySelector<HTMLElement>("#drives-page")!;
@@ -152,6 +169,11 @@ new ResizeObserver(() => document.documentElement.style.setProperty("--player-he
 // Sticky things (the song list's column headings, the selection bar) stop just below the sticky app header.
 const appHeader = document.querySelector<HTMLElement>(".app-header");
 if (appHeader) new ResizeObserver(() => document.documentElement.style.setProperty("--header-height", `${appHeader.offsetHeight}px`)).observe(appHeader);
+// Review sub-navigation stays sticky below the app header; inner sticky bars (e.g. Fix tags) sit cleanly below it.
+const reviewSubnav = document.querySelector<HTMLElement>("#review-page .subnav");
+if (reviewSubnav) new ResizeObserver(() => {
+  if (reviewSubnav.offsetHeight) document.documentElement.style.setProperty("--review-subnav-height", `${reviewSubnav.offsetHeight}px`);
+}).observe(reviewSubnav);
 // The highlight colour (D72): the chosen one (Settings > Display), or the cover's while Now Playing is open.
 const accent = createAccent();
 // Playlists (D74): Library > Playlists, and "Add to playlist" on every right-click menu of songs.
@@ -516,7 +538,9 @@ const settingsView = initSettingsPage(settingsPage);
 document.querySelector("#settings-form")?.addEventListener("submit", (event) => event.preventDefault());
 // Settings > Tags & files: convert to MP3, one ID3 version. Changed files are read again by the folder watcher;
 // the covers may have moved with them, so the remembered ones are forgotten.
-const tagTools = initTagTools(document.querySelector<HTMLElement>("#settings-tags")!, () => forgetCovers());
+const tagToolsRoot = document.querySelector<HTMLElement>("#settings-tags")!;
+const tagTools = initTagTools(tagToolsRoot, () => forgetCovers());
+onShown(tagToolsRoot.parentElement ?? tagToolsRoot, () => void tagTools.refresh());
 const issueCountElement = document.querySelector<HTMLElement>("#issue-count")!;
 const issueList = document.querySelector<HTMLUListElement>("#issue-list")!;
 // The tag-issue list is drawn only on screen (see renderIssuesPage); draw it when it comes into view.
@@ -894,6 +918,17 @@ function moreButton(label: string, grow: () => void): HTMLLIElement {
   item.append(button);
   return item;
 }
+type DesktopPage = "artist" | "home" | "library" | "review" | "rip" | "settings";
+const PAGE_ORDER: Record<DesktopPage, number> = {
+  home: 0,
+  library: 1,
+  artist: 1.5,
+  review: 2,
+  rip: 3,
+  settings: 4,
+};
+let lastRenderedPage: DesktopPage | null = null;
+
 function renderPages(): void {
   timed("backdrop.refresh", () => backdrop.refresh());
   timed("renderIssuesPage", () => renderIssuesPage());
@@ -914,6 +949,19 @@ function renderPages(): void {
   ripPageElement.hidden = activePage !== "rip";
   reviewPageElement.hidden = activePage !== "review";
   settingsPage.hidden = activePage !== "settings";
+  if (lastRenderedPage && lastRenderedPage !== activePage) {
+    const dir = PAGE_ORDER[activePage] >= PAGE_ORDER[lastRenderedPage] ? "zune-slide-right" : "zune-slide-left";
+    const target = activePage === "home" ? homePageElement
+      : activePage === "library" ? libraryPage
+      : activePage === "artist" ? artistPage
+      : activePage === "review" ? reviewPageElement
+      : activePage === "rip" ? ripPageElement
+      : settingsPage;
+    target.classList.remove("zune-slide-right", "zune-slide-left");
+    void target.offsetWidth;
+    target.classList.add(dir);
+  }
+  lastRenderedPage = activePage;
   for (const button of navigationButtons) {
     button.classList.toggle("is-active", button.dataset.page === activePage);
   }
@@ -1095,11 +1143,10 @@ for (const button of navigationButtons) {
         reviewHub.show(reviewHub.current());
       }
       if (page === "home") {
-        void homePage.render();
+        void homePage.render().then(() => homePage.center());
       }
       if (page === "settings") {
         void settingsView.refresh();
-        void tagTools.refresh();
       }
     }
   });

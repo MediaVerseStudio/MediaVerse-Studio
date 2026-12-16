@@ -1,12 +1,13 @@
-// Settings > Jellyfin > Profiles (D213): makes profiles on the default server (with the administrator's name and password, used once
-// and not kept) and copies an existing account's favorites and playlists, and this computer's favorites, into one. Text is set with
-// textContent. The logic is in jellyfin-profiles.ts.
+// Settings > Jellyfin > Profiles (D213): picks which Jellyfin profile this computer uses (so favorites,
+// playlists and shared flags match your phone and TV), adds new profiles (with the administrator's name and
+// password, used once and not kept), and copies an existing account's favorites and playlists into a profile.
+// Text is set with textContent. The logic is in jellyfin-profiles.ts.
 
 import type { ServerUser, Session } from "../phone/jellyfin-phone.ts";
 import { el } from "./dom";
-import { chosenServer, desktopJellyfin, onChosenServerChange, savedDesktopSession } from "./jellyfin-desktop";
+import { chosenServer, desktopJellyfin, deviceId, onChosenServerChange, savedDesktopSession, SESSION_STORE, writeSaved } from "./jellyfin-desktop";
 import { copyIntoProfile, createProfile, describeCopy, listProfiles, openProfile, shareFlagLists } from "./jellyfin-profiles.ts";
-import { serverSongId } from "./library-mode";
+import { serverLibrary, serverSongId } from "./library-mode";
 import { tailKey } from "./playlist-sync.ts";
 
 export type ProfilesSettingsDeps = {
@@ -36,6 +37,7 @@ export function renderProfilesSettings(root: HTMLElement, deps: ProfilesSettings
   root.className = "profiles-settings";
   const jf = desktopJellyfin();
   const listed = el("p", "field-hint");
+  const picker = el("div", "profile-picker");
   const status = el("p", "field-hint");
   status.setAttribute("role", "status");
 
@@ -45,6 +47,8 @@ export function renderProfilesSettings(root: HTMLElement, deps: ProfilesSettings
   const add = button("Add profile", "");
   const form = el("div", "profile-form");
   form.append(name.row, adminName.row, adminPassword.row, add);
+  const addDisclosure = el("details", "profile-disclosure");
+  addDisclosure.append(el("summary", undefined, "Add a new profile"), form);
 
   const into = el("select");
   const intoRow = el("label", "profile-field");
@@ -57,26 +61,81 @@ export function renderProfilesSettings(root: HTMLElement, deps: ProfilesSettings
   hideRow.append(hide, hideText);
   const copy = button("Copy favorites and playlists");
   const copyNote = el("p", "field-hint");
-  const copyBox = el("div", "profile-form");
-  copyBox.append(el("p", "field-label", "Move your own things into a profile"), copyNote, intoRow, hideRow, copy);
+  const copyForm = el("div", "profile-form");
+  copyForm.append(copyNote, intoRow, hideRow, copy);
+  const copyDisclosure = el("details", "profile-disclosure");
+  copyDisclosure.append(el("summary", undefined, "Copy favorites and playlists into a profile"), copyForm);
 
   let profiles: ServerUser[] = [];
+  let currentUser: ServerUser | null = null;
   let account = "";
   let busy = false;
   let looking = false;
+  let openedOnce = false;
+
+  async function useProfile(profile: ServerUser): Promise<void> {
+    const server = chosenServer();
+    if (!server) return;
+    status.textContent = `Switching to ${profile.name}…`;
+    const next = await openProfile(jf, server, profile.name);
+    writeSaved(SESSION_STORE, next);
+    if (serverLibrary()) {
+      await window.mediaVerse?.jellyfinStreamSession?.({
+        base: next.base,
+        token: next.token,
+        userId: next.userId,
+        deviceId: next.deviceId ?? deviceId(),
+      }).catch(() => undefined);
+    }
+    window.dispatchEvent(new Event("mediaverse-jellyfin-session"));
+    currentUser = profile;
+    account = "";
+    status.textContent = `Now using profile ${profile.name} on ${server.name}.`;
+  }
 
   function draw(): void {
     const server = chosenServer();
-    form.hidden = !server;
+    addDisclosure.hidden = !server;
     const session = savedDesktopSession();
-    copyBox.hidden = !server || !session || profiles.length === 0 || !account;
-    listed.textContent = !server
-      ? "Choose your default server above (Use this server) to see and add profiles."
-      : looking
-        ? `Looking for profiles on ${server.name}…`
-        : profiles.length
-          ? `Profiles on ${server.name}: ${profiles.map((p) => p.name).join(", ")}.`
-          : `No profiles on ${server.name} yet.`;
+    copyDisclosure.hidden = !server || !session || profiles.length === 0 || !account;
+
+    if (!server) {
+      listed.textContent = "Choose your default server above (Use this server) to pick or add a profile.";
+    } else if (looking) {
+      listed.textContent = `Looking for profiles on ${server.name}…`;
+    } else if (currentUser && profiles.some((p) => p.id === currentUser!.id)) {
+      listed.textContent = `This computer is signed in with the ${currentUser.name} profile on ${server.name}.`;
+    } else if (currentUser) {
+      listed.textContent = `This computer is signed in as ${currentUser.name}${currentUser.admin ? " (administrator)" : ""}. Pick a profile below to use it here.`;
+    } else if (profiles.length > 0) {
+      listed.textContent = `Pick your profile on ${server.name} to sign in without a password:`;
+    } else {
+      listed.textContent = `No profiles on ${server.name} yet. Add one below.`;
+    }
+
+    if (!looking && server && !openedOnce) {
+      openedOnce = true;
+      addDisclosure.open = profiles.length === 0;
+    }
+
+    picker.replaceChildren();
+    picker.hidden = !server || profiles.length === 0;
+    for (const profile of profiles) {
+      const active = currentUser?.id === profile.id;
+      const row = el("div", active ? "profile-row is-active" : "profile-row");
+      const label = el("strong", "profile-row-name", profile.name);
+      row.append(label);
+      if (active) {
+        row.append(el("span", "profile-badge", "Using this profile"));
+      } else {
+        const pick = button("Use this profile", "");
+        pick.disabled = busy;
+        pick.addEventListener("click", () => void run(() => useProfile(profile)));
+        row.append(pick);
+      }
+      picker.append(row);
+    }
+
     const chosen = into.value;
     into.replaceChildren(
       ...profiles.map((p) => {
@@ -96,12 +155,18 @@ export function renderProfilesSettings(root: HTMLElement, deps: ProfilesSettings
     const server = chosenServer();
     looking = !!server;
     draw();
-    if (!server) return;
+    if (!server) {
+      profiles = [];
+      currentUser = null;
+      account = "";
+      return;
+    }
     try {
       profiles = await listProfiles(jf, server.base);
       const session = savedDesktopSession();
-      // An account that is itself a profile has nothing to move.
       const me = session && session.serverId === server.id ? await jf.me(session).catch(() => null) : null;
+      currentUser = me;
+      // An account that is itself a profile has nothing to move.
       account = me && !profiles.some((p) => p.id === me.id) ? me.name : "";
     } catch (thrown) {
       status.textContent = said(thrown);
@@ -141,7 +206,7 @@ export function renderProfilesSettings(root: HTMLElement, deps: ProfilesSettings
       await letEveryoneAtTheFlags(savedDesktopSession());
       await refresh();
       into.value = made.name;
-      status.textContent = `${made.name} was added. It can be picked on your devices.`;
+      status.textContent = `${made.name} was added. Click “Use this profile” above or pick it on your phone or TV.`;
     }),
   );
 
@@ -183,14 +248,18 @@ export function renderProfilesSettings(root: HTMLElement, deps: ProfilesSettings
     }),
   );
 
-  onChosenServerChange(() => void refresh());
+  onChosenServerChange(() => {
+    openedOnce = false;
+    void refresh();
+  });
   root.replaceChildren(
     el("h4", undefined, "Profiles"),
-    el("p", "field-hint", "A profile has its own favorites, playlists and last played, and no password: pick yours on the TV, the phone or the computer. Profiles are users on your Jellyfin server, so only its administrator's password can add one. Anyone on your home network can open them."),
+    el("p", "field-hint", "A profile has its own favorites, playlists and listening history, with no password: pick yours on this computer, your phone or your TV."),
     listed,
-    form,
-    copyBox,
+    picker,
     status,
+    copyDisclosure,
+    addDisclosure,
   );
   draw();
   return { refresh: () => void refresh() };

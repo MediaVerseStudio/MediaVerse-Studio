@@ -1,6 +1,6 @@
 :root {
-  color: #f4e8df;
-  background: #17110e;
+  color: #f2f5fa;
+  background: #06070b;
   font-family: Inter, "Segoe UI", sans-serif;
 }
 
@@ -55,21 +55,21 @@ nav {
 
 .nav-button {
   background: transparent;
-  border: 1px solid #805542;
-  color: #f4e8df;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
 }
 
 .nav-button.is-active,
 .nav-button:hover,
 .nav-button:focus-visible {
-  background: #e88647;
-  border-color: #e88647;
-  color: #1a100b;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 
 section {
-  background: #241813;
-  border: 1px solid #5b3b2e;
+  background: var(--surface, #0e1017);
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
   padding: 1.5rem;
 }
@@ -122,8 +122,8 @@ input {
 }
 
 .choice-menu {
-  background: #17110e;
-  border: 1px solid #805542;
+  background: #0e1017;
+  border: 1px solid var(--line-strong);
   border-radius: 0.4rem;
   display: grid;
   max-height: 10rem;
@@ -137,7 +137,7 @@ input {
 .choice-menu button {
   background: transparent;
   border-radius: 0;
-  color: #f4e8df;
+  color: var(--ink);
   font-weight: 500;
   justify-self: stretch;
   text-align: left;
@@ -145,13 +145,13 @@ input {
 
 .choice-menu button:hover,
 .choice-menu button:focus-visible {
-  background: #5b3b2e;
+  background: var(--accent-soft);
 }
 
 button {
-  background: #e88647;
+  background: var(--accent);
   border: 0;
-  color: #1a100b;
+  color: var(--accent-ink);
   cursor: pointer;
   font-weight: 700;
   justify-self: start;
@@ -348,8 +348,8 @@ dialog form {
 }
 
 .drive-progress {
-  background: #17110e;
-  border: 1px solid #805542;
+  background: #0e1017;
+  border: 1px solid var(--line-strong);
   border-radius: 0.75rem;
   display: grid;
   gap: 0.75rem;
@@ -361,14 +361,14 @@ dialog form {
 }
 
 .drive-progress progress {
-  accent-color: #e88647;
+  accent-color: var(--accent);
   height: 1.1rem;
   width: 100%;
 }
 
 .drive-result {
-  background: #17110e;
-  border: 1px solid #805542;
+  background: #0e1017;
+  border: 1px solid var(--line-strong);
   border-radius: 0.75rem;
   padding: 1.25rem;
 }
@@ -721,13 +721,13 @@ main { padding-top: 0; gap: 1.2rem; }
 .app-header h1 { font-size: 1.35rem; margin: 0; }
 .app-header #status { margin: 0.1rem 0 0; font-size: 0.8rem; opacity: 0.75; max-width: 28rem; }
 .app-header .brand-logo { height: 3.4rem; width: 5.2rem; }
-.subnav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0 1rem; border-bottom: 1px solid #3a251a; padding-bottom: 0.5rem; }
-.subnav-button { background: transparent; border: 1px solid #805542; color: #f4e8df; }
-.subnav-button.is-active, .subnav-button:hover, .subnav-button:focus-visible { background: #e88647; border-color: #e88647; color: #1a100b; }
+.subnav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0 1rem; border-bottom: 1px solid var(--line); padding-bottom: 0.5rem; }
+.subnav-button { background: transparent; border: 1px solid var(--line-strong); color: var(--ink); }
+.subnav-button.is-active, .subnav-button:hover, .subnav-button:focus-visible { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .review-panel[hidden] { display: none; }
-.settings-block { border: 1px solid #5a3a20; border-radius: 8px; padding: 0.8rem 1rem 1rem; margin: 0.8rem 0; }
+.settings-block { border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem 1rem 1rem; margin: 0.8rem 0; }
 .settings-block h3 { margin-top: 0; }
-.drive-setup { border: 1px solid #5a3a20; border-radius: 8px; padding: 0.6rem 1rem; margin: 0.8rem 0; }
+.drive-setup { border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 1rem; margin: 0.8rem 0; }
 .drive-setup summary { cursor: pointer; font-weight: 600; }
 @media (max-width: 900px) { .app-header nav { grid-column: 1 / -1; } }
 
@@ -735,10 +735,10 @@ main { align-content: start; }
 .app-header { align-self: start; }
 
 /* ---- Getting Started ---- */
-.setup-box { border: 2px solid #e88647; border-radius: 10px; padding: 1rem 1.2rem; margin: 0 0 1.4rem; background: rgba(232, 134, 71, 0.07); }
+.setup-box { border: 2px solid var(--accent); border-radius: 10px; padding: 1rem 1.2rem; margin: 0 0 1.4rem; background: var(--accent-soft); }
 .setup-box[hidden] { display: none; }
 .setup-box h3 { margin: 0 0 0.3rem; }
-.setup-step { border-top: 1px solid #5a3a20; padding: 0.7rem 0; }
+.setup-step { border-top: 1px solid var(--line); padding: 0.7rem 0; }
 .setup-step h4 { margin: 0 0 0.2rem; }
 .setup-step.is-done h4 { color: #8fd18f; }
 .setup-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.4rem; }
@@ -750,7 +750,7 @@ main { align-content: start; }
 
 /* ---- Tag issues: groups, selection, batch editor ---- */
 #issue-tools { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; margin: 0.5rem 0 0.8rem; }
-.issue-group { display: flex; gap: 0.6rem; align-items: center; margin-top: 1rem; padding: 0.4rem 0; border-top: 1px solid #5a3a20; }
+.issue-group { display: flex; gap: 0.6rem; align-items: center; margin-top: 1rem; padding: 0.4rem 0; border-top: 1px solid var(--line); }
 .issue-pick { margin-right: 0.5rem; }
 .compilation-check { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.4rem 0; font-size: 0.9em; }
 #edit-album-artist[readonly] { opacity: 0.75; }
@@ -763,20 +763,24 @@ li:has(> .issue-pick) > .issue-pick { grid-column: 1; grid-row: 1; align-self: s
 /* ==== Minimal dark look (D32): square corners, one dark palette, the album-art wall behind every page ==== */
 :root {
   color-scheme: dark;
-  --ink: #f2ece6;
-  --ink-dim: #b9aea6;
-  --ink-faint: #8a807a;
-  --accent: #e88647;
-  --accent-ink: #120a05;
-  --panel: rgba(10, 8, 7, 0.8);
-  --panel-solid: #120e0c;
-  --line: rgba(255, 255, 255, 0.1);
+  --ink: #f2f5fa;
+  --ink-dim: #aeb7c8;
+  --ink-faint: #7d879b;
+  --accent: #00b8f0;
+  --accent-2: #aa5cc3;
+  --accent-grad: linear-gradient(135deg, #00b8f0 0%, #aa5cc3 100%);
+  --accent-ink: #06070b;
+  --accent-soft: rgba(0, 184, 240, 0.16);
+  --accent-line: rgba(0, 184, 240, 0.58);
+  --panel: rgba(11, 13, 20, 0.86);
+  --panel-solid: #0e1017;
+  --line: rgba(255, 255, 255, 0.11);
   --line-strong: rgba(255, 255, 255, 0.22);
-  background: #050404;
+  background: #06070b;
   color: var(--ink);
 }
 *, *::before, *::after { border-radius: 0 !important; }
-html, body { background: #050404; overflow-x: clip; }
+html, body { background: #06070b; overflow-x: clip; }
 main { position: relative; z-index: 1; background: transparent; }
 
 /* Panels let the wall show through, faintly. */
@@ -802,26 +806,40 @@ input, select, textarea, .field input[type="text"], .field input[type="number"],
 .eyebrow { color: var(--accent); }
 .field-hint, .group-intro, .page-heading > p, li span, .drive-meta, .drive-hint { color: var(--ink-dim); }
 
-/* Top bar: wraps instead of running off the edge, so every page stays reachable at any window width. */
+/* Top bar: solid obsidian so ambient glows never wash out the logo or title; mouse & keyboard first compact density. */
 .app-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 1rem;
-  background: rgba(5, 4, 4, 0.86);
+  gap: 0.45rem 0.9rem;
+  background: #06070b;
+  border-top: 2px solid transparent;
+  border-image: var(--accent-grad) 1 0 0 0;
   border-bottom: 1px solid var(--line);
   min-width: 0;
 }
 .app-header > div { flex: 1 1 14rem; min-width: 0; }
-.app-header .brand-logo { border: 0; background: transparent; }
-/* Brand (D86): the record artwork large, the logo's own lettering beside it (both cut from brand/mediaverse-logo.jpg
-   with the black made transparent), in place of a small copy of the whole logo and a plain-text title. */
-.app-header .brand-logo { height: 4.4rem; width: auto; aspect-ratio: 545 / 377; object-fit: contain; border-radius: 0; margin: -0.3rem -0.2rem -0.3rem 0; }
-.app-header .brand-title { line-height: 0; margin: 0 0 0.15rem; }
-.brand-wordmark { height: 2.7rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center; }
+.app-header .brand-logo {
+  border: 0;
+  background: transparent;
+  height: 2.75rem;
+  width: 2.75rem;
+  flex: none;
+  display: block;
+  margin: 0;
+}
+.app-header .brand-title { line-height: 1.1; margin: 0 0 0.12rem; font-size: 1.45rem; font-weight: 400; letter-spacing: -0.015em; }
+.brand-wordmark-text { color: var(--ink); font-weight: 500; }
+.brand-studio {
+  background: var(--accent-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 600;
+}
 @media (max-width: 40rem) {
-  .app-header .brand-logo { height: 3.2rem; }
-  .brand-wordmark { height: 2rem; }
+  .app-header .brand-logo { height: 2.2rem; width: 2.2rem; }
+  .app-header .brand-title { font-size: 1.2rem; }
 }
 .app-header nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 1.1rem; min-width: 0; flex: 0 1 auto; margin-left: auto; }
 .nav-button {
@@ -844,7 +862,7 @@ input, select, textarea, .field input[type="text"], .field input[type="number"],
 /* The wall itself. */
 /* The full width of the window, scrollbar included (100vw), not "inset: 0": inset 0 stops at the scrollbar, so on a page tall enough to scroll the wall was 15 px narrower and the whole
    collage jumped about 8 px sideways against a page that does not scroll (owner, 2026-11-25). The scrollbar simply covers its strip of the wall. */
-.backdrop { position: fixed; inset: 0 auto 0 0; width: 100vw; z-index: 0; overflow: hidden; pointer-events: none; background: #050404; }
+.backdrop { position: fixed; inset: 0 auto 0 0; width: 100vw; z-index: 0; overflow: hidden; pointer-events: none; background: #06070b; }
 .backdrop-wall {
   position: absolute;
   inset: 0;
@@ -872,11 +890,11 @@ input, select, textarea, .field input[type="text"], .field input[type="number"],
   position: absolute;
   inset: -25%;
   background:
-    radial-gradient(60% 50% at 25% 30%, #b0207a 0%, transparent 70%),
-    radial-gradient(55% 45% at 75% 65%, #c8761f 0%, transparent 70%),
-    linear-gradient(120deg, #6a1f6e, #8a4a14);
+    radial-gradient(60% 50% at 25% 30%, var(--accent, #00b8f0) 0%, transparent 70%),
+    radial-gradient(55% 45% at 75% 65%, var(--accent-2, #aa5cc3) 0%, transparent 70%),
+    linear-gradient(120deg, color-mix(in srgb, var(--accent, #00b8f0) 45%, #06070b), color-mix(in srgb, var(--accent-2, #aa5cc3) 45%, #06070b));
   mix-blend-mode: color;
-  opacity: 0.9;
+  opacity: 0.78;
   animation: aurora-hue 240s linear infinite, aurora-drift 90s ease-in-out infinite alternate;
 }
 .backdrop-shade {
@@ -905,8 +923,8 @@ html[data-mask-fixed][data-motion="still"] .backdrop-aurora, html[data-mask-fixe
 .np-tile, .np-tile-library, .np-tile-artist, .np-tile-queue { filter: grayscale(1) contrast(1.1) brightness(0.55); }
 .np-tile-queue { filter: grayscale(1) contrast(1.1) brightness(0.72); }
 .np-tile-current { filter: none; box-shadow: 0 0 0 3px #fff; }
-.np-aurora { position: absolute; inset: -25%; pointer-events: none; mix-blend-mode: color; opacity: 0.9;
-  background: radial-gradient(60% 50% at 30% 35%, #b0207a 0%, transparent 70%), radial-gradient(55% 45% at 70% 60%, #c8761f 0%, transparent 70%), linear-gradient(120deg, #6a1f6e, #8a4a14);
+.np-aurora { position: absolute; inset: -25%; pointer-events: none; mix-blend-mode: color; opacity: 0.78;
+  background: radial-gradient(60% 50% at 30% 35%, var(--accent, #00b8f0) 0%, transparent 70%), radial-gradient(55% 45% at 70% 60%, var(--accent-2, #aa5cc3) 0%, transparent 70%), linear-gradient(120deg, color-mix(in srgb, var(--accent, #00b8f0) 45%, #06070b), color-mix(in srgb, var(--accent-2, #aa5cc3) 45%, #06070b));
   animation: aurora-hue 240s linear infinite, aurora-drift 90s ease-in-out infinite alternate; }
 .np-tint { background: linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.35) 55%, rgba(0, 0, 0, 0.6)); }
 .np-queue, .np-lyrics, .np-tab { background: rgba(0, 0, 0, 0.72); }
@@ -914,18 +932,19 @@ html[data-mask-fixed][data-motion="still"] .backdrop-aurora, html[data-mask-fixe
 
 /* The highlight colour (D72) is registered so it can fade: it changes with each cover in Now Playing and back
    to the chosen colour (Settings > Display) outside it. accent.ts sets it on <html>. */
-@property --accent { syntax: "<color>"; inherits: true; initial-value: #e88647; }
-html { transition: --accent 0.9s ease; }
-/* In Now Playing the music glow takes the cover's colour too. */
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #00b8f0; }
+@property --accent-2 { syntax: "<color>"; inherits: true; initial-value: #aa5cc3; }
+html { transition: --accent 0.9s ease, --accent-2 0.9s ease; }
+/* In Now Playing the music glow takes the dual-tone cover palette too. */
 .now-playing .music-glow {
   background: radial-gradient(50% 45% at 50% 100%,
-    color-mix(in srgb, var(--accent) 95%, transparent) 0%,
-    color-mix(in srgb, var(--accent) 45%, transparent) 45%,
+    color-mix(in srgb, var(--accent) 92%, transparent) 0%,
+    color-mix(in srgb, var(--accent-2) 48%, transparent) 45%,
     transparent 75%);
 }
-/* Settings > Display: the 16 highlight colours as small square swatches (radio buttons underneath). */
+/* Settings > Display: the 22 dual-tone themes as clean square swatches (radio buttons underneath). */
 .accent-choices { border: 0; margin: 0.8rem 0; padding: 0; }
-.accent-swatches { display: grid; grid-template-columns: repeat(8, 1.9rem); gap: 0.4rem; margin-top: 0.4rem; }
+.accent-swatches { display: grid; grid-template-columns: repeat(11, 1.9rem); gap: 0.4rem; margin-top: 0.4rem; }
 .accent-swatch { position: relative; width: 1.9rem; height: 1.9rem; background: var(--swatch); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); }
 .accent-swatch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .accent-swatch:hover { outline: 1px solid var(--line-strong); outline-offset: 2px; }
@@ -939,7 +958,7 @@ html { transition: --accent 0.9s ease; }
 }
 
 /* Player bar */
-.player-bar { background: rgba(5, 4, 4, 0.92); border-top: 1px solid var(--line); }
+.player-bar { background: rgba(6, 7, 11, 0.95); border-top: 1px solid var(--line); }
 
 /* Dialogs: dark, square, and never taller than the window, with Close always in view. */
 dialog { background: var(--panel-solid); border: 1px solid var(--line-strong); color: var(--ink); }
@@ -969,24 +988,23 @@ main { grid-template-columns: minmax(0, 1fr); width: 100%; }
 main > *, section, .page { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .home-row { max-width: 100%; }
 progress { accent-color: var(--accent); }
-.app-header { background: rgba(5, 4, 4, 0.95); }
+.app-header { background: #06070b; }
 
-/* ==== Music glow, screen care and motion levels (D32) ==== */
-/* A soft red-orange glow along the bottom that breathes with the music (Zune Quickplay); --glow is set by
-   visualizer.ts from 0 (silent or paused) to 1. The transition makes pauses fade out rather than cut. */
+/* ==== Music glow, screen care and motion levels (D32/D232) ==== */
+/* A soft dual-tone ambient glow along the bottom that breathes with the music, kept low so it never washes out headers or text. */
 .music-glow {
   position: absolute;
   left: 15%;
   right: 15%;
   bottom: -6rem;
-  height: 16rem;
+  height: 15rem;
   pointer-events: none;
   background: radial-gradient(50% 45% at 50% 100%,
-    hsl(calc(14 + 22 * var(--glow-warm, 0)) 95% 55% / 0.95) 0%,
-    hsl(calc(4 + 20 * var(--glow-warm, 0)) 90% 45% / 0.45) 45%,
+    color-mix(in srgb, var(--accent, #00b8f0) 88%, transparent) 0%,
+    color-mix(in srgb, var(--accent-2, #aa5cc3) 45%, transparent) 45%,
     transparent 75%);
-  opacity: calc(0.95 * var(--glow, 0));
-  transform: scaleY(calc(0.35 + 0.9 * var(--glow, 0)));
+  opacity: calc(0.82 * var(--glow, 0));
+  transform: scaleY(calc(0.35 + 0.85 * var(--glow, 0)));
   transform-origin: 50% 100%;
   transition: opacity 1.2s ease-out;
   filter: blur(6px);
@@ -1042,10 +1060,10 @@ html.is-asleep .sleep-cover { opacity: 1; pointer-events: auto; cursor: none; }
 }
 .settings-actions { background: var(--panel-solid); border-top: 1px solid var(--line); }
 
-/* First-run welcome (after Zune's): black, a short gradient bar, capitals heading, lower-case choices. */
-.welcome { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: radial-gradient(120% 90% at 85% 100%, #1c1512 0%, #050404 55%); color: var(--ink); }
+/* First-run welcome (after Zune's): pure OLED obsidian, dual-tone accent bar, crisp typography. */
+.welcome { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: radial-gradient(90% 70% at 90% 100%, color-mix(in srgb, var(--accent-2, #aa5cc3) 14%, #06070b) 0%, #06070b 58%); color: var(--ink); }
 .welcome-inner { max-width: 46rem; margin: 0 auto; padding: 4rem 1.5rem 3rem; display: grid; gap: 1.2rem; }
-.welcome-bar { width: 10rem; height: 0.4rem; background: linear-gradient(90deg, #e88647, #d4237c); }
+.welcome-bar { width: 10rem; height: 0.35rem; background: var(--accent-grad, linear-gradient(90deg, #00b8f0, #aa5cc3)); }
 .welcome-title { margin: 0; font-size: 2.4rem; font-weight: 300; letter-spacing: 0.02em; text-transform: uppercase; }
 .welcome-choice { background: transparent; border: 0; padding: 0; display: grid; gap: 0.5rem; }
 .welcome-choice h2 { margin: 0.6rem 0 0; font-size: 2rem; font-weight: 300; text-transform: lowercase; }
@@ -1073,7 +1091,7 @@ html.is-asleep .sleep-cover { opacity: 1; pointer-events: auto; cursor: none; }
   flex: 1 1 0; min-height: 0; background: transparent; color: var(--ink); justify-self: stretch;
   padding: 0 0.45rem; font-size: min(0.8rem, 2.4vh); line-height: 1; font-weight: 700;
 }
-.artist-letters button:hover, .artist-letters button:focus-visible { background: var(--accent, #e88647); color: #1a100b; }
+.artist-letters button:hover, .artist-letters button:focus-visible { background: var(--accent, #00b8f0); color: var(--accent-ink, #06070b); }
 .artist-letters button:disabled { opacity: 0.25; cursor: default; background: transparent; color: var(--ink); }
 #library-page .artist-grid { padding-right: 2rem; }
 
@@ -1135,7 +1153,7 @@ html.is-asleep .sleep-cover { opacity: 1; pointer-events: auto; cursor: none; }
 .ft-bar-fill { height: 100%; background: var(--accent); transition: width 0.4s; }
 .ft-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.8rem; }
 .ft-chip { background: transparent; color: var(--ink-dim); border: 1px solid var(--line-strong); font-weight: 500; padding: 0.35rem 0.8rem; }
-.ft-chip.is-on { color: var(--ink); border-color: var(--accent); background: rgba(232, 134, 71, 0.12); }
+.ft-chip.is-on { color: var(--ink); border-color: var(--accent); background: var(--accent-soft); }
 .ft-testing { margin: 0 0 0.6rem; padding: 0.5rem 0.8rem; border: 1px solid #4f6f7a; background: rgba(40, 70, 80, 0.25); color: #cfe3ea; font-size: 0.85rem; }
 .ft-report { margin: 0 0 0.6rem; padding: 0.5rem 0.8rem; border: 1px solid; font-size: 0.88rem; }
 .ft-report p { margin: 0; }
@@ -1290,7 +1308,7 @@ body[data-page="artist"] main { max-width: 110rem; }
 .lib-artist-words { display: flex; flex-direction: column; margin-right: 1rem; min-width: 0; }
 .lib-artist-title { margin: 0; font-size: 3.2rem; font-weight: 300; letter-spacing: -0.02em; line-height: 1.05; overflow-wrap: anywhere; }
 .lib-artist-summary { color: var(--ink-dim); font-size: 0.9rem; }
-.lib-selection { position: sticky; top: var(--header-height, 4.5rem); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; padding: 0.5rem 0.8rem; margin-bottom: 0.5rem; background: rgba(40, 22, 10, 0.96); border: 1px solid rgba(232, 134, 71, 0.45); }
+.lib-selection { position: sticky; top: var(--header-height, 4.5rem); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; padding: 0.5rem 0.8rem; margin-bottom: 0.5rem; background: rgba(11, 13, 20, 0.96); border: 1px solid var(--accent-line); }
 .lib-selection[hidden] { display: none; }
 .lib-selection button { display: inline-flex; align-items: center; gap: 0.35rem; }
 .lib-selection .is-on { color: #ff6b8a; }
@@ -1299,7 +1317,7 @@ body[data-page="artist"] main { max-width: 110rem; }
 /* No scroll box of its own: that would make the sticky headings stick inside it instead of below the app header. */
 .lib-table-box { min-width: 0; }
 .lib-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.9rem; }
-.lib-table thead th { position: sticky; top: calc(var(--header-height, 4.5rem) + var(--lib-selection-height, 0px)); z-index: 4; background: rgba(12, 9, 7, 0.97); border-bottom: 1px solid var(--line-strong); text-align: left; font-weight: 400; padding: 0; }
+.lib-table thead th { position: sticky; top: calc(var(--header-height, 4.5rem) + var(--lib-selection-height, 0px)); z-index: 4; background: rgba(6, 7, 11, 0.97); border-bottom: 1px solid var(--line-strong); text-align: left; font-weight: 400; padding: 0; }
 .lib-th-album { padding: 0.45rem 0.5rem !important; color: var(--ink-dim); }
 .lib-sort { width: 100%; text-align: inherit; background: transparent; border: 0; color: var(--ink-dim); font: inherit; padding: 0.45rem 0.5rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lib-sort:hover { color: var(--ink); background: rgba(255, 255, 255, 0.05); }
@@ -1308,7 +1326,7 @@ body[data-page="artist"] main { max-width: 110rem; }
 .lib-table th.is-number .lib-sort { text-align: right; }
 .lib-album-title th { text-align: left; font-weight: 600; color: var(--accent); padding: 0.9rem 0.5rem 0.3rem; border-bottom: 1px solid var(--line); font-size: 0.95rem; }
 .lib-album-cell { vertical-align: top; padding: 0.45rem 0.9rem 0.6rem 0.5rem; }
-.lib-art { display: grid; place-items: center; width: 8.5rem; aspect-ratio: 1; padding: 0; border: 0; background: #1d1612; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6); cursor: pointer; overflow: hidden; }
+.lib-art { display: grid; place-items: center; width: 8.5rem; aspect-ratio: 1; padding: 0; border: 0; background: #141824; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6); cursor: pointer; overflow: hidden; }
 .lib-album-facts { display: flex; flex-direction: column; gap: 0.1rem; margin-top: 0.45rem; font-size: 0.82rem; color: var(--ink-dim); }
 .lib-album-count { color: var(--ink-faint); }
 .lib-album-actions { display: flex; gap: 0.3rem; margin-top: 0.35rem; }
@@ -1318,7 +1336,7 @@ body[data-page="artist"] main { max-width: 110rem; }
 .lib-row td .icon-flag { color: var(--accent); }
 .lib-row { cursor: default; user-select: none; }
 .lib-row:hover td { background: rgba(255, 255, 255, 0.05); }
-.lib-row.is-selected td { background: rgba(232, 134, 71, 0.22); color: #fff; }
+.lib-row.is-selected td { background: var(--accent-soft); color: #fff; }
 .lib-row:focus { outline: none; }
 .lib-row:focus-visible td { box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
 .lib-filler td { height: 1.85rem; }
@@ -1329,7 +1347,7 @@ body[data-page="artist"] main { max-width: 110rem; }
 .lib-col-box { display: grid; grid-template-columns: minmax(0, 1fr) 10rem; gap: 1rem; margin: 0.6rem 0 1rem; }
 .lib-col-list { border: 1px solid var(--line-strong); max-height: 18rem; overflow: auto; padding: 0.3rem 0; }
 .lib-col { display: flex; align-items: center; gap: 0.6rem; padding: 0.3rem 0.8rem; cursor: pointer; }
-.lib-col.is-picked { background: rgba(232, 134, 71, 0.22); }
+.lib-col.is-picked { background: var(--accent-soft); }
 .lib-col span:nth-child(2) { flex: 1; }
 .lib-col-width { font-size: 0.78rem; color: var(--ink-faint); }
 .lib-col-side { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -1345,7 +1363,7 @@ body[data-page="artist"] main { max-width: 110rem; }
 #player-favorite.is-on { color: #ff6b8a; }
 .player-open { display: flex; align-items: center; gap: 0.7rem; min-width: 0; flex: 0 1 22rem; padding: 0.2rem 0.6rem 0.2rem 0.2rem; background: transparent; border: 1px solid transparent; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
 .player-open:hover, .player-open:focus-visible { background: rgba(255, 255, 255, 0.06); border-color: var(--line); }
-.player-open .player-cover { width: 3.2rem; height: 3.2rem; object-fit: contain; background: #0b0908; border-radius: 0; }
+.player-open .player-cover { width: 3.2rem; height: 3.2rem; object-fit: contain; background: #06070b; border-radius: 0; }
 .player-open .player-text { min-width: 0; max-width: none; flex: 1; }
 .player-toggles { display: flex; gap: 0.15rem; flex: none; }
 
@@ -1372,15 +1390,15 @@ body[data-page="artist"] main { max-width: 110rem; }
 .lib-artist-heading button.secondary:hover, .lib-artist-heading button.secondary:focus-visible,
 .lib-selection button.secondary:hover, .lib-selection button.secondary:focus-visible { border-color: var(--line-strong); background: rgba(255, 255, 255, 0.07); }
 .lib-artist-heading button, .lib-selection button { padding: 0.2rem 0.6rem; min-height: 1.8rem; }
-.lib-selection { background: rgba(30, 18, 10, 0.95); border-color: rgba(232, 134, 71, 0.3); }
+.lib-selection { background: rgba(11, 13, 20, 0.95); border-color: var(--accent-line); }
 .lib-selection strong { font-weight: 600; font-size: 0.85rem; }
 
 /* ---- Right-click menu (desktop) ---- */
-.ctx-menu { position: fixed; z-index: 200; min-width: 13rem; padding: 0.3rem 0; background: #1b1411; border: 1px solid var(--line-strong); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); font-size: 0.88rem; }
+.ctx-menu { position: fixed; z-index: 200; min-width: 13rem; padding: 0.3rem 0; background: #0e1017; border: 1px solid var(--line-strong); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); font-size: 0.88rem; }
 .ctx-item { display: block; width: 100%; text-align: left; background: transparent; color: var(--ink); border: 0; border-radius: 0; padding: 0.38rem 1.6rem 0.38rem 1.1rem; font: inherit; font-weight: 400; cursor: default; min-height: 0; }
 .ctx-item.is-default { font-weight: 700; }
-.ctx-item:hover:not(:disabled), .ctx-item:focus-visible { background: rgba(232, 134, 71, 0.28); outline: none; }
-.ctx-item:focus { outline: none; background: rgba(232, 134, 71, 0.22); }
+.ctx-item:hover:not(:disabled), .ctx-item:focus-visible { background: var(--accent-soft); outline: none; }
+.ctx-item:focus { outline: none; background: var(--accent-soft); }
 .ctx-item:disabled { color: var(--ink-faint); }
 .ctx-sep { height: 1px; margin: 0.3rem 0.6rem; background: var(--line-strong); }
 .lib-selected-count { font-size: 0.82rem; color: var(--accent); min-height: 1.1em; }
@@ -1448,7 +1466,7 @@ main > section.page section { background: rgba(255, 255, 255, 0.02); }
 .sync-lines { list-style: none; margin: 0.3rem 0; padding: 0; max-height: 22rem; overflow-y: auto; border: 1px solid var(--line); position: relative; }
 .sync-line { display: flex; align-items: center; gap: 0.3rem; padding: 0.12rem 0.5rem; border-bottom: 1px solid var(--line); }
 .sync-line.is-break { min-height: 0.7rem; padding: 0; }
-.sync-line.is-current { background: rgba(232, 134, 71, 0.16); }
+.sync-line.is-current { background: var(--accent-soft); }
 .sync-line.is-current .sync-text { color: var(--accent); }
 .gap-table .sync-line button { padding: 0.05rem 0.4rem; font-size: 0.8rem; }
 .sync-time { background: transparent; border: 1px solid var(--line); color: var(--ink-dim); font-variant-numeric: tabular-nums; min-width: 4.6rem; }
@@ -1541,7 +1559,7 @@ body[data-page="settings"] .backdrop-shade { background: linear-gradient(to bott
 .pl-table td:nth-child(3), .lib-song-results td:nth-child(2) { padding-right: 1.4rem; }
 .pl-table th.pl-col-len, .lib-song-results th:nth-child(2) { padding-right: 1.4rem; }
 
-.accent-swatches { grid-template-columns: repeat(10, 1.9rem); }
+.accent-swatches { grid-template-columns: repeat(11, 1.9rem); }
 
 /* Settings > Cast: the switch that allows searching the home network (D77). */
 .cast-switch { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0.8rem 0; }
@@ -1749,7 +1767,7 @@ textarea.lyric-editor-area { width: 100%; height: 100%; resize: none; box-sizing
 .te { margin: 0.3rem 0; padding: 0.2rem 0; max-height: 26rem; min-height: 6rem; overflow-y: auto; border: 1px solid var(--line); position: relative; outline: none; cursor: text; }
 .te:focus-within { border-color: var(--accent); }
 .te-row { display: flex; align-items: baseline; gap: 0.4rem; padding: 0.1rem 0.5rem; }
-.te-row.is-current { background: rgba(232, 134, 71, 0.16); }
+.te-row.is-current { background: var(--accent-soft); }
 .te-row.is-current .te-words { color: var(--accent); }
 .te-gutter { display: inline-flex; gap: 0.3rem; flex: none; min-width: 8.6rem; user-select: none; -webkit-user-select: none; cursor: default; }
 .te-gutter button { padding: 0.05rem 0.4rem; font-size: 0.8rem; }
@@ -1780,7 +1798,7 @@ body[data-library="jellyfin"] [data-settings-section="review"] { display: none; 
 /* Play or pause sits in a ring, and player bar icon buttons use matching circular hover/focus rings (overriding the blanket square-corners rule). */
 .player-bar .player-play { border-radius: 50% !important; }
 .player-bar .icon-button { border-radius: 50% !important; border: 2px solid transparent; transition: border-color 120ms, background-color 120ms, color 120ms; }
-.player-bar .icon-button:hover:not(:disabled), .player-bar .icon-button:focus-visible:not(:disabled) { border-color: var(--accent); background: rgba(232, 134, 71, 0.14); }
+.player-bar .icon-button:hover:not(:disabled), .player-bar .icon-button:focus-visible:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
 .player-bar .icon-button[aria-pressed="true"] { color: var(--accent); }
 .player-bar .player-play svg { width: 20px; height: 20px; }
 .player-bar .player-play:hover, .player-bar .player-play:focus-visible { background: var(--accent); color: var(--accent-ink); }
@@ -1801,7 +1819,7 @@ body[data-library="jellyfin"] [data-settings-section="review"] { display: none; 
 /* Settings > Sound: the ten equalizer bands, each a vertical slider with its frequency underneath (2026-11-23). */
 .eq-bands { display: flex; gap: 0.6rem; align-items: flex-end; margin: 0.8rem 0; }
 .eq-band { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
-.eq-band input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 1.6rem; height: 8rem; accent-color: var(--accent, #e2793a); }
+.eq-band input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 1.6rem; height: 8rem; accent-color: var(--accent, #00b8f0); }
 
 /* Settings > Organise: the preview lists (2026-11-23). */
 .organize-list { margin: 0.8rem 0; }
@@ -1821,10 +1839,10 @@ body[data-library="jellyfin"] [data-settings-section="review"] { display: none; 
 .smart-rule { display: flex; gap: 0.4rem; align-items: center; margin: 0.35rem 0; flex-wrap: wrap; }
 .smart-rule input[type="text"], .smart-rule input[type="number"] { min-width: 9rem; }
 .organize-apply { margin: 0.8rem 0; }
-.organize-sure { border: 1px solid var(--accent, #e2793a); padding: 0.8rem 1rem; margin: 0.6rem 0; max-width: 44rem; }
+.organize-sure { border: 1px solid var(--accent, #00b8f0); padding: 0.8rem 1rem; margin: 0.6rem 0; max-width: 44rem; }
 .organize-sure button { margin-right: 0.6rem; }
 .progress-bar { margin: 0.5rem 0; }
-.progress-bar progress { width: 100%; height: 0.7rem; accent-color: var(--accent, #e2793a); }
+.progress-bar progress { width: 100%; height: 0.7rem; accent-color: var(--accent, #00b8f0); }
 
 /* Review > Artwork > In every song */
 .art-line { display: flex; align-items: center; gap: 0.5rem; margin: 0.15rem 0; }
@@ -1854,13 +1872,2054 @@ body[data-library="jellyfin"] [data-settings-section="review"] { display: none; 
 
 /* Inline ? help popovers and Guided Setup Wizard (Priority 4). */
 .help-badge { display: inline-flex; align-items: center; justify-content: center; width: 1.3rem; height: 1.3rem; margin-left: 0.45rem; border-radius: 50%; border: 1px solid var(--line-strong, currentColor); background: transparent; color: var(--ink-dim, inherit); font-size: 0.8rem; font-weight: 700; cursor: pointer; vertical-align: middle; }
-.help-badge:hover, .help-badge:focus-visible { color: var(--ink, #fff); border-color: var(--accent, #e88647); }
-.help-popover { position: fixed; z-index: 95; width: min(20rem, 90vw); padding: 0.8rem 0.95rem; border-radius: 8px; border: 1px solid var(--accent, #e88647); background: var(--surface, #16110e); color: var(--ink, #f4ece5); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); display: grid; gap: 0.4rem; }
+.help-badge:hover, .help-badge:focus-visible { color: var(--ink, #fff); border-color: var(--accent, #00b8f0); }
+.help-popover { position: fixed; z-index: 95; width: min(20rem, 90vw); padding: 0.8rem 0.95rem; border-radius: 8px; border: 1px solid var(--accent, #00b8f0); background: var(--surface, #0e1017); color: var(--ink, #f2f5fa); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); display: grid; gap: 0.4rem; }
 .help-popover-title { font-size: 0.95rem; }
-.help-popover-body { margin: 0; font-size: 0.86rem; line-height: 1.4; color: var(--ink-dim, #c8b8a8); }
+.help-popover-body { margin: 0; font-size: 0.86rem; line-height: 1.4; color: var(--ink-dim, #aeb7c8); }
 .wizard-progress { margin: 0; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.78rem; }
 .wizard-step-head { display: flex; align-items: center; gap: 0.4rem; }
 .wizard-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.2rem; }
 .lyric-model-list { display: grid; gap: 0.65rem; margin-top: 0.4rem; }
 .lyric-model-card { border: 1px solid var(--line, rgba(255, 255, 255, 0.14)); border-radius: 6px; padding: 0.65rem 0.85rem; display: grid; gap: 0.25rem; }
 .lyric-model-title { margin: 0; font-weight: 600; }
+
+/* ============================================================================
+   Zune Craft & Artwork-First Redesign (2026-12-10)
+   - Preserves and brightens the living cover-art background across all views.
+   - Replaces heavy nested bordered slabs with airy Zune typography, frosted
+     glass reading surfaces, huge foreground album covers, and 1-click hover
+     play/pin controls.
+   - Establishes a disciplined 3-tier button grammar and fixes Lyrics Editor
+     overflow/clipping.
+   ============================================================================ */
+
+:root {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --glass: rgba(8, 6, 5, 0.58);
+  --glass-strong: rgba(8, 6, 5, 0.78);
+  --hairline: rgba(255, 255, 255, 0.09);
+  --hairline-hover: rgba(255, 255, 255, 0.2);
+  --cover-shadow: 0 14px 36px rgba(0, 0, 0, 0.78), 0 2px 8px rgba(0, 0, 0, 0.55);
+  --text-halo: 0 1px 4px rgba(0, 0, 0, 0.98), 0 2px 16px rgba(0, 0, 0, 0.92);
+  --wall-dim: #ddd1c7;
+}
+
+/* Keep the cover-art wall luminous and vibrant across every page. */
+.backdrop-tile {
+  filter: grayscale(0.24) saturate(1) contrast(1.06) brightness(0.72);
+}
+html[data-mask="off"] .backdrop-tile {
+  filter: brightness(0.72) contrast(1.06);
+}
+.backdrop-shade,
+body[data-page="home"] .backdrop-shade,
+body[data-page="library"] .backdrop-shade,
+body[data-page="artist"] .backdrop-shade,
+body[data-page="review"] .backdrop-shade,
+body[data-page="rip"] .backdrop-shade,
+body[data-page="settings"] .backdrop-shade {
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.30) 45%, rgba(0, 0, 0, 0.50));
+}
+
+/* Open, borderless page canvases so the cover-art wall breathes edge to edge. */
+body[data-page="library"] #library-page,
+body[data-page="artist"] #artist-page,
+body[data-page="review"] #review-page {
+  background: transparent;
+  border-color: transparent;
+  padding-left: 0;
+  padding-right: 0;
+}
+#library-page,
+#artist-page {
+  margin-right: 2.2rem;
+  padding-right: 0.75rem;
+}
+
+/* Sleek single-row Zune header. */
+main {
+  gap: 0.85rem;
+  padding-left: 1.75rem;
+  padding-right: 1.75rem;
+}
+.app-header {
+  background: rgba(6, 5, 5, 0.76);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--hairline);
+  margin-left: -1.75rem;
+  margin-right: -1.75rem;
+  padding: 0.45rem 1.75rem;
+  gap: 0.5rem 1.25rem;
+}
+.app-header > div {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+}
+.app-header .brand-logo {
+  height: 2.45rem;
+  margin: 0 -0.25rem 0 0;
+}
+.app-header .brand-title {
+  margin: 0;
+}
+.brand-wordmark {
+  height: 1.55rem;
+}
+.app-header nav {
+  gap: 0 1.6rem;
+}
+.nav-button {
+  position: relative;
+  font-size: 1.45rem;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  color: rgba(242, 236, 230, 0.56);
+  padding: 0.25rem 0 0.35rem;
+  transition: color 140ms ease;
+}
+.nav-button:hover,
+.nav-button:focus-visible {
+  color: var(--ink);
+}
+.nav-button.is-active {
+  color: var(--ink);
+  font-weight: 400;
+}
+.nav-button.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
+}
+
+/* Move #status out of the header into a sleek auto-fading bottom-right toast. */
+.app-header #status {
+  position: fixed;
+  right: 1.5rem;
+  bottom: calc(var(--player-height, 0px) + 1rem);
+  z-index: 45;
+  margin: 0;
+  max-width: min(26rem, calc(100vw - 3rem));
+  padding: 0.5rem 0.9rem;
+  font-size: 0.85rem;
+  color: var(--ink);
+  background: rgba(14, 11, 9, 0.92);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--hairline-hover);
+  border-left: 3px solid var(--accent);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 240ms ease, transform 240ms ease;
+}
+.app-header #status.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Disciplined 3-tier button grammar: lighter, calmer, more efficient. */
+button {
+  padding: 0.45rem 1rem;
+  font-weight: 600;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease, filter 130ms ease, transform 130ms ease;
+}
+button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+button.secondary,
+.back-button {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--hairline);
+  color: var(--ink);
+  font-weight: 500;
+}
+button.secondary:hover:not(:disabled),
+button.secondary:focus-visible:not(:disabled),
+.back-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: var(--hairline-hover);
+  filter: none;
+}
+
+/* Sleek frosted sticky bars on Library and Artist pages. */
+.lib-sticky {
+  background: rgba(8, 6, 5, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  margin-left: -0.75rem;
+  margin-right: -0.75rem;
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--hairline);
+}
+.lib-title {
+  font-size: 2.75rem;
+  font-weight: 300;
+  text-shadow: var(--text-halo);
+}
+.lib-pivots {
+  gap: 1.6rem;
+}
+.lib-pivot {
+  color: rgba(242, 236, 230, 0.48);
+  padding: 0;
+}
+.lib-pivot:hover,
+.lib-pivot:focus-visible {
+  color: rgba(242, 236, 230, 0.85);
+  filter: none;
+}
+.lib-pivot.is-active {
+  color: var(--ink);
+}
+.lib-find {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--hairline);
+  padding: 0.4rem 0.7rem;
+  width: 17rem;
+}
+.lib-find:focus {
+  background: rgba(0, 0, 0, 0.5);
+  border-color: var(--accent);
+}
+button.lib-options {
+  font-size: 0.88rem;
+  padding: 0.4rem 0.85rem;
+}
+.lib-letters {
+  background: rgba(8, 6, 5, 0.52);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--hairline);
+}
+.page-title {
+  font-size: clamp(2.5rem, 3.8vw, 3.2rem);
+  font-weight: 300;
+  text-shadow: var(--text-halo);
+}
+
+/* Letter headings: crisp Zune typography floating directly over the bright wall. */
+.lib-letter-heading {
+  font-size: 2.1rem;
+  font-weight: 300;
+  margin: 1.6rem 0 0.75rem;
+  text-shadow: var(--text-halo);
+}
+.lib-letter-heading::after {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.2), transparent 80%);
+}
+
+/* Bold square-cover Albums gallery (replaces cramped horizontal list rows). */
+.lib-album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  gap: 1.5rem 1.35rem;
+}
+.lib-album-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  cursor: pointer;
+  min-width: 0;
+  outline: none;
+  transition: transform 180ms ease;
+}
+.lib-album-tile:hover,
+.lib-album-tile:focus-visible {
+  transform: translateY(-3px);
+}
+.lib-album-tile:focus-visible .lib-album-cover {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.lib-album-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  background: #17120f;
+  box-shadow: var(--cover-shadow);
+  outline: 1px solid rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+.lib-album-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.lib-album-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 280ms ease;
+}
+.lib-album-tile:hover .lib-album-art img {
+  transform: scale(1.03);
+}
+.lib-album-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  text-shadow: var(--text-halo);
+}
+.lib-album-name {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lib-album-sub {
+  font-size: 0.84rem;
+  color: var(--wall-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Efficient 1-click circular Play overlay on album covers & artist stacks. */
+.lib-quick-play,
+.home-tile-play-badge,
+.lib-art-play {
+  position: absolute;
+  right: 0.65rem;
+  bottom: 0.65rem;
+  z-index: 4;
+  width: 2.65rem;
+  height: 2.65rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50% !important;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  transform: translateY(6px) scale(0.92);
+  transition: opacity 160ms ease, transform 160ms ease, filter 130ms ease;
+}
+.lib-quick-play svg,
+.home-tile-play-badge svg,
+.lib-art-play svg {
+  margin-left: 2px;
+}
+.lib-album-tile:hover .lib-quick-play,
+.lib-album-tile:focus-within .lib-quick-play,
+.lib-artist:hover .lib-quick-play,
+.lib-artist:focus-within .lib-quick-play,
+.home-tile:hover .home-tile-play-badge,
+.home-tile-play:focus-visible .home-tile-play-badge,
+.lib-art:hover .lib-art-play,
+.lib-art:focus-visible .lib-art-play {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.lib-quick-play:hover {
+  transform: scale(1.08) !important;
+  filter: brightness(1.1);
+}
+
+/* Artist wall: larger cover stacks + hover frosted lift. */
+.lib-artist-grid {
+  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  gap: 0.7rem 1.4rem;
+}
+.lib-artist {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid transparent;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.lib-artist:hover,
+.lib-artist:focus-visible {
+  background: rgba(8, 6, 5, 0.58);
+  backdrop-filter: blur(8px);
+  border-color: var(--hairline);
+}
+.lib-artist-text {
+  text-shadow: var(--text-halo);
+}
+.lib-artist-line,
+.lib-artist-genre {
+  color: var(--wall-dim);
+}
+.lib-artist-name {
+  font-size: 1.05rem;
+}
+.lib-stack {
+  width: 8.2rem;
+  height: 8.2rem;
+}
+.lib-stack-card {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.75);
+}
+.lib-artist .lib-quick-play {
+  width: 2.3rem;
+  height: 2.3rem;
+  right: 0.45rem;
+  bottom: 0.45rem;
+}
+
+/* Artist detail page: huge 216px covers + airy frosted tracklist. */
+.lib-artist-heading {
+  margin: 0.7rem 0 1rem;
+  align-items: flex-end;
+  gap: 0.6rem 0.8rem;
+}
+.lib-artist-title {
+  font-size: clamp(2.6rem, 4.4vw, 3.8rem);
+  font-weight: 300;
+  text-shadow: var(--text-halo);
+}
+.lib-artist-summary {
+  text-shadow: var(--text-halo);
+}
+.lib-table-box {
+  background: rgba(8, 6, 5, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--hairline);
+  padding: 0.25rem 0.6rem 0.9rem;
+}
+.lib-table thead th {
+  background: rgba(10, 8, 7, 0.9);
+  border-bottom: 1px solid var(--hairline);
+}
+.lib-album-title th {
+  font-size: 1.25rem;
+  font-weight: 300;
+  color: var(--ink);
+  padding: 1.25rem 0.5rem 0.45rem;
+  border-bottom: 1px solid var(--hairline);
+}
+.lib-album-cell {
+  padding: 0.75rem 1.25rem 1rem 0.5rem;
+}
+.lib-art {
+  position: relative;
+  width: 13.5rem;
+  height: 13.5rem;
+  box-shadow: var(--cover-shadow);
+  outline: 1px solid rgba(255, 255, 255, 0.1);
+}
+.lib-art-img {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.lib-art-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 260ms ease;
+}
+.lib-art:hover .lib-art-img img {
+  transform: scale(1.03);
+}
+.lib-album-facts {
+  margin-top: 0.65rem;
+  gap: 0.15rem;
+}
+.lib-album-artist-line {
+  color: var(--ink);
+  font-weight: 500;
+}
+.lib-album-actions {
+  margin-top: 0.45rem;
+  gap: 0.25rem;
+}
+.lib-row td {
+  padding: 0.42rem 0.55rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+}
+.lib-row:hover td {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+/* Home / Quickplay: open borderless shelves, bigger covers, floating pin icon. */
+#home-page {
+  padding-left: 0;
+  padding-right: 0;
+}
+#home-page .home-shelf {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0 0 2.1rem;
+}
+#home-page .home-shelf h3 {
+  font-size: 1.65rem;
+  font-weight: 300;
+  text-transform: lowercase;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.75rem;
+  text-shadow: var(--text-halo);
+}
+#home-page .home-shelf > .field-hint {
+  margin: -0.45rem 0 0.8rem;
+  text-shadow: var(--text-halo);
+}
+.home-row {
+  grid-template-columns: repeat(auto-fill, 11.5rem);
+  gap: 0 1.25rem;
+}
+.home-tile {
+  width: 11.5rem;
+  gap: 0.4rem;
+}
+.home-tile-cover {
+  position: relative;
+  width: 11.5rem;
+  height: 11.5rem;
+  box-shadow: var(--cover-shadow);
+  outline: 1px solid rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+  transition: transform 180ms ease;
+}
+.home-tile:hover .home-tile-cover {
+  transform: translateY(-3px);
+}
+.home-tile-play {
+  width: 100%;
+  height: 100%;
+  background: #17120f;
+}
+.home-tile-play img {
+  transition: transform 280ms ease;
+}
+.home-tile:hover .home-tile-play img {
+  transform: scale(1.03);
+}
+.home-tile-pin {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  z-index: 4;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 50% !important;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 6, 5, 0.72);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--ink);
+  opacity: 0;
+  transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+.home-tile-pin.is-pinned {
+  opacity: 0.95;
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.home-tile:hover .home-tile-pin,
+.home-tile:focus-within .home-tile-pin {
+  opacity: 1;
+}
+.home-tile-pin:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+  filter: none;
+}
+.home-tile-title {
+  font-size: 0.96rem;
+  font-weight: 600;
+  text-shadow: var(--text-halo);
+}
+.home-tile-open {
+  font-size: 0.84rem;
+  color: var(--wall-dim);
+  opacity: 1;
+  text-shadow: var(--text-halo);
+}
+.home-tile-open:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  filter: none;
+}
+.lucky-window {
+  --tile: 11rem;
+  --gap: 1.15rem;
+  background: rgba(8, 6, 5, 0.55);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--hairline);
+}
+.lucky-window::before {
+  background: linear-gradient(to right, rgba(8, 6, 5, 0.9), transparent);
+}
+.lucky-window::after {
+  background: linear-gradient(to left, rgba(8, 6, 5, 0.9), transparent);
+}
+.lucky-controls p {
+  text-shadow: var(--text-halo);
+}
+
+/* Settings, Review & Rip: sleek smoked-glass cards without heavy nested lines. */
+#rip-page .rip-step,
+#rip-page .drive-setup,
+#settings-page .settings-block,
+#settings-page .settings-group,
+#settings-page .settings-sections,
+#home-page .setup-box,
+#review-page .review-panel {
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--hairline);
+}
+#review-page .review-panel {
+  padding: 1.1rem 1.3rem;
+}
+#review-page .subnav {
+  background: rgba(8, 6, 5, 0.55);
+  backdrop-filter: blur(10px);
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--hairline);
+  margin-bottom: 1rem;
+}
+#review-page .auto-covers,
+#review-page .lyrics-step {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--hairline);
+}
+
+/* Now Playing: refined ghost controls, borderless hero art, wide-screen split stage. */
+.np-back {
+  top: 1.35rem;
+  left: 1.5rem;
+  width: 2.8rem;
+  height: 2.8rem;
+  padding: 0;
+  border-radius: 50% !important;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 8, 7, 0.52);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--ink);
+  font-size: 1.3rem;
+}
+.np-back:hover,
+.np-back:focus-visible {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  filter: none;
+}
+.np-cover {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.82);
+}
+.np-tabs {
+  gap: 1.25rem;
+}
+.np-tab {
+  background: transparent;
+  padding: 0.3rem 0.1rem;
+  font-size: 1.35rem;
+  font-weight: 300;
+  text-transform: lowercase;
+  color: rgba(242, 236, 230, 0.55);
+  text-shadow: var(--text-halo);
+}
+.np-tab:hover,
+.np-tab:focus-visible {
+  color: var(--ink);
+  filter: none;
+}
+.np-tab.is-active {
+  color: var(--ink);
+  font-weight: 400;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.np-queue {
+  background: rgba(8, 6, 5, 0.68);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--hairline);
+}
+.now-playing.lyrics-mode .np-wall {
+  opacity: 0.72;
+}
+.now-playing.lyrics-mode .np-tint {
+  background: linear-gradient(90deg, rgba(8, 6, 5, 0.62) 0%, rgba(8, 6, 5, 0.42) 38%, rgba(8, 6, 5, 0.68) 72%, rgba(8, 6, 5, 0.52) 100%);
+}
+@keyframes slow-drift-split {
+  0% { transform: translate(0, -54%); }
+  25% { transform: translate(10px, calc(-54% - 6px)); }
+  50% { transform: translate(-4px, calc(-54% - 10px)); }
+  75% { transform: translate(-10px, calc(-54% + 5px)); }
+  100% { transform: translate(0, -54%); }
+}
+@media (min-width: 960px) {
+  .now-playing.lyrics-mode .np-info {
+    left: 4.5rem;
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-54%);
+    width: clamp(16rem, 27vw, 23rem);
+    max-width: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.25rem;
+    animation: slow-drift-split 1440s linear infinite;
+  }
+  .now-playing.lyrics-mode .np-cover {
+    width: clamp(15rem, 24vw, 21.5rem);
+    height: clamp(15rem, 24vw, 21.5rem);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+  .now-playing.lyrics-mode .np-info > div {
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 100%;
+  }
+  .now-playing.lyrics-mode .np-title {
+    order: 1;
+    font-size: clamp(1.7rem, 2.5vw, 2.3rem);
+    font-weight: 300;
+    color: var(--ink);
+    white-space: normal;
+    line-height: 1.15;
+    text-shadow: var(--text-halo);
+  }
+  .now-playing.lyrics-mode .np-artist {
+    order: 2;
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--accent);
+    text-shadow: var(--text-halo);
+  }
+  .now-playing.lyrics-mode .np-album {
+    order: 3;
+    font-size: 0.98rem;
+    color: var(--ink-dim);
+    text-shadow: var(--text-halo);
+  }
+  .now-playing.lyrics-mode .np-album:not(:empty)::before {
+    content: none;
+  }
+  .now-playing.lyrics-mode .np-side {
+    left: calc(clamp(16rem, 27vw, 23rem) + 7.5rem);
+    right: 3.5rem;
+    top: 4.75rem;
+    bottom: 5.5rem;
+    width: auto;
+    animation: none;
+  }
+  .now-playing.lyrics-mode .np-tabs {
+    position: fixed;
+    top: 1.45rem;
+    right: 3.5rem;
+  }
+  .now-playing.lyrics-mode .np-lyric-line,
+  .now-playing.lyrics-mode .np-lyric-plain {
+    max-width: 48rem;
+    font-size: calc(clamp(1.25rem, 2.6vh, 1.95rem) * var(--np-lyric-scale, 1));
+  }
+}
+
+/* Player bar: sleek frosted surface + Zune hairline scrubber. */
+.player-bar {
+  background: rgba(8, 6, 5, 0.86);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--hairline);
+  padding: 0.55rem 1.5rem;
+}
+.player-bar .icon-button {
+  color: rgba(242, 236, 230, 0.76);
+}
+.player-bar .icon-button:hover:not(:disabled),
+.player-bar .icon-button:focus-visible:not(:disabled) {
+  color: var(--ink);
+}
+.player-seek::-webkit-slider-runnable-track,
+.player-volume::-webkit-slider-runnable-track {
+  height: 3px;
+  transition: height 120ms ease;
+}
+.player-seek:hover::-webkit-slider-runnable-track,
+.player-volume:hover::-webkit-slider-runnable-track {
+  height: 5px;
+}
+
+/* De-crowded Lyrics Editor dialog: pinned footer (zero clipping) + collapsible tips + clean gutter. */
+dialog.lyric-song-editor[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(88vh, 52rem);
+  max-height: 90vh;
+  overflow: hidden;
+  padding: 1.1rem 1.35rem;
+  background: rgba(14, 11, 9, 0.97);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--hairline-hover);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
+}
+dialog.lyric-song-editor h2 {
+  font-size: 1.75rem;
+  font-weight: 300;
+  margin: 0 0 0.65rem;
+  flex: none;
+}
+dialog.lyric-song-editor .lyrics-editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 0.45rem;
+}
+dialog.lyric-song-editor .te {
+  flex: 1 1 auto;
+  min-height: 10rem;
+  max-height: none;
+  margin: 0.2rem 0;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--hairline);
+}
+.lyric-play-btn {
+  min-width: 5.5rem;
+}
+.lyric-ai-btn {
+  border-color: color-mix(in srgb, var(--accent) 65%, transparent) !important;
+  color: var(--accent) !important;
+  background: color-mix(in srgb, var(--accent) 10%, transparent) !important;
+}
+.lyric-ai-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 20%, transparent) !important;
+}
+.te-tips {
+  font-size: 0.85rem;
+  color: var(--ink-dim);
+}
+.te-tips summary {
+  cursor: pointer;
+  color: var(--ink-dim);
+  user-select: none;
+  display: inline-block;
+  padding: 0.1rem 0;
+}
+.te-tips summary:hover {
+  color: var(--ink);
+}
+.te-tips p {
+  margin: 0.35rem 0 0.2rem;
+  padding: 0.5rem 0.7rem;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 2px solid var(--accent);
+}
+.te-row {
+  padding: 0.16rem 0.55rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.035);
+}
+.te-row:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+.te-gutter .sync-time {
+  border-color: transparent;
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+  padding: 0.1rem 0.3rem;
+}
+.te-gutter .sync-time:hover {
+  border-color: var(--hairline-hover);
+  color: var(--ink);
+}
+.te-gutter .sync-nudge {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink-dim);
+  font-size: 0.76rem;
+  opacity: 0.45;
+  padding: 0.1rem 0.45rem;
+}
+.te-row:hover .sync-nudge,
+.te-row:focus-within .sync-nudge,
+.te-row.is-current .sync-nudge {
+  opacity: 1;
+}
+.te-gutter .sync-nudge:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.lyric-editor-foot {
+  flex: none;
+  padding-top: 0.65rem;
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--hairline);
+  gap: 0.5rem;
+}
+.lyric-editor-foot > button:last-child {
+  margin-left: auto;
+}
+
+/* ============================================================================
+   Zune Panorama, Single-Layer Readability Veil & Zero-Shift Layout (Pass 3)
+   - Reserves scrollbar gutter permanently so switching between short and tall
+     pages produces 0px horizontal shift.
+   - Enforces EXACTLY ONE uniform frosted readability layer per page/pane —
+     no missing overlays and no stacked double/triple darkening (e.g. Lookups).
+   - Transforms Home into a true side-to-side Zune Quickplay horizontal
+     panorama with 2x2 hero covers, smooth horizontal wheel scrolling, and
+     ultrawide edge-to-edge expansion across every page.
+   ============================================================================ */
+
+:root {
+  --surface-veil: rgba(8, 6, 5, 0.56);
+}
+
+/* Zero horizontal layout jump between scrolling and non-scrolling pages. */
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.38);
+}
+
+/* Edge-to-edge ultrawide layout: wider monitors naturally reveal more elements side by side. */
+main,
+body[data-page="library"] main,
+body[data-page="artist"] main {
+  max-width: none;
+  width: 100%;
+}
+
+/* Zune side-to-side directional page transition. */
+@keyframes zune-slide-in-right {
+  from { opacity: 0.25; transform: translateX(26px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes zune-slide-in-left {
+  from { opacity: 0.25; transform: translateX(-26px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.zune-slide-right {
+  animation: zune-slide-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.zune-slide-left {
+  animation: zune-slide-in-left 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+html[data-motion="still"] .zune-slide-right,
+html[data-motion="still"] .zune-slide-left {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-ignore-system-motion]) .zune-slide-right,
+  html:not([data-ignore-system-motion]) .zune-slide-left {
+    animation: none;
+  }
+}
+
+/* ---- Single uniform readability veil (NEVER stacked double/triple layers) ---- */
+body[data-page="library"] #library-page,
+body[data-page="artist"] #artist-page,
+body[data-page="rip"] #rip-page {
+  background: var(--surface-veil);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--hairline);
+  padding: 0 1.4rem 1.5rem;
+}
+body[data-page="rip"] #rip-page {
+  padding-top: 1.1rem;
+}
+body[data-page="artist"] #artist-page .lib-table-box {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 0;
+  padding: 0;
+}
+body[data-page="library"] #library-page .lib-sticky,
+body[data-page="artist"] #artist-page .lib-sticky {
+  margin-left: -1.4rem;
+  margin-right: -1.4rem;
+  padding-left: 1.4rem;
+  padding-right: 1.4rem;
+}
+body[data-page="library"] #library-page .lib-artist:hover,
+body[data-page="library"] #library-page .lib-artist:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: none;
+}
+
+/* Settings: ONE veil on the left nav, ONE veil on the right panel container,
+   and ZERO dark layers inside any nested child (Lookups, Server cards, Jellyfin, etc.). */
+#settings-page .settings-sections {
+  background: var(--surface-veil);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--hairline);
+  padding: 0.7rem 0.6rem;
+}
+#settings-page .settings-panels {
+  background: var(--surface-veil);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--hairline);
+  padding: 1.25rem 1.45rem;
+}
+#settings-page .settings-block,
+#settings-page .settings-group,
+#settings-page .server-card,
+#settings-page .jellyfin-server,
+#settings-page .jellyfin-sync,
+#settings-page .lyric-model-card,
+#settings-page .organize-sure,
+#settings-page .long-run,
+#settings-page .settings-problems,
+#settings-page .setup-needed,
+#settings-page .settings-actions,
+#settings-page section,
+#rip-page .rip-step,
+#rip-page .drive-setup,
+#rip-page .drive-card,
+#rip-page .drive-progress,
+#rip-page .drive-result,
+#review-page .auto-covers,
+#review-page .lyrics-step,
+#review-page .ft-card,
+#review-page .album-ids-row,
+#review-page .long-run,
+#review-page .drive-card,
+#review-page .drive-progress,
+#review-page .drive-result,
+#review-page section {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#settings-page .settings-group,
+#settings-page .settings-block,
+#settings-page .server-card,
+#rip-page .rip-step,
+#rip-page .drive-setup,
+#review-page .auto-covers,
+#review-page .lyrics-step,
+#review-page .ft-card {
+  border: 1px solid var(--hairline);
+}
+#settings-page .settings-actions {
+  position: static;
+  border-top: 1px solid var(--hairline);
+  padding-top: 0.9rem;
+  margin-top: 0.5rem;
+}
+#review-page .subnav {
+  background: var(--surface-veil);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--hairline);
+}
+#review-page .review-panel {
+  background: var(--surface-veil);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--hairline);
+}
+
+/* Ultrawide multi-column flow inside Settings > Lookups and Rip steps. */
+@media (min-width: 1360px) {
+  #settings-form-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(28rem, 1fr));
+    gap: 1.15rem;
+    align-items: start;
+  }
+  #settings-form-body .settings-group {
+    margin: 0;
+  }
+}
+
+/* ---- True Zune Quickplay Horizontal Panorama on Home ---- */
+#home-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+#home-shelves {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 1.75rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.2rem 0 1rem;
+  scroll-behavior: smooth;
+}
+#home-page .home-shelf {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-veil);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--hairline);
+  padding: 1.2rem 1.45rem 1.4rem;
+  margin: 0;
+}
+#home-page .home-shelf h3 {
+  font-size: 2.35rem;
+  font-weight: 300;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-transform: lowercase;
+  margin: 0 0 0.25rem;
+  text-shadow: none;
+}
+#home-page .home-shelf > .field-hint {
+  margin: 0 0 1rem;
+  font-size: 0.86rem;
+  text-shadow: none;
+}
+/* Zune asymmetric mosaic: 2x2 hero cover in cols 1-2 + crisp uniform columns beside & below it. */
+.home-mosaic {
+  display: grid;
+  grid-auto-flow: column dense;
+  grid-template-rows: repeat(2, auto);
+  grid-auto-columns: 8.6rem;
+  gap: 0.9rem 1rem;
+  align-items: start;
+}
+.home-mosaic .home-tile {
+  width: 8.6rem;
+  gap: 0.32rem;
+}
+.home-mosaic .home-tile .home-tile-cover {
+  width: 8.6rem;
+  height: 8.6rem;
+}
+.home-mosaic .home-tile.is-hero {
+  grid-column: 1 / span 2;
+  grid-row: 1 / span 2;
+  width: 18.2rem;
+  gap: 0.45rem;
+}
+.home-mosaic .home-tile.is-hero .home-tile-cover {
+  width: 18.2rem;
+  height: 18.2rem;
+}
+.home-mosaic .home-tile.is-hero .home-tile-title {
+  font-size: 1.08rem;
+}
+.home-mosaic .home-tile-title {
+  font-size: 0.86rem;
+  text-shadow: none;
+}
+.home-mosaic .home-tile-open {
+  font-size: 0.78rem;
+  color: var(--ink-dim);
+  text-shadow: none;
+}
+.home-lucky {
+  width: clamp(24rem, 34vw, 36rem);
+  justify-content: space-between;
+}
+.home-lucky .lucky-window {
+  --tile: 10.5rem;
+  --gap: 1rem;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: none;
+  margin-top: 0.35rem;
+}
+.home-lucky .lucky-controls {
+  flex-wrap: wrap;
+  margin-top: 0.9rem;
+}
+.home-lucky .lucky-controls p {
+  text-shadow: none;
+}
+.home-favorites-shelf,
+.home-empty-shelf {
+  width: 19rem;
+}
+.home-favorites-shelf .home-favorites {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+/* ============================================================================
+   Pass 4: Darker Single-Layer Veil, Easy-to-Click Scrollbars, Sticky Subnavs
+   & Full-Height Vertical Utilization (2026-12-10)
+   ============================================================================ */
+
+:root {
+  --surface-veil: rgba(8, 6, 5, 0.72);
+  --sticky-surface: rgba(11, 8, 7, 0.96);
+}
+
+/* Full-bleed sticky top navigation bar and bottom player bar: cleanly mask scrolled content
+   passing underneath so text never bleeds through the chrome. */
+.app-header {
+  max-width: none;
+  width: calc(100% + 3.5rem);
+  background: var(--sticky-surface);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.player-bar {
+  background: var(--sticky-surface);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Single-veil Getting Started box (if shown before setup completes): zero nested dimming. */
+.setup-box {
+  background: var(--surface-veil);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--accent);
+}
+.setup-box .setup-step {
+  background: transparent !important;
+}
+
+/* Clean spacing between "#" and "Title" columns in playlist tracklists. */
+.pl-table th:first-child,
+.pl-table td:first-child {
+  padding-right: 0.85rem;
+}
+
+/* Comfortable, easy-to-grab 14px scrollbars with sleek visual inset. */
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: rgba(255, 255, 255, 0.34) rgba(0, 0, 0, 0.24);
+}
+::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.24);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.3);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  min-height: 44px;
+  min-width: 44px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.48);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:active {
+  background: var(--accent);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Tighten vertical chrome and let every active page fill the viewport height cleanly. */
+main {
+  gap: 0.65rem;
+  padding-bottom: calc(var(--player-height, 0px) + 1.25rem);
+}
+main > section.page {
+  min-height: calc(100vh - var(--header-height, 4rem) - var(--player-height, 0px) - 2rem);
+}
+.page-title {
+  font-size: clamp(2.1rem, 3vw, 2.75rem);
+}
+
+/* Keep scroll-containing page wrappers free of backdrop-filter so position:fixed
+   children (.lib-letters) and position:sticky subnavs never break or jitter.
+   Each page uses sibling surfaces so sticky subnavs NEVER double-dim their body. */
+body[data-page="library"] #library-page,
+body[data-page="artist"] #artist-page,
+body[data-page="review"] #review-page,
+body[data-page="settings"] #settings-page {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 0;
+  padding: 0;
+}
+#library-page {
+  margin-right: 2.5rem;
+  padding-right: 0;
+}
+#artist-page {
+  margin-right: 0;
+  padding-right: 0;
+}
+body[data-page="library"] #library-page .lib-sticky,
+body[data-page="artist"] #artist-page .lib-sticky {
+  margin: 0;
+  padding: 0.55rem 1.4rem;
+  background: var(--sticky-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--hairline);
+  z-index: 16;
+}
+.lib-body,
+.pl-page,
+.lib-artist-sheet {
+  background: var(--surface-veil);
+  border: 1px solid var(--hairline);
+  border-top: 0;
+  padding: 0.85rem 1.4rem 1.5rem;
+  margin-top: 0;
+  min-height: calc(100vh - var(--header-height, 4rem) - var(--lib-bar-height, 4.2rem) - var(--player-height, 0px) - 2.4rem);
+}
+.lib-artist-heading {
+  margin: 0.25rem 0 0.9rem;
+}
+body[data-page="rip"] #rip-page {
+  background: var(--surface-veil);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--hairline);
+  padding: 1rem 1.4rem 1.5rem;
+  text-shadow: none;
+}
+#settings-page {
+  text-shadow: none;
+}
+#settings-page .settings-sections,
+#settings-page .settings-panels,
+#review-page .review-panel,
+#home-page .home-shelf {
+  background: var(--surface-veil);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--hairline);
+}
+#settings-page .settings-panels {
+  min-height: calc(100vh - var(--header-height, 4rem) - var(--player-height, 0px) - 7.5rem);
+}
+#review-page .review-panel {
+  min-height: calc(100vh - var(--header-height, 4rem) - var(--review-subnav-height, 3rem) - var(--player-height, 0px) - 7.5rem);
+}
+
+/* Universal guarantee: ZERO nested double-dimming layers inside any single-veil container. */
+:is(#review-page .review-panel, #settings-page .settings-panels, #rip-page, #home-page .home-shelf, #library-page .lib-body, #library-page .pl-page, #artist-page .lib-artist-sheet)
+  :is(
+    section, .settings-block, .settings-group, .server-card, .drive-card,
+    .drive-progress, .drive-result, .album-card, .artist-card, .setup-box,
+    .drive-setup, .settings-problems, .setup-needed, .rip-step, .auto-covers,
+    .lyrics-step, .ft-card, .album-ids-row, .long-run, .jellyfin-server,
+    .jellyfin-sync, .lyric-model-card, .organize-sure, .settings-actions,
+    .lucky-window, .library-scan, .lib-table-box, .review-card, .issue-group,
+    .find-row, .art-choice, .artist-name-group, .cmp-box, .ft-finder,
+    .ft-editions, .ft-fields, .smart-pane, .profiles-settings, .profile-row, .profile-disclosure
+  ) {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Review > Artists & other nested blocks: clean hairline separation, no extra shading. */
+#review-page .review-panel .settings-block {
+  border: 1px solid var(--hairline);
+  padding: 1rem 1.15rem;
+  margin: 0 0 1rem;
+}
+#review-page .review-panel .settings-block:last-child {
+  margin-bottom: 0;
+}
+#review-page .ft-bar-sticky {
+  top: calc(var(--header-height, 4rem) + var(--review-subnav-height, 3rem));
+  z-index: 12;
+  background: var(--sticky-surface) !important;
+  margin-inline: -1.3rem;
+  padding: 0.65rem 1.3rem;
+  border-left: 0;
+  border-right: 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+}
+
+/* Sticky sub-navigation bars across Review, Library, Artist, and Settings. */
+#review-page .subnav {
+  position: sticky;
+  top: var(--header-height, 4rem);
+  z-index: 16;
+  background: var(--sticky-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--hairline);
+  margin-bottom: 0.75rem;
+}
+.lib-selection {
+  z-index: 13;
+}
+.lib-table thead th {
+  z-index: 11;
+  background: var(--sticky-surface);
+}
+#settings-page .settings-layout {
+  align-items: start;
+}
+#settings-page .settings-sections {
+  position: sticky;
+  top: calc(var(--header-height, 4rem) + 0.65rem);
+  z-index: 14;
+  max-height: calc(100vh - var(--header-height, 4rem) - var(--player-height, 0px) - 1.5rem);
+  overflow-y: auto;
+}
+@media (max-width: 48rem) {
+  #settings-page .settings-sections {
+    position: sticky;
+    top: var(--header-height, 4rem);
+    max-height: none;
+    background: var(--sticky-surface);
+  }
+}
+
+/* Keep the Library A-Z bar bounded strictly between the sticky subnav and the player bar (zero overlaps). */
+.lib-letters {
+  top: calc(var(--header-height, 4rem) + var(--lib-bar-height, 4.2rem) + 0.5rem);
+  bottom: calc(var(--player-height, 0px) + 0.75rem);
+  transform: none;
+  max-height: none;
+  right: 0.35rem;
+  z-index: 15;
+  justify-content: space-between;
+  background: var(--surface-veil);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.lib-letters button {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 0 0.45rem;
+  display: grid;
+  place-items: center;
+}
+.pl-lists {
+  max-height: calc(100vh - var(--header-height, 4rem) - var(--lib-bar-height, 4.2rem) - var(--player-height, 0px) - 5.5rem);
+}
+
+/* Home Quickplay Panorama: center-focused focal trio (new | favorites | history) with
+   3-column mosaics, album art in favorites, and compact secondary shelves on the outer sides. */
+#home-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+#home-page > .page-heading,
+#home-page > #home-setup {
+  width: 100%;
+  max-width: 116rem;
+  margin-inline: auto;
+}
+#home-shelves {
+  flex: 1 1 auto;
+  align-items: stretch;
+  justify-content: safe center;
+  gap: 1.15rem;
+  padding: 0.15rem 0 0.75rem;
+}
+#home-page > #home-shelves > .field-hint,
+#home-page .empty-note {
+  background: var(--surface-veil);
+  border: 1px solid var(--hairline);
+  padding: 1.2rem 1.45rem;
+  margin: 0 auto;
+  max-width: 56rem;
+}
+.home-shelf-head {
+  position: sticky;
+  left: 0;
+  width: max-content;
+  max-width: 100%;
+  margin-bottom: 0.8rem;
+}
+#home-page .home-shelf h3 {
+  margin: 0 0 0.15rem;
+}
+#home-page .home-shelf .home-shelf-head > .field-hint {
+  margin: 0;
+}
+
+/* Compact vertical slot-machine wheel for "feeling lucky?": Spin button sits right under heading, wheel fills height. */
+.home-lucky {
+  width: 15.5rem;
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  gap: 0.6rem;
+}
+.home-lucky-head {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+  width: 100%;
+  margin-bottom: 0.2rem;
+}
+.home-lucky .lucky-spin-btn {
+  width: 100%;
+  padding: 0.52rem 0.9rem;
+}
+.home-lucky .lucky-window {
+  --tile: 9.25rem;
+  --gap: 0.8rem;
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 20rem;
+  width: 100%;
+  border-color: var(--hairline);
+  margin-top: 0;
+  mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
+}
+.home-lucky .lucky-window::before,
+.home-lucky .lucky-window::after {
+  display: none;
+}
+.home-lucky .lucky-reel {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  transform: translateY(calc(-1 * (var(--i, 0) * (var(--tile) + var(--gap)) + var(--tile) / 2)));
+}
+.home-lucky .lucky-frame {
+  top: 50%;
+  bottom: auto;
+  left: 50%;
+  width: calc(var(--tile) + 0.75rem);
+  height: calc(var(--tile) + 0.75rem);
+  transform: translate(-50%, -50%);
+}
+
+/* Focal center Favorites column with album cover thumbnails on every song. */
+.home-favorites-shelf {
+  width: 24rem;
+  flex: 0 0 auto;
+  border-top: 2px solid var(--accent) !important;
+}
+.home-favorites-shelf .home-favorites {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+}
+.home-favorites-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.home-favorites-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  margin: 0.15rem 0 0;
+  padding: 0;
+  list-style: none;
+  flex: 1 1 auto;
+  max-height: calc(var(--home-rows, 2) * 10.75rem);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.home-favorites-list li {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.home-fav-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 0.42rem 0.45rem;
+  color: var(--ink);
+  font-weight: 400;
+}
+.home-fav-row:hover,
+.home-fav-row:focus-visible {
+  background: rgba(255, 255, 255, 0.09);
+  filter: none;
+}
+.home-fav-art {
+  position: relative;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 2.75rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--hairline);
+}
+.home-fav-letter {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-dim);
+}
+.home-fav-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home-fav-play-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 6, 5, 0.56);
+  color: var(--accent);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.home-fav-row:hover .home-fav-play-mark,
+.home-fav-row:focus-visible .home-fav-play-mark {
+  opacity: 1;
+}
+.home-fav-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 0.1rem;
+}
+.home-fav-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-fav-artist {
+  font-size: 0.77rem;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 3-column Zune mosaics for "new" (left) and "history" (right): 1 large 2x2 hero + smaller tiles filling vertically. */
+#home-page .home-mosaic {
+  display: grid;
+  grid-template-columns: repeat(3, 8.25rem);
+  grid-template-rows: repeat(var(--home-rows, 2), auto);
+  grid-auto-columns: auto;
+  grid-auto-flow: row dense;
+  gap: 0.85rem 0.9rem;
+}
+#home-page .home-mosaic .home-tile {
+  width: 8.25rem;
+}
+#home-page .home-mosaic .home-tile .home-tile-cover {
+  width: 8.25rem;
+  height: 8.25rem;
+}
+#home-page .home-mosaic .home-tile.is-hero {
+  grid-column: 1 / span 2;
+  grid-row: 1 / span 2;
+  width: 17.4rem;
+}
+#home-page .home-mosaic .home-tile.is-hero .home-tile-cover {
+  width: 17.4rem;
+  height: 17.4rem;
+}
+
+/* Compact secondary Pins side shelf (2 smaller columns so focal trio stays dominant). */
+#home-page .home-compact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 6.6rem);
+  gap: 0.75rem;
+}
+#home-page .home-compact-grid .home-tile {
+  width: 6.6rem;
+}
+#home-page .home-compact-grid .home-tile .home-tile-cover {
+  width: 6.6rem;
+  height: 6.6rem;
+}
+
+/* On ultrawide monitors, DOM order (pins | new | favorites | feeling lucky | history) is already
+   center-focused with pins on the far left and feeling lucky between favorites and history. */
+.home-lucky {
+  border-top: 2px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+/* ============================================================================
+   Pass 5 & 6: Center-Focused Ultrawide Layout + Profiles Picker + Live Progress
+   ============================================================================ */
+
+/* Center primary application canvases on ultrawide monitors instead of hugging the left edge,
+   while letting Library & Artist scale across the full viewport width. */
+#settings-page {
+  width: 100%;
+  max-width: 92rem;
+  margin-inline: auto;
+}
+#rip-page {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+}
+#review-page {
+  width: 100%;
+  max-width: 112rem;
+  margin-inline: auto;
+}
+
+/* Keep Review cards compact and readable on ultrawide monitors (never stretch title and
+   buttons 2,000px apart across an empty void): flow flagged tracks & artist groups into
+   crisp multi-column grids and left-align card action buttons right beside each item. */
+#review-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 31rem), 1fr));
+  gap: 0.85rem 1.4rem;
+  align-items: start;
+}
+#review-list > .row-actions,
+#review-list > .empty-note {
+  grid-column: 1 / -1;
+}
+#review-list .review-card {
+  border: 1px solid var(--hairline);
+  padding: 0.9rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  height: 100%;
+  box-sizing: border-box;
+}
+#review-list .review-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+#review-list .review-card p {
+  margin: 0;
+}
+#review-list .review-card .dialog-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+}
+
+/* Keep prose lines, tables, and single-column tools readable and centered inside Review & Rip. */
+#review-page .review-panel p,
+#review-page .review-panel .field-hint,
+#rip-page p,
+#rip-page .field-hint {
+  max-width: 78ch;
+}
+#review-page .gap-table {
+  max-width: 82rem;
+  margin-inline: auto;
+}
+#review-page .artist-names-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
+  gap: 0.85rem 1.4rem;
+  align-items: start;
+}
+#review-page .artist-names-list > :not(.artist-name-group) {
+  grid-column: 1 / -1;
+}
+#review-page .artist-name-group {
+  border: 1px solid var(--hairline);
+  padding: 0.75rem 0.95rem;
+}
+#review-page .review-panel .settings-block,
+#review-page .auto-covers,
+#review-page .lyrics-step,
+#review-page .long-run {
+  max-width: 82rem;
+  margin-inline: auto;
+}
+#review-page #review-panel-fixtags .ft-head,
+#review-page #review-panel-fixtags .ft-pager,
+#review-page #review-panel-fixtags .ft-card {
+  max-width: 108rem;
+  margin-inline: auto;
+}
+#review-page .ft-card-head {
+  justify-content: flex-start;
+}
+#review-page .ft-score {
+  margin-left: auto;
+}
+#rip-page .rip-step,
+#rip-page .drive-setup {
+  max-width: 100%;
+}
+
+/* Jellyfin active-account line & profile picker inside Settings > Jellyfin. */
+.jellyfin-account-line {
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0.35rem 0;
+}
+#settings-page .problem-sync .dialog-actions {
+  justify-content: flex-start;
+}
+.profile-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0.75rem;
+  max-width: 34rem;
+}
+.profile-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--hairline);
+}
+.profile-row.is-active {
+  border-color: var(--accent);
+}
+.profile-row-name {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.profile-badge {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.profile-disclosure {
+  margin-top: 0.75rem;
+  border: 1px solid var(--hairline);
+  padding: 0.65rem 0.9rem;
+}
+.profile-disclosure > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+}
+.profile-disclosure[open] > summary {
+  margin-bottom: 0.65rem;
+}
+
+/* Clear, visibly alive indeterminate progress bar while discovering songs on slow network shares. */
+@keyframes mv-progress-sweep {
+  0% {
+    background-position: 180% 0;
+  }
+  100% {
+    background-position: -80% 0;
+  }
+}
+.progress-bar {
+  max-width: 48rem;
+}
+.progress-bar progress {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 0.65rem;
+  border: 1px solid var(--hairline-hover);
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.progress-bar progress::-webkit-progress-bar {
+  background: rgba(255, 255, 255, 0.08);
+}
+.progress-bar progress::-webkit-progress-value {
+  background: var(--accent);
+  transition: width 160ms linear;
+}
+.progress-bar.is-indeterminate progress {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.07) 30%, var(--accent) 50%, rgba(255, 255, 255, 0.07) 70%, rgba(255, 255, 255, 0.07) 100%);
+  background-size: 220% 100%;
+  animation: mv-progress-sweep 1.4s ease-in-out infinite;
+}
+.progress-bar.is-indeterminate progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+/* ============================================================================
+   Pass 7: Subtle Physical Album Cover Thickness + True-Count Artist Stacks
+   ============================================================================ */
+
+:root {
+  --cover-depth-shadow:
+    1px 1px 0 rgba(78, 70, 64, 0.68),
+    2px 2px 0 rgba(25, 21, 19, 0.96),
+    3px 3px 0 rgba(9, 8, 7, 0.94),
+    0 10px 20px -6px rgba(0, 0, 0, 0.72),
+    0 2px 6px rgba(0, 0, 0, 0.5);
+  --cover-depth-shadow-hover:
+    1px 1px 0 rgba(96, 86, 78, 0.76),
+    2px 2px 0 rgba(28, 24, 21, 0.96),
+    3px 3px 0 rgba(9, 8, 7, 0.96),
+    0 16px 26px -6px rgba(0, 0, 0, 0.82),
+    0 4px 10px rgba(0, 0, 0, 0.58);
+  --cover-depth-shadow-sm:
+    1px 1px 0 rgba(74, 66, 60, 0.62),
+    2px 2px 0 rgba(18, 15, 13, 0.94),
+    0 4px 10px -2px rgba(0, 0, 0, 0.65);
+}
+
+/* Tactile physical sleeve thickness + whisper-subtle specular bevel across all album covers. */
+.home-tile-cover,
+.lib-album-cover,
+.lib-art,
+.lucky-disc {
+  box-shadow: var(--cover-depth-shadow);
+  outline: 1px solid rgba(255, 255, 255, 0.11);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.home-tile:hover .home-tile-cover,
+.lib-album-tile:hover .lib-album-cover,
+.lib-art:hover {
+  box-shadow: var(--cover-depth-shadow-hover);
+}
+.home-fav-art,
+.player-open .player-cover {
+  box-shadow: var(--cover-depth-shadow-sm);
+}
+.home-tile-cover::after,
+.lib-album-cover::after,
+.lib-art::after,
+.lucky-disc::after,
+.home-fav-art::after,
+.lib-stack-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.02) 26%,
+    transparent 56%,
+    rgba(0, 0, 0, 0.16) 100%
+  );
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.22),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.48);
+}
+
+/* Library > Artists: true album-count physical stacks with varied angles & hover fan lift. */
+.lib-artist {
+  contain: layout style;
+}
+.lib-stack {
+  width: 8.6rem;
+  height: 9.7rem;
+  overflow: visible;
+}
+.lib-stack-depth {
+  position: absolute;
+  left: 1.05rem;
+  right: 1.05rem;
+  top: calc(1.15rem - var(--stack-lift, 0px));
+  height: 6.5rem;
+  background: #17120f;
+  outline: 1px solid rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lib-stack-card {
+  inset: auto;
+  left: 1.05rem;
+  right: 1.05rem;
+  top: calc(1.15rem - var(--stack-lift, 0px));
+  height: 6.5rem;
+  z-index: 1;
+  box-shadow: var(--cover-depth-shadow);
+  outline: 1px solid rgba(255, 255, 255, 0.12);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, filter 180ms ease;
+}
+.lib-stack-2 { z-index: 2; }
+.lib-stack-1 { z-index: 3; }
+.lib-stack-photo { z-index: 4; }
+
+/* Four natural stacking variations so adjacent artists feel like real physical stacks, not clones. */
+.lib-stack[data-stack-style="0"] .lib-stack-3 { transform: rotate(-11deg) translate(-2px, 1px); filter: brightness(0.78); }
+.lib-stack[data-stack-style="0"] .lib-stack-2 { transform: rotate(7deg) translate(2px, 0px); filter: brightness(0.89); }
+.lib-stack[data-stack-style="0"] .lib-stack-1 { transform: rotate(-1deg); }
+.lib-artist:hover .lib-stack[data-stack-style="0"] .lib-stack-3 { transform: rotate(-15deg) translate(-5px, -2px); filter: brightness(0.86); }
+.lib-artist:hover .lib-stack[data-stack-style="0"] .lib-stack-2 { transform: rotate(11deg) translate(5px, -3px); filter: brightness(0.95); }
+.lib-artist:hover .lib-stack[data-stack-style="0"] .lib-stack-1 { transform: rotate(-1.5deg) translateY(-4px); box-shadow: var(--cover-depth-shadow-hover); }
+
+.lib-stack[data-stack-style="1"] .lib-stack-3 { transform: rotate(11deg) translate(2px, 1px); filter: brightness(0.78); }
+.lib-stack[data-stack-style="1"] .lib-stack-2 { transform: rotate(-7deg) translate(-2px, 0px); filter: brightness(0.89); }
+.lib-stack[data-stack-style="1"] .lib-stack-1 { transform: rotate(1.5deg); }
+.lib-artist:hover .lib-stack[data-stack-style="1"] .lib-stack-3 { transform: rotate(15deg) translate(5px, -2px); filter: brightness(0.86); }
+.lib-artist:hover .lib-stack[data-stack-style="1"] .lib-stack-2 { transform: rotate(-11deg) translate(-5px, -3px); filter: brightness(0.95); }
+.lib-artist:hover .lib-stack[data-stack-style="1"] .lib-stack-1 { transform: rotate(2deg) translateY(-4px); box-shadow: var(--cover-depth-shadow-hover); }
+
+.lib-stack[data-stack-style="2"] .lib-stack-3 { transform: rotate(-9deg) translate(-3px, 2px); filter: brightness(0.78); }
+.lib-stack[data-stack-style="2"] .lib-stack-2 { transform: rotate(9deg) translate(3px, 1px); filter: brightness(0.89); }
+.lib-stack[data-stack-style="2"] .lib-stack-1 { transform: rotate(0deg); }
+.lib-artist:hover .lib-stack[data-stack-style="2"] .lib-stack-3 { transform: rotate(-13deg) translate(-6px, -2px); filter: brightness(0.86); }
+.lib-artist:hover .lib-stack[data-stack-style="2"] .lib-stack-2 { transform: rotate(13deg) translate(6px, -2px); filter: brightness(0.95); }
+.lib-artist:hover .lib-stack[data-stack-style="2"] .lib-stack-1 { transform: translateY(-4px); box-shadow: var(--cover-depth-shadow-hover); }
+
+.lib-stack[data-stack-style="3"] .lib-stack-3 { transform: rotate(8deg) translate(2px, 2px); filter: brightness(0.78); }
+.lib-stack[data-stack-style="3"] .lib-stack-2 { transform: rotate(-10deg) translate(-2px, 0px); filter: brightness(0.89); }
+.lib-stack[data-stack-style="3"] .lib-stack-1 { transform: rotate(-2deg); }
+.lib-artist:hover .lib-stack[data-stack-style="3"] .lib-stack-3 { transform: rotate(12deg) translate(5px, -2px); filter: brightness(0.86); }
+.lib-artist:hover .lib-stack[data-stack-style="3"] .lib-stack-2 { transform: rotate(-14deg) translate(-5px, -3px); filter: brightness(0.95); }
+.lib-artist:hover .lib-stack[data-stack-style="3"] .lib-stack-1 { transform: rotate(-2.5deg) translateY(-4px); box-shadow: var(--cover-depth-shadow-hover); }
+
+.lib-artist:hover .lib-stack-depth {
+  transform: translateY(1px);
+}
+.lib-stack.has-photo .lib-stack-1 { transform: rotate(7deg) translate(3px, 0px); filter: brightness(0.84); }
+.lib-stack.has-photo .lib-stack-2 { transform: rotate(-9deg) translate(-3px, 1px); filter: brightness(0.74); }
+.lib-stack.has-photo .lib-stack-3 { transform: rotate(14deg) translate(5px, 2px); filter: brightness(0.66); }
+.lib-artist:hover .lib-stack.has-photo .lib-stack-1 { transform: rotate(11deg) translate(6px, -2px); filter: brightness(0.92); }
+.lib-artist:hover .lib-stack.has-photo .lib-stack-2 { transform: rotate(-13deg) translate(-6px, -2px); filter: brightness(0.84); }
+.lib-artist:hover .lib-stack.has-photo .lib-stack-3 { transform: rotate(18deg) translate(8px, -1px); filter: brightness(0.76); }
+.lib-artist:hover .lib-stack.has-photo .lib-stack-photo {
+  transform: translateY(-4px);
+  box-shadow: var(--cover-depth-shadow-hover);
+}
+.lib-artist .lib-quick-play {
+  z-index: 6;
+}
+
+
+

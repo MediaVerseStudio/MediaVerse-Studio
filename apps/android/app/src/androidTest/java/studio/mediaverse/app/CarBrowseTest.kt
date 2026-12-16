@@ -59,8 +59,11 @@ class CarBrowseTest {
         val root = onMain { browser.getLibraryRoot(null) }.get(20, TimeUnit.SECONDS).value!!
         assertEquals(Browse.ROOT, root.mediaId)
         val tabs = children(Browse.ROOT)
-        assertEquals(listOf("Artists", "Albums", "Genres", "Songs"), tabs.map { it.mediaMetadata.title.toString() })
+        assertEquals(listOf("Artists", "Albums", "Folders", "Playlists", "Genres", "Songs"), tabs.map { it.mediaMetadata.title.toString() })
         assertTrue(tabs.all { it.mediaMetadata.isBrowsable == true })
+
+        val folders = children("folders")
+        assertTrue("folders listed", folders.isNotEmpty())
 
         val albums = children("albums")
         assertTrue("albums listed", albums.isNotEmpty())
@@ -78,8 +81,8 @@ class CarBrowseTest {
 
     @Test
     fun aSongChosenInTheCarPlaysWithTheRestOfItsAlbum() {
-        val album = children("albums").first { children(it.mediaId).size >= 3 }
-        val songs = children(album.mediaId)
+        val album = children("albums").first { children(it.mediaId).count { c -> !c.mediaId.startsWith("act:") } >= 3 }
+        val songs = children(album.mediaId).filter { !it.mediaId.startsWith("act:") }
         onMain {
             browser.setMediaItem(songs[1])
             browser.prepare()
@@ -89,6 +92,21 @@ class CarBrowseTest {
         assertEquals("the whole album is queued", songs.size, count)
         assertEquals("starting at the chosen song", 1, index)
         assertEquals(songs[1].mediaMetadata.title.toString(), current)
+    }
+
+    @Test
+    fun folderBrowsingDrillsDownToPlayableSongs() {
+        var nodes = children("folders")
+        assertTrue("top-level folders exist", nodes.isNotEmpty())
+        var depth = 0
+        while (depth < 6 && nodes.none { it.mediaMetadata.isPlayable == true && !it.mediaId.startsWith("act:") }) {
+            val sub = nodes.firstOrNull { it.mediaMetadata.isBrowsable == true } ?: break
+            nodes = children(sub.mediaId)
+            depth++
+        }
+        val playable = nodes.filter { it.mediaMetadata.isPlayable == true && !it.mediaId.startsWith("act:") }
+        assertTrue("found playable songs inside folders", playable.isNotEmpty())
+        assertTrue("folder has Add all to queue action", nodes.any { it.mediaId.startsWith("act:add:folder:") })
     }
 
     @Test

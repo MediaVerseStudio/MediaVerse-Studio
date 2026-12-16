@@ -9,6 +9,7 @@ import { folderOf } from "./cover-util";
 import { invoke } from "./desktop-bridge";
 import { openMenu, type MenuItem } from "./context-menu";
 import { el } from "./dom";
+import { icon } from "./icons";
 import {
   type AlbumShelfItem,
   type HistoryEntry,
@@ -41,23 +42,39 @@ export type HomeDeps = {
   playlists: PlaylistStore;
 };
 
-const SHELF_SIZE = 12;
+/** Computes how many album rows fit cleanly in the current viewport height (2–6 rows)
+ *  so shelves fill vertically instead of leaving dead space underneath. */
+function computeHomeRows(viewportHeight: number, playerHeight: number): number {
+  const usable = viewportHeight - playerHeight - 265;
+  return Math.max(2, Math.min(6, Math.floor(usable / 178)));
+}
+
+/** Exact album count for a zero-hole 3-column rectangle with a 2x2 hero tile in columns 1-2:
+ *  2 rows -> 3 albums, 3 rows -> 6 albums, 4 rows -> 9 albums, 5 rows -> 12 albums, 6 rows -> 15 albums. */
+function panoramaCount(rows: number): number {
+  return Math.max(3, 3 * rows - 3);
+}
+
+/** Compact side-shelf count (2-column grid for pinned albums on ultrawide sides). */
+function compactShelfCount(rows: number): number {
+  return Math.max(4, rows * 2);
+}
+
 /** How long a new Home page waits for its covers before it is shown without the ones still coming. */
 const COVER_WAIT_MS = 250;
 /** Covers that scroll past in one lucky spin (how long it takes and how it settles are chosen at random for each spin, `luckySettle`), and covers on show before the first spin. */
 const SPIN_COVERS = 34;
 const IDLE_COVERS = 31;
-const IDLE_MESSAGE = "Click an album, or spin the jukebox to start one: an album you have not played lately if there is one.";
 
-/** What the lucky jukebox shows: its covers, which one is in the middle, and what it last said. Kept between page rebuilds. */
-type Reel = { strip: AlbumShelfItem[]; centre: number; message: string };
+/** What the lucky jukebox shows: its covers and which one is in the middle. Kept between page rebuilds. */
+type Reel = { strip: AlbumShelfItem[]; centre: number };
 
 /** What one render builds: the page so far and the covers still loading. Each render has its own (see render()). */
 type Build = { out: DocumentFragment; covers: Promise<unknown>[] };
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function initHomePage(root: HTMLElement, deps: HomeDeps): { render: () => Promise<void> } {
+export function initHomePage(root: HTMLElement, deps: HomeDeps): { render: () => Promise<void>; center: () => void } {
   const shelves = root.querySelector<HTMLElement>("#home-shelves")!;
   // Home is built off screen and swapped in whole, with its covers ready, and only when something changed: it is
   // rebuilt after every song, favourite, flag and library change, and emptying it first made the page jolt
@@ -67,6 +84,66 @@ export function initHomePage(root: HTMLElement, deps: HomeDeps): { render: () =>
   let reelState: Reel | null = null;
   let spinning = false;
   let rebuildAfterSpin = false;
+  let homeRows = 2;
+  let hasCenteredOnce = false;
+  let userScrolled = false;
+  let programmaticScroll = false;
+
+  shelves.addEventListener("scroll", () => {
+    if (programmaticScroll) return;
+    userScrolled = true;
+  }, { passive: true });
+
+  /** Centers the Home horizontal scroll on the middle focal shelves (favorites + feeling lucky)
+   *  when the viewport is narrower than all shelves, so the user can scroll both left and right. */
+  function centerShelves(): void {
+    requestAnimationFrame(() => {
+      const maxScroll = shelves.scrollWidth - shelves.clientWidth;
+      if (maxScroll <= 4) {
+        programmaticScroll = true;
+        shelves.scrollLeft = 0;
+        requestAnimationFrame(() => { programmaticScroll = false; });
+        return;
+      }
+      const fav = shelves.querySelector<HTMLElement>(".home-favorites-shelf");
+      const lucky = shelves.querySelector<HTMLElement>(".home-lucky");
+      let targetCenter = shelves.scrollWidth / 2;
+      if (fav && lucky) {
+        const left = Math.min(fav.offsetLeft, lucky.offsetLeft);
+        const right = Math.max(fav.offsetLeft + fav.offsetWidth, lucky.offsetLeft + lucky.offsetWidth);
+        targetCenter = (left + right) / 2;
+      } else if (fav) {
+        targetCenter = fav.offsetLeft + fav.offsetWidth / 2;
+      }
+      const nextLeft = Math.max(0, Math.min(maxScroll, Math.round(targetCenter - shelves.clientWidth / 2)));
+      programmaticScroll = true;
+      shelves.scrollLeft = nextLeft;
+      requestAnimationFrame(() => { programmaticScroll = false; });
+    });
+  }
+
+  function syncHomeRows(): boolean {
+    const bar = document.querySelector<HTMLElement>(".player-bar");
+    const playerH = bar && !bar.hidden ? bar.getBoundingClientRect().height : 0;
+    const next = computeHomeRows(window.innerHeight, playerH);
+    root.style.setProperty("--home-rows", String(next));
+    if (next !== homeRows) {
+      homeRows = next;
+      return true;
+    }
+    return false;
+  }
+  syncHomeRows();
+  let resizeTimer: number | undefined;
+  window.addEventListener("resize", () => {
+    const rowsChanged = syncHomeRows();
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      if (root.hidden) return;
+      if (rowsChanged) void render();
+      else if (!userScrolled) centerShelves();
+    }, 120);
+  });
 
   const toPlayable = (t: LibraryTrack): PlayableTrack => ({ title: t.title, artist: t.artist, source_uri: t.source_uri, album: t.album });
 
@@ -108,35 +185,135 @@ export function initHomePage(root: HTMLElement, deps: HomeDeps): { render: () =>
     return { letter: el("span", "home-cover-letter", item.album.slice(0, 1).toLocaleUpperCase()), cover, loaded };
   }
 
-  function albumTile(ctx: Build, item: AlbumShelfItem, pinnedShelf = false): HTMLElement {
-    const tile = el("div", "home-tile");
+  // Smooth horizontal mouse-wheel scrolling across the Zune Quickplay panorama (without hijacking vertical scroll inside the Favorites list).
+  shelves.addEventListener("wheel", (event) => {
+    const target = event.target as HTMLElement | null;
+    const favList = target?.closest<HTMLElement>(".home-favorites-list");
+    if (favList && favList.scrollHeight > favList.clientHeight + 2) return;
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    if (shelves.scrollWidth <= shelves.clientWidth + 2) return;
+    event.preventDefault();
+    shelves.scrollLeft += event.deltaY;
+  }, { passive: false });
+
+  function albumTile(ctx: Build, item: AlbumShelfItem, pinnedShelf = false, hero = false): HTMLElement {
+    const tile = el("div", hero ? "home-tile is-hero" : "home-tile");
+    const coverWrap = el("div", "home-tile-cover");
     const play = el("button", "home-tile-play");
     play.type = "button";
     play.setAttribute("aria-label", `Play ${item.album} by ${item.artist}`);
     const { letter, cover, loaded } = coverFor(item);
     ctx.covers.push(loaded);
-    play.append(letter, cover);
+    const playBadge = el("span", "home-tile-play-badge");
+    playBadge.setAttribute("aria-hidden", "true");
+    playBadge.append(icon("play", { size: hero ? 22 : 16, filled: true }));
+    play.append(letter, cover, playBadge);
     play.addEventListener("click", () => deps.play(item.tracks.map(toPlayable), 0));
     queueMenu(play, item.album, () => item.tracks.map(toPlayable), ["separator", { label: `Open ${item.artist}`, action: () => deps.openArtist(item.artist) }]);
+    const isPinned = pinnedShelf || deps.pins.has(item.key);
+    const pin = el("button", isPinned ? "home-tile-pin is-pinned" : "home-tile-pin");
+    pin.type = "button";
+    pin.title = isPinned ? "Unpin from Home" : "Pin to Home";
+    pin.setAttribute("aria-label", `${isPinned ? "Unpin" : "Pin"} ${item.album}`);
+    pin.setAttribute("aria-pressed", String(isPinned));
+    pin.append(icon("pin", { size: 14, filled: isPinned }));
+    pin.addEventListener("click", (event) => {
+      event.stopPropagation();
+      void deps.pins.toggle(item.key, item.album, item.artist).catch(() => {});
+    });
+    coverWrap.append(play, pin);
     const open = el("button", "home-tile-open", item.artist);
     open.type = "button";
     open.addEventListener("click", () => deps.openArtist(item.artist));
-    tile.append(play, el("strong", "home-tile-title", item.album), open);
-    const pin = el("button", "home-tile-open", pinnedShelf ? "Unpin" : deps.pins.has(item.key) ? "★ Pinned" : "☆ Pin");
-    pin.type = "button";
-    pin.setAttribute("aria-label", `${pinnedShelf || deps.pins.has(item.key) ? "Unpin" : "Pin"} ${item.album}`);
-    pin.addEventListener("click", () => void deps.pins.toggle(item.key, item.album, item.artist).catch(() => {}));
-    tile.append(pin);
+    tile.append(coverWrap, el("strong", "home-tile-title", item.album), open);
     return tile;
   }
 
-  function shelf(ctx: Build, title: string, note: string | null, content: HTMLElement[]): void {
-    const section = el("section", "home-shelf");
-    section.append(el("h3", undefined, title));
-    if (note) section.append(el("p", "field-hint", note));
-    const row = el("div", "home-row");
+  function shelf(ctx: Build, title: string, note: string | null, content: HTMLElement[], kind: "new" | "history" | "pins"): void {
+    const isCompact = kind === "pins";
+    const section = el("section", isCompact ? `home-shelf home-shelf-${kind} home-compact-shelf` : `home-shelf home-mosaic-shelf home-shelf-${kind}`);
+    const head = el("div", "home-shelf-head");
+    head.append(el("h3", undefined, title));
+    if (note) head.append(el("p", "field-hint", note));
+    section.append(head);
+    const row = el("div", isCompact ? "home-compact-grid" : "home-mosaic");
     row.append(...content);
     section.append(row);
+    ctx.out.append(section);
+  }
+
+  /** Renders the focal center Favorites shelf with album artwork thumbnails for each favorite song. */
+  function favoritesShelf(ctx: Build, favorites: LibraryTrack[]): void {
+    const section = el("section", "home-shelf home-favorites-shelf");
+    const favHead = el("div", "home-shelf-head");
+    favHead.append(
+      el("h3", undefined, "favorites"),
+      el("p", "field-hint", favorites.length > 0 ? `♥ ${favorites.length} favorite song${favorites.length === 1 ? "" : "s"}` : "Your starred songs."),
+    );
+
+    const box = el("div", "home-favorites");
+    if (favorites.length > 0) {
+      const play = el("button", undefined, "▶ Play favorites");
+      play.type = "button";
+      play.addEventListener("click", () => deps.play(favorites.map(toPlayable), 0));
+      const shuffle = el("button", "secondary", "Shuffle");
+      shuffle.type = "button";
+      shuffle.addEventListener("click", () => {
+        const mixed = [...favorites].sort(() => Math.random() - 0.5);
+        deps.play(mixed.map(toPlayable), 0);
+      });
+      queueMenu(play, "Favorites", () => favorites.map(toPlayable));
+      const actions = el("div", "home-favorites-actions");
+      actions.append(play, shuffle);
+      box.append(actions);
+
+      const favList = el("ul", "home-favorites-list");
+      favorites.slice(0, 40).forEach((song, idx) => {
+        const li = el("li");
+        const btn = el("button", "home-fav-row");
+        btn.type = "button";
+        btn.setAttribute("aria-label", `Play ${song.title}${song.artist ? ` by ${song.artist}` : ""}`);
+
+        const artWrap = el("span", "home-fav-art");
+        const letter = el("span", "home-fav-letter", (song.album || song.title || "♪").slice(0, 1).toLocaleUpperCase());
+        const img = el("img", "home-fav-cover");
+        img.alt = "";
+        img.hidden = true;
+        const loaded = coverUrl(song.source_uri, true).then((url) => {
+          if (url) {
+            img.src = url;
+            img.hidden = false;
+          }
+        });
+        ctx.covers.push(loaded);
+        const playMark = el("span", "home-fav-play-mark");
+        playMark.setAttribute("aria-hidden", "true");
+        playMark.append(icon("play", { size: 12, filled: true }));
+        artWrap.append(letter, img, playMark);
+
+        const meta = el("span", "home-fav-meta");
+        meta.append(
+          el("span", "home-fav-title", song.title),
+          el("span", "home-fav-artist", song.album && song.artist ? `${song.artist} · ${song.album}` : (song.artist ?? song.album ?? "")),
+        );
+
+        btn.append(artWrap, meta);
+        btn.addEventListener("click", () => deps.play(favorites.map(toPlayable), idx));
+        queueMenu(
+          btn,
+          song.title,
+          () => [toPlayable(song)],
+          song.artist ? ["separator", { label: `Open ${song.artist}`, action: () => deps.openArtist(song.artist!) }] : [],
+        );
+        li.append(btn);
+        favList.append(li);
+      });
+      box.append(favList);
+    } else {
+      box.append(el("p", "field-hint", "Click ♥ on any song in the player bar or library to keep your favorites front and center here."));
+    }
+
+    section.append(favHead, box);
     ctx.out.append(section);
   }
 
@@ -168,14 +345,18 @@ export function initHomePage(root: HTMLElement, deps: HomeDeps): { render: () =>
     const byKey = new Map(albums.map((album) => [album.key, album]));
     if (!reelState || reelState.strip.some((album) => !byKey.has(album.key))) {
       const first = luckySpin(albums, recentKeys, IDLE_COVERS, Math.random)!;
-      reelState = { strip: first.strip, centre: Math.floor(IDLE_COVERS / 2), message: IDLE_MESSAGE };
+      reelState = { strip: first.strip, centre: Math.floor(IDLE_COVERS / 2) };
     } else {
       reelState.strip = reelState.strip.map((album) => byKey.get(album.key)!); // the library's current copy of each album
     }
     const state = reelState;
 
     const section = el("section", "home-shelf home-lucky");
-    section.append(el("h3", undefined, "Feeling lucky?"));
+    const head = el("div", "home-shelf-head home-lucky-head");
+    const button = el("button", "lucky-spin-btn", spinning ? "Spinning…" : "Spin");
+    button.type = "button";
+    button.disabled = spinning;
+    head.append(el("h3", undefined, "feeling lucky?"), button);
     const windowBox = el("div", "lucky-window");
     const reel = el("div", "lucky-reel");
     const painted = state.strip.map(luckyDisc);
@@ -183,14 +364,9 @@ export function initHomePage(root: HTMLElement, deps: HomeDeps): { render: () =>
     ctx.covers.push(...painted.map((p) => p.loaded));
     reel.style.setProperty("--i", String(state.centre));
     windowBox.append(reel, el("div", "lucky-frame"));
-    const button = el("button", undefined, "I'm feeling lucky");
-    button.type = "button";
-    button.disabled = spinning;
-    const status = el("p", "field-hint", spinning ? "Spinning…" : state.message);
+    const status = el("p", "sr-only", "");
     status.setAttribute("aria-live", "polite");
-    const controls = el("div", "lucky-controls");
-    controls.append(button, status);
-    section.append(windowBox, controls);
+    section.append(head, windowBox, status);
     ctx.out.append(section);
 
     button.addEventListener("click", () => {
@@ -200,6 +376,7 @@ export function initHomePage(root: HTMLElement, deps: HomeDeps): { render: () =>
       const settle = luckySettle(Math.random);
       spinning = true;
       button.disabled = true;
+      button.textContent = "Spinning…";
       windowBox.classList.add("is-spinning");
       status.textContent = "Spinning…";
       void (async () => {
@@ -215,8 +392,8 @@ export function initHomePage(root: HTMLElement, deps: HomeDeps): { render: () =>
           await Promise.race([Promise.all(next.map((n) => n.loaded)), pause(1500)]); // covers ready, or not worth waiting for
           reel.replaceChildren(...next.map((n) => n.disc));
           reel.style.setProperty("--i", String(start));
-          // Where the middle of disc `index` is, measured from the middle of the window; `nudge` is a fraction of a disc.
-          const at = (index: number, nudge = 0): string => `translateX(calc(-1 * (${index} * (var(--tile) + var(--gap)) + var(--tile) / 2) + ${nudge} * var(--tile)))`;
+          // Vertical slot-machine wheel: where the middle of disc `index` sits relative to the vertical centre of the window; `nudge` is a fraction of a disc.
+          const at = (index: number, nudge = 0): string => `translateY(calc(-1 * (${index} * (var(--tile) + var(--gap)) + var(--tile) / 2) + ${nudge} * var(--tile)))`;
           // Windows' reduce-motion setting stops the spin, unless Settings > Display says to ignore it (a virtual machine reports it on).
           if (!systemMotionHeldBack(loadDisplayPrefs())) {
             // It runs past the album (or stops short of it), then comes to rest in a way chosen for this spin: a wiggle, a creep, a bounce or a quick snap.
@@ -233,17 +410,16 @@ export function initHomePage(root: HTMLElement, deps: HomeDeps): { render: () =>
           const album = strip[winner];
           state.strip = strip;
           state.centre = winner;
-          state.message = `${album.album} — ${album.artist}`;
-          status.textContent = state.message;
-          await pause(900);
+          status.textContent = `${album.album} — ${album.artist}`;
+          await pause(750);
           deps.play(album.tracks.map(toPlayable), 0);
-          state.message = `Playing ${album.album} — ${album.artist}`;
-          status.textContent = state.message;
+          status.textContent = `Playing ${album.album} — ${album.artist}`;
         } catch {
           status.textContent = "The jukebox jammed. Try again.";
         } finally {
           spinning = false;
           button.disabled = false;
+          button.textContent = "Spin";
           windowBox.classList.remove("is-spinning");
           if (rebuildAfterSpin) {
             rebuildAfterSpin = false;
@@ -276,13 +452,24 @@ export function initHomePage(root: HTMLElement, deps: HomeDeps): { render: () =>
       return;
     }
     const urls = [...ctx.out.querySelectorAll("img")].map((img) => img.getAttribute("src") ?? "").join("|");
-    const signature = `${ctx.out.textContent}#${urls}#${deps.favorites().join("|")}#${deps.libraryTracks().length}`;
+    const signature = `${homeRows}#${ctx.out.textContent}#${urls}#${deps.favorites().join("|")}#${deps.libraryTracks().length}`;
     if (signature === shown && shelves.childElementCount > 0) return; // nothing changed: leave the page alone
     shown = signature;
+    const prevScroll = shelves.scrollLeft;
     shelves.replaceChildren(ctx.out);
+    if (!hasCenteredOnce || !userScrolled) {
+      hasCenteredOnce = true;
+      centerShelves();
+    } else {
+      programmaticScroll = true;
+      shelves.scrollLeft = prevScroll;
+      requestAnimationFrame(() => { programmaticScroll = false; });
+    }
   }
 
   async function build(ctx: Build): Promise<void> {
+    syncHomeRows();
+    const shelfLimit = panoramaCount(homeRows);
     const out = ctx.out;
     const tracks = deps.libraryTracks();
     if (tracks.length === 0) {
@@ -295,66 +482,50 @@ export function initHomePage(root: HTMLElement, deps: HomeDeps): { render: () =>
 
     const [recent, history] = await Promise.all([
       // Both are quick; "urgent" lets them past the Settings pages' start-up questions queued in the sidecar's ordinary lane (D192).
-      invoke<{ files: RecentFile[] }>("recent_files", { limit: 120, urgent: true }).catch(() => ({ files: [] as RecentFile[] })),
+      invoke<{ files: RecentFile[] }>("recent_files", { limit: 240, urgent: true }).catch(() => ({ files: [] as RecentFile[] })),
       invoke<{ enabled: boolean; entries: HistoryEntry[] }>("list_history", { urgent: true }).catch(() => ({ enabled: false, entries: [] as HistoryEntry[] })),
     ]);
 
-    // Order (owner, 2026-11-16): what is new first, then pins, the lucky jukebox in the middle, favorites, what needs a look,
-    // and last what was played recently.
-    const fresh = newAlbums(recent.files, albums, folderOf, SHELF_SIZE);
-    if (fresh.length > 0) shelf(ctx, "New in your library", "Newest files first.", fresh.map((item) => albumTile(ctx, item)));
+    // Center-out Home panorama order:
+    // pins (far left, compact) | new (3 cols) | FAVORITES | FEELING LUCKY? | history (3 cols)
+    // On narrower screens, the horizontal scroll starts centered on favorites + feeling lucky
+    // so you can scroll smoothly left (new, pins) or right (history).
+    const pinned = pinnedAlbums(deps.pins.all(), albums).slice(0, compactShelfCount(homeRows));
+    if (pinned.length > 0) shelf(ctx, "pins", "Albums you pinned.", pinned.map((item) => albumTile(ctx, item, true, false)), "pins");
 
-    const pinned = pinnedAlbums(deps.pins.all(), albums);
-    if (pinned.length > 0) shelf(ctx, "Pins", "Albums you pinned.", pinned.map((item) => albumTile(ctx, item, true)));
+    const fresh = newAlbums(recent.files, albums, folderOf, shelfLimit);
+    if (fresh.length > 0) shelf(ctx, "new", "Newest files first.", fresh.map((item, idx) => albumTile(ctx, item, false, idx === 0 && fresh.length >= 3)), "new");
+
+    const byPath = new Map(tracks.map((t) => [t.source_uri, t]));
+    const favorites = deps.favorites().flatMap((path) => (byPath.has(path) ? [byPath.get(path)!] : []));
+    favoritesShelf(ctx, favorites);
 
     const lastPlayed = history.enabled ? recentlyPlayedAlbums(history.entries, albums, folderOf, 60) : [];
     luckyShelf(ctx, [...albums.values()], new Set(lastPlayed.map((item) => item.key)));
 
-    // Favorites: play them all, or shuffled (the first playlist; user playlists may follow).
-    const byPath = new Map(tracks.map((t) => [t.source_uri, t]));
-    const favorites = deps.favorites().flatMap((path) => (byPath.has(path) ? [byPath.get(path)!] : []));
-    if (favorites.length > 0) {
-      const play = el("button", undefined, "▶ Play favorites");
-      play.type = "button";
-      play.addEventListener("click", () => deps.play(favorites.map(toPlayable), 0));
-      const shuffle = el("button", "secondary", "Shuffle");
-      shuffle.type = "button";
-      shuffle.addEventListener("click", () => {
-        const mixed = [...favorites].sort(() => Math.random() - 0.5);
-        deps.play(mixed.map(toPlayable), 0);
-      });
-      // Play next / Add to queue on right-click (owner, 2026-11-06: no extra buttons on the PC).
-      queueMenu(play, "Favorites", () => favorites.map(toPlayable));
-      const box = el("div", "home-favorites");
-      box.append(el("span", undefined, `♥ ${favorites.length} favorite song${favorites.length === 1 ? "" : "s"}`), play, shuffle);
-      const section = el("section", "home-shelf");
-      section.append(el("h3", undefined, "Favorites"), box);
-      out.append(section);
-    }
-
-    const flagged = deps.flaggedCount();
-    if (flagged > 0) {
-      const link = el("button", "secondary", `${flagged} track${flagged === 1 ? "" : "s"} flagged for review: open the list`);
-      link.type = "button";
-      link.addEventListener("click", () => deps.go("review"));
-      const box = el("div", "home-attention");
-      box.append(link);
-      out.append(box);
-    }
-
     if (history.enabled) {
-      const played = lastPlayed.slice(0, SHELF_SIZE);
-      if (played.length > 0) shelf(ctx, "Recently played", null, played.map((item) => albumTile(ctx, item)));
-      else out.append(el("p", "field-hint", "Listening history is on: albums you play will appear here. You can turn it off in Settings."));
+      const played = lastPlayed.slice(0, shelfLimit);
+      if (played.length > 0) shelf(ctx, "history", "Recently played.", played.map((item, idx) => albumTile(ctx, item, false, idx === 0 && played.length >= 3)), "history");
+      else {
+        const emptyHist = el("section", "home-shelf home-empty-shelf home-shelf-history");
+        emptyHist.append(el("h3", undefined, "history"), el("p", "field-hint", "Albums you play will appear here. You can turn listening history off in Settings."));
+        out.append(emptyHist);
+      }
     } else {
-      const note = el("p", "field-hint", "Listening history is off, so there is no Recently played shelf. ");
+      const offHist = el("section", "home-shelf home-empty-shelf home-shelf-history");
       const link = el("button", "secondary", "Open Settings");
       link.type = "button";
       link.addEventListener("click", () => deps.go("settings"));
-      note.append(link);
-      out.append(note);
+      offHist.append(el("h3", undefined, "history"), el("p", "field-hint", "Listening history is off."), link);
+      out.append(offHist);
     }
   }
 
-  return { render };
+  return {
+    render,
+    center: () => {
+      userScrolled = false;
+      centerShelves();
+    },
+  };
 }

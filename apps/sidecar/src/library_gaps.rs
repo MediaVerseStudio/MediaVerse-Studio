@@ -27,8 +27,9 @@ const MAX_DEPTH: usize = 8;
 const MAX_FILES: usize = 200_000;
 const MAX_TAG_BYTES: usize = id3::MAX_TAG_BYTES;
 
-fn collect(dir: &Path, depth: usize, out: &mut Vec<std::path::PathBuf>) {
-    if depth > MAX_DEPTH || out.len() >= MAX_FILES {
+/// Walks `dir` (up to `MAX_DEPTH`), pushing audio files into `out` and bumping `found` as each file is discovered.
+fn collect_into(dir: &Path, depth: usize, out: &mut Vec<PathBuf>, found: &AtomicUsize) {
+    if depth > MAX_DEPTH || found.load(Ordering::Relaxed) >= MAX_FILES {
         return;
     }
     let Ok(read) = std::fs::read_dir(dir) else {
@@ -47,15 +48,83 @@ fn collect(dir: &Path, depth: usize, out: &mut Vec<std::path::PathBuf>) {
         }
         let path = entry.path();
         if kind.is_dir() {
-            collect(&path, depth + 1, out);
+            collect_into(&path, depth + 1, out, found);
         } else if path
             .extension()
             .and_then(|e| e.to_str())
             .is_some_and(|e| AUDIO.contains(&e.to_ascii_lowercase().as_str()))
         {
-            out.push(path);
+            if found.fetch_add(1, Ordering::Relaxed) < MAX_FILES {
+                out.push(path);
+            } else {
+                return;
+            }
         }
     }
+}
+
+/// Discovers audio files under `root` in parallel across top-level subdirectories (dramatically faster on SMB/NAS shares)
+/// while reporting the running count of discovered files every 150 ms so the UI never looks frozen.
+fn collect_parallel(root: &Path, on_find: &mut dyn FnMut(usize)) -> Vec<PathBuf> {
+    let found = AtomicUsize::new(0);
+    let mut top_files = Vec::new();
+    let mut top_dirs = Vec::new();
+    if let Ok(read) = std::fs::read_dir(root) {
+        for entry in read.flatten() {
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_symlink()
+                || mediaverse_library_filesystem::is_system_clutter(
+                    &entry.file_name().to_string_lossy(),
+                )
+            {
+                continue;
+            }
+            let path = entry.path();
+            if kind.is_dir() {
+                top_dirs.push(path);
+            } else if path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| AUDIO.contains(&e.to_ascii_lowercase().as_str()))
+            {
+                if found.fetch_add(1, Ordering::Relaxed) < MAX_FILES {
+                    top_files.push(path);
+                }
+            }
+        }
+    }
+    if top_dirs.is_empty() {
+        return top_files;
+    }
+    let next_dir = AtomicUsize::new(0);
+    let dirs_done = AtomicUsize::new(0);
+    let total_dirs = top_dirs.len();
+    let collected: Mutex<Vec<PathBuf>> = Mutex::new(top_files);
+    let workers = WORKERS.min(total_dirs.max(1));
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| {
+                let mut local = Vec::new();
+                loop {
+                    let i = next_dir.fetch_add(1, Ordering::SeqCst);
+                    let Some(dir) = top_dirs.get(i) else { break };
+                    collect_into(dir, 1, &mut local, &found);
+                    dirs_done.fetch_add(1, Ordering::SeqCst);
+                }
+                if let Ok(mut all) = collected.lock() {
+                    all.extend(local);
+                }
+            });
+        }
+        while dirs_done.load(Ordering::SeqCst) < total_dirs {
+            on_find(found.load(Ordering::Relaxed));
+            std::thread::sleep(std::time::Duration::from_millis(150));
+        }
+    });
+    on_find(found.load(Ordering::Relaxed));
+    collected.into_inner().unwrap_or_default()
 }
 
 /// The frames of an MP3's ID3v2.3 tag, if it has a readable one.
@@ -144,10 +213,21 @@ pub fn scan_with_cache(
     cache_file: Option<&Path>,
     progress: &mut dyn FnMut(usize, usize),
 ) -> Value {
-    let mut files = Vec::new();
-    collect(root, 0, &mut files);
+    scan_with_cache_and_find(root, cache_file, &mut |_| {}, progress)
+}
+
+/// Like [`scan_with_cache`], also calling `on_find(files_found)` while discovering songs across folders
+/// so slow network shares show live progress from the very first second.
+pub fn scan_with_cache_and_find(
+    root: &Path,
+    cache_file: Option<&Path>,
+    on_find: &mut dyn FnMut(usize),
+    progress: &mut dyn FnMut(usize, usize),
+) -> Value {
+    let mut files = collect_parallel(root, on_find);
     files.sort();
     let total = files.len();
+    progress(0, total);
     let (known, known_folders) = cache_file.map(|f| load_facts(f, root)).unwrap_or_default();
     let learned: Mutex<HashMap<String, Facts>> = Mutex::new(HashMap::new());
     // What a folder holds (its cover file and that file's size) is the same for every song in it: asked once per folder, by whichever
@@ -402,26 +482,72 @@ fn stamp_of(meta: &std::fs::Metadata) -> Option<(u64, u64)> {
     Some((meta.len(), u64::try_from(modified).ok()?))
 }
 
+/// Reads an MP3's embedded pictures and lyrics, using our strict ID3v2.3 reader first and falling back to
+/// `lofty` for ID3v2.4, ID3v2.2, or flagged/unsynchronised tags (matching `library_cover::embedded_pictures`
+/// so Review > Artwork never falsely reports ID3v2.4/v2.2 songs as missing embedded artwork).
+fn read_mp3_pictures_and_lyrics(file: &Path) -> (Vec<(String, u8, Vec<u8>)>, bool) {
+    if let Some(frames) = mp3_frames(file) {
+        let tag_lyrics = frames.iter().any(|fr| fr.id == "USLT" || fr.id == "SYLT");
+        let pics = frames
+            .iter()
+            .filter(|f| f.id == "APIC")
+            .filter_map(|f| id3::frame_picture(f).ok())
+            .collect();
+        return (pics, tag_lyrics);
+    }
+    use lofty::config::ParseOptions;
+    use lofty::file::TaggedFileExt;
+    use lofty::picture::PictureType;
+    use lofty::probe::Probe;
+    use lofty::tag::ItemKey;
+    let Ok(probe) = Probe::open(file) else {
+        return (Vec::new(), false);
+    };
+    let Ok(tagged) = probe
+        .options(ParseOptions::new().read_properties(false))
+        .read()
+    else {
+        return (Vec::new(), false);
+    };
+    let mut pics = Vec::new();
+    let mut tag_lyrics = false;
+    for tag in tagged.tags() {
+        if tag
+            .get_string(&ItemKey::Lyrics)
+            .is_some_and(|s| !s.trim().is_empty())
+        {
+            tag_lyrics = true;
+        }
+        for pic in tag.pictures() {
+            let kind = match pic.pic_type() {
+                PictureType::CoverFront => 3,
+                PictureType::CoverBack => 4,
+                PictureType::Artist => 8,
+                PictureType::Other => 0,
+                _ => 255,
+            };
+            let declared = pic.mime_type().map_or("", |m| m.as_str()).to_owned();
+            pics.push((declared, kind, pic.data().to_vec()));
+        }
+    }
+    (pics, tag_lyrics)
+}
+
 /// What the tag of this MP3 holds, read from the file.
 fn read_facts(file: &Path, len: u64, modified: u64) -> Facts {
-    let frames = mp3_frames(file);
+    let (pictures, tag_lyrics) = read_mp3_pictures_and_lyrics(file);
     let mut facts = Facts {
         len,
         modified,
         embedded_cover: false,
-        tag_lyrics: frames
-            .as_ref()
-            .is_some_and(|f| f.iter().any(|fr| fr.id == "USLT" || fr.id == "SYLT")),
+        tag_lyrics,
         embedded_best: None,
         art: json!({ "front": null, "back": null, "artist": null }),
         issues: Vec::new(),
     };
     // A cover stored as type 0 ("Other") is the front cover only when no picture is labelled as one.
     let mut other_front = Value::Null;
-    for frame in frames.iter().flatten().filter(|f| f.id == "APIC") {
-        let Ok((declared, kind, data)) = id3::frame_picture(frame) else {
-            continue;
-        };
+    for (declared, kind, data) in pictures {
         if let Some(picture) = picture_json(&data, Some(&declared)) {
             let slot = match kind {
                 3 => Some("front"),
@@ -515,7 +641,7 @@ fn scan_file(
     (entry, facts)
 }
 
-const CACHE_VERSION: u64 = 4;
+const CACHE_VERSION: u64 = 5;
 
 /// A folder's picture files as stored: `[[[name, size, modified], ...], [width, height] | null, art]`.
 fn folder_to_json(folder: &FolderCover) -> Value {
@@ -946,5 +1072,50 @@ mod tests {
             true,
             "a .lrc file beside the song counts"
         );
+    }
+
+    #[test]
+    fn id3v24_embedded_cover_is_detected_via_lofty_fallback() {
+        let root = std::env::temp_dir().join(format!("mv-gaps-v24-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let song = root.join("Band").join("LP").join("01.mp3");
+        let jpeg = sized_jpeg(600, 600, 0);
+        // Build a valid ID3v2.4 tag with an APIC front cover (synchsafe frame size).
+        let mut apic_body = vec![0u8];
+        apic_body.extend_from_slice(b"image/jpeg\0");
+        apic_body.push(3); // Front cover
+        apic_body.push(0); // empty description
+        apic_body.extend_from_slice(&jpeg);
+        let fsz = apic_body.len();
+        let mut frame = b"APIC".to_vec();
+        frame.extend_from_slice(&[
+            ((fsz >> 21) & 0x7F) as u8,
+            ((fsz >> 14) & 0x7F) as u8,
+            ((fsz >> 7) & 0x7F) as u8,
+            (fsz & 0x7F) as u8,
+            0,
+            0,
+        ]);
+        frame.extend_from_slice(&apic_body);
+        let tsz = frame.len();
+        let mut bytes = vec![
+            b'I', b'D', b'3', 4, 0, 0,
+            ((tsz >> 21) & 0x7F) as u8,
+            ((tsz >> 14) & 0x7F) as u8,
+            ((tsz >> 7) & 0x7F) as u8,
+            (tsz & 0x7F) as u8,
+        ];
+        bytes.extend_from_slice(&frame);
+        bytes.extend_from_slice(&[0xFF, 0xFB, 0x90, 0x00]);
+        std::fs::create_dir_all(song.parent().unwrap()).unwrap();
+        std::fs::write(&song, bytes).unwrap();
+
+        let mut found_ticks = 0usize;
+        let result = scan_with_cache_and_find(&root, None, &mut |_| found_ticks += 1, &mut |_, _| {});
+        assert!(found_ticks >= 1, "discovery callback fired");
+        let entry = &result["files"][0];
+        assert_eq!(entry["cover"], true, "ID3v2.4 embedded front cover must be recognized");
+        assert_eq!(entry["cover_size"], json!([600, 600]));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

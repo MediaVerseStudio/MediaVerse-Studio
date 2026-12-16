@@ -22,7 +22,20 @@
     <section id="browse" class="screen" hidden>
       <header class="top">
         <div class="top-row">
-          <span class="brand">MediaVerse</span>
+          <span class="brand">
+            <svg class="brand-mark" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="mv-phone-grad" x1="40" y1="36" x2="226" y2="218" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="var(--accent, #00b8f0)"/>
+                  <stop offset="100%" stop-color="var(--accent-2, #aa5cc3)"/>
+                </linearGradient>
+              </defs>
+              <polygon points="44,72 78,32 224,128 78,224 44,184" stroke="url(#mv-phone-grad)" stroke-width="15" stroke-linejoin="round"/>
+              <polygon points="94,80 176,128 94,176" stroke="url(#mv-phone-grad)" stroke-width="15" stroke-linejoin="round"/>
+              <path d="M78 32 L94 80 M44 72 L94 80 M44 184 L94 176 M78 224 L94 176 M176 128 L224 128" stroke="url(#mv-phone-grad)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>MediaVerse</span>
+          </span>
           <button id="search-open" class="icon-only" type="button" aria-label="Search" title="Search"></button>
         </div>
         <!-- The TV app's order (owner, 2026-11-04), without Now playing: the bar at the bottom opens it. -->
@@ -60,6 +73,8 @@
     <section id="playing" class="screen playing" hidden>
       <!-- Behind the lyrics: the album's cover, faded. -->
       <div class="np-backart" aria-hidden="true"><img id="np-backart" alt="" /></div>
+      <!-- Lightweight GPU-composited ambient music glow driven by bass/RMS energy. -->
+      <div id="np-glow" class="np-glow" aria-hidden="true"></div>
       <div class="np">
         <div class="np-head">
           <button id="np-close" class="icon-only" type="button" aria-label="Close Now Playing" title="Close"></button>
@@ -71,7 +86,6 @@
         </div>
         <div class="np-art" id="np-art-wrap">
           <img id="np-cover" class="np-cover" alt="" />
-          <canvas id="np-vis" class="np-vis" width="720" height="240" aria-hidden="true"></canvas>
           <div id="np-lyrics-box" class="np-lyrics" hidden aria-live="off"></div>
         </div>
         <div class="np-info">
