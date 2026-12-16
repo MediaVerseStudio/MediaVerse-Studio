@@ -98,11 +98,12 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('apps/android/**/*.kts', 'apps/android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
-      - name: Build phone web bundle
+      - name: Build phone and TV web bundles
         working-directory: web/app
         run: |
           npm ci
           npm run phone:build
+          npm run tv:build
 
       - name: Android unit tests and debug APK
         working-directory: apps/android

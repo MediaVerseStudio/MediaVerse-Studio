@@ -1099,7 +1099,12 @@ mod tests {
         frame.extend_from_slice(&apic_body);
         let tsz = frame.len();
         let mut bytes = vec![
-            b'I', b'D', b'3', 4, 0, 0,
+            b'I',
+            b'D',
+            b'3',
+            4,
+            0,
+            0,
             ((tsz >> 21) & 0x7F) as u8,
             ((tsz >> 14) & 0x7F) as u8,
             ((tsz >> 7) & 0x7F) as u8,
@@ -1111,10 +1116,14 @@ mod tests {
         std::fs::write(&song, bytes).unwrap();
 
         let mut found_ticks = 0usize;
-        let result = scan_with_cache_and_find(&root, None, &mut |_| found_ticks += 1, &mut |_, _| {});
+        let result =
+            scan_with_cache_and_find(&root, None, &mut |_| found_ticks += 1, &mut |_, _| {});
         assert!(found_ticks >= 1, "discovery callback fired");
         let entry = &result["files"][0];
-        assert_eq!(entry["cover"], true, "ID3v2.4 embedded front cover must be recognized");
+        assert_eq!(
+            entry["cover"], true,
+            "ID3v2.4 embedded front cover must be recognized"
+        );
         assert_eq!(entry["cover_size"], json!([600, 600]));
         let _ = std::fs::remove_dir_all(&root);
     }
