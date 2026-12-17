@@ -213,11 +213,11 @@ export class NativeDeck extends EventTarget {
     this.dispatchEvent(new Event("pause"));
   }
 
-  /** Lets the card go. */
-  stop(): void {
+  /** Lets the card go; resolves once the program has let it go (at once when it held nothing). */
+  stop(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
-    if (this.current) void this.send({ action: "stop" });
+    const released = this.current ? this.send({ action: "stop" }).catch(() => undefined) : Promise.resolve();
     this.current = null;
     this.upcoming = null;
     this.seq += 1;
@@ -225,6 +225,7 @@ export class NativeDeck extends EventTarget {
       this.pausedNow = true;
       this.dispatchEvent(new Event("pause"));
     }
+    return released;
   }
 
   /** Sets the volume the program applies (the page's volume bar, mute); at full volume the sound is untouched. */

@@ -308,11 +308,17 @@ export function initPlayer(root: HTMLElement): Player {
       void attachNative(track, autoplay, mine);
       return;
     }
-    if (usingNative) {
-      deck.stop(); // the sound card is let go
-      usingNative = false;
-    }
+    if (usingNative) leaveNative();
     attachElement(track, autoplay, mine);
+  }
+
+  /**
+   * Stops exclusive output and, once the program has let the sound card go, reopens the page's own output:
+   * Chromium cut it off when the card was taken and would otherwise stay silent (as would other programs' players until they restart).
+   */
+  function leaveNative(): void {
+    usingNative = false;
+    void deck.stop().then(() => graph.revive());
   }
 
   /** Whether this song is to be played by the program straight to the sound card (Settings > Sound > Sound output). */
@@ -352,6 +358,7 @@ export function initPlayer(root: HTMLElement): Player {
     if (!info) {
       // this song is played the usual way (a card that refuses it, another program using the card, a file the program cannot open)
       usingNative = false;
+      void graph.revive();
       restoreSeconds = startAt;
       attachElement(track, autoplay, mine);
       return;
@@ -491,6 +498,7 @@ export function initPlayer(root: HTMLElement): Player {
   deck.addEventListener("fallback", (event) => {
     if (!usingNative) return;
     usingNative = false;
+    void graph.revive(); // the program has already let the card go
     const track = queue.current();
     if (!track) return;
     restoreSeconds = (event as CustomEvent<{ seconds: number }>).detail.seconds;
@@ -638,10 +646,7 @@ export function initPlayer(root: HTMLElement): Player {
     restoreSeconds = out().currentTime;
     const counted = reported;
     stopSpare();
-    if (usingNative) {
-      deck.stop();
-      usingNative = false;
-    }
+    if (usingNative) leaveNative();
     show(track, wasPlaying);
     reported = counted; // it is the same listen, not a new one
   });
@@ -726,8 +731,7 @@ export function initPlayer(root: HTMLElement): Player {
       cache.forget(paths); // the file is about to change: a copy held in memory would be stale
       const current = queue.current();
       if (usingNative && deck.loaded && (paths.includes(deck.currentUri() ?? "") || (current && paths.includes(current.source_uri)))) {
-        deck.stop();
-        usingNative = false;
+        leaveNative();
       }
       if (current && paths.includes(current.source_uri)) {
         audio.pause();

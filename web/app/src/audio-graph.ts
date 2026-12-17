@@ -37,6 +37,12 @@ export type AudioGraph = {
   attach: (element: HTMLAudioElement) => void;
   /** Builds the graph if it is not built, and starts the audio clock (call when a song is about to play). */
   wake: () => void;
+  /**
+   * Reopens the graph's sound output after another program had the sound card to itself (exclusive output).
+   * Chromium suspends the output with an error when the card is taken, and a plain resume() then never comes back;
+   * suspend() followed by resume() does, once the card is free. Does nothing while the output is running normally.
+   */
+  revive: () => Promise<void>;
   analyser: () => AnalyserNode | null;
   available: () => boolean;
   /** Sets an element's fade gain at once (0 to 1), cancelling any ramp. */
@@ -48,6 +54,25 @@ export type AudioGraph = {
   setEq: (setting: EqSetting) => void;
 };
 
+const REVIVE_WAIT_MS = 2000;
+
+/** Waits for a promise to settle, or for `ms`, whichever comes first; never rejects. */
+export function settleWithin(promise: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise((done) => {
+    const timer = setTimeout(done, ms);
+    promise.then(
+      () => {
+        clearTimeout(timer);
+        done();
+      },
+      () => {
+        clearTimeout(timer);
+        done();
+      },
+    );
+  });
+}
+
 export function createAudioGraph(): AudioGraph {
   const pending: HTMLAudioElement[] = [];
   const decks = new Map<HTMLAudioElement, Deck>();
@@ -56,6 +81,9 @@ export function createAudioGraph(): AudioGraph {
   let preamp: GainNode | null = null;
   let filters: BiquadFilterNode[] = [];
   let failed = false;
+  /** The output was cut off (the card was taken exclusively) and needs `revive`. */
+  let lost = false;
+  let reviving: Promise<void> = Promise.resolve();
   let eq: EqSetting = { on: false, gains: EQ_BANDS.map(() => 0) };
   const levels = new Map<HTMLAudioElement, number>();
 
@@ -109,6 +137,10 @@ export function createAudioGraph(): AudioGraph {
         decks.set(element, { element, fade, level });
         level.gain.value = dbToGain(levels.get(element) ?? 0);
       }
+      // the card was taken by another program in exclusive mode (this program's own exclusive output, or another player)
+      ctx.addEventListener("error", () => {
+        lost = true;
+      });
       context = ctx;
       applyEq();
     } catch {
@@ -126,7 +158,19 @@ export function createAudioGraph(): AudioGraph {
     },
     wake() {
       build();
-      if (context && context.state === "suspended") void context.resume().catch(() => undefined);
+      if (lost) void this.revive();
+      else if (context && context.state === "suspended") void context.resume().catch(() => undefined);
+    },
+    revive() {
+      reviving = reviving.then(async () => {
+        const ctx = context;
+        if (!ctx || (!lost && ctx.state === "running")) return;
+        // neither step may hang the queue of revivals if the card is still held
+        await settleWithin(ctx.suspend(), REVIVE_WAIT_MS);
+        await settleWithin(ctx.resume(), REVIVE_WAIT_MS);
+        if (ctx.state === "running") lost = false;
+      });
+      return reviving;
     },
     analyser: () => analyser,
     available: () => context !== null,

@@ -78,7 +78,8 @@ mod engine {
         },
         Play,
         Pause,
-        Stop,
+        /// Answers once the sound card has been let go, so the page knows other players (its own included) can use it again.
+        Stop(mpsc::Sender<Result<Value, String>>),
         Seek(u64),
         Volume {
             volume: f64,
@@ -318,7 +319,10 @@ mod engine {
                 }
                 Cmd::Play => self.resume(),
                 Cmd::Pause => self.pause(),
-                Cmd::Stop => self.stop(),
+                Cmd::Stop(reply) => {
+                    self.stop();
+                    let _ = reply.send(Ok(Value::Null));
+                }
                 Cmd::Seek(ms) => self.seek(ms),
                 Cmd::Volume { volume, muted } => {
                     self.volume = volume.clamp(0.0, 1.0);
@@ -670,12 +674,13 @@ pub fn control(
     let command = match action {
         "play" => engine::Cmd::Play,
         "pause" => engine::Cmd::Pause,
-        "stop" => engine::Cmd::Stop,
         "seek" => engine::Cmd::Seek(ms.ok_or("A place to go to is needed.")?),
         "volume" => engine::Cmd::Volume {
             volume: volume.unwrap_or(1.0),
             muted: muted.unwrap_or(false),
         },
+        // waits until the card is let go: whatever plays next through Windows finds it free
+        "stop" => return engine::ask(engine::Cmd::Stop),
         _ => return Err("Unknown sound output action.".to_owned()),
     };
     engine::send(command)?;
