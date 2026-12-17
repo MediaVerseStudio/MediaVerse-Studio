@@ -11,5 +11,5 @@
         <item name="android:windowFullscreen">true</item>
     </style>
     <color name="background">#06070B</color>
-    <color name="accent">#00B8F0</color>
+    <color name="accent">#FF1E8E</color>
 </resources>

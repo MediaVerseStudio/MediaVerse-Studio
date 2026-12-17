@@ -13,13 +13,13 @@ export type AccentChoice = {
   readonly name: string;
 };
 
-export const DEFAULT_ACCENT = "#00b8f0";
-export const DEFAULT_SECONDARY = "#aa5cc3";
+export const DEFAULT_ACCENT = "#ff1e8e";
+export const DEFAULT_SECONDARY = "#ff7a00";
 
-/** In two rows of eleven: flagship looks (Jellyfin, Zune, Industrial, Silver) followed by punchy Metro/Zune spectrum. */
+/** In two rows of eleven: flagship looks (Zune, Jellyfin, Industrial, Silver) followed by punchy Metro/Zune spectrum. */
 export const ACCENT_CHOICES: readonly AccentChoice[] = [
-  { hex: "#00b8f0", secondary: "#aa5cc3", name: "Jellyfin Prism" },
   { hex: "#ff1e8e", secondary: "#ff7a00", name: "Zune Pulse" },
+  { hex: "#00b8f0", secondary: "#aa5cc3", name: "Jellyfin Prism" },
   { hex: "#9aa6b8", secondary: "#f59e0b", name: "Industrial Steel" },
   { hex: "#eef2f7", secondary: "#8a96a8", name: "Brushed Silver" },
   { hex: "#ff5e00", secondary: "#ff007a", name: "Solar Flare" },

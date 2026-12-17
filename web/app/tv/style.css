@@ -5,12 +5,12 @@
   --ink: #f2f5fa;
   --ink-dim: #aeb7c8;
   --ink-faint: #7d879b;
-  --accent: #00b8f0;
-  --accent-2: #aa5cc3;
-  --accent-grad: linear-gradient(135deg, #00b8f0 0%, #aa5cc3 100%);
+  --accent: #ff1e8e;
+  --accent-2: #ff7a00;
+  --accent-grad: linear-gradient(135deg, #ff1e8e 0%, #ff7a00 100%);
   --accent-ink: #06070b;
-  --accent-soft: rgba(0, 184, 240, 0.16);
-  --accent-line: rgba(0, 184, 240, 0.58);
+  --accent-soft: rgba(255, 30, 142, 0.16);
+  --accent-line: rgba(255, 30, 142, 0.58);
   --panel: rgba(11, 13, 20, 0.84);
   --line: rgba(255, 255, 255, 0.12);
   --bg: #06070b;

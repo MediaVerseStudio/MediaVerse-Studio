@@ -766,12 +766,12 @@ li:has(> .issue-pick) > .issue-pick { grid-column: 1; grid-row: 1; align-self: s
   --ink: #f2f5fa;
   --ink-dim: #aeb7c8;
   --ink-faint: #7d879b;
-  --accent: #00b8f0;
-  --accent-2: #aa5cc3;
-  --accent-grad: linear-gradient(135deg, #00b8f0 0%, #aa5cc3 100%);
+  --accent: #ff1e8e;
+  --accent-2: #ff7a00;
+  --accent-grad: linear-gradient(135deg, #ff1e8e 0%, #ff7a00 100%);
   --accent-ink: #06070b;
-  --accent-soft: rgba(0, 184, 240, 0.16);
-  --accent-line: rgba(0, 184, 240, 0.58);
+  --accent-soft: rgba(255, 30, 142, 0.16);
+  --accent-line: rgba(255, 30, 142, 0.58);
   --panel: rgba(11, 13, 20, 0.86);
   --panel-solid: #0e1017;
   --line: rgba(255, 255, 255, 0.11);
@@ -890,9 +890,9 @@ input, select, textarea, .field input[type="text"], .field input[type="number"],
   position: absolute;
   inset: -25%;
   background:
-    radial-gradient(60% 50% at 25% 30%, var(--accent, #00b8f0) 0%, transparent 70%),
-    radial-gradient(55% 45% at 75% 65%, var(--accent-2, #aa5cc3) 0%, transparent 70%),
-    linear-gradient(120deg, color-mix(in srgb, var(--accent, #00b8f0) 45%, #06070b), color-mix(in srgb, var(--accent-2, #aa5cc3) 45%, #06070b));
+    radial-gradient(60% 50% at 25% 30%, var(--accent, #ff1e8e) 0%, transparent 70%),
+    radial-gradient(55% 45% at 75% 65%, var(--accent-2, #ff7a00) 0%, transparent 70%),
+    linear-gradient(120deg, color-mix(in srgb, var(--accent, #ff1e8e) 45%, #06070b), color-mix(in srgb, var(--accent-2, #ff7a00) 45%, #06070b));
   mix-blend-mode: color;
   opacity: 0.78;
   animation: aurora-hue 240s linear infinite, aurora-drift 90s ease-in-out infinite alternate;
@@ -924,7 +924,7 @@ html[data-mask-fixed][data-motion="still"] .backdrop-aurora, html[data-mask-fixe
 .np-tile-queue { filter: grayscale(1) contrast(1.1) brightness(0.72); }
 .np-tile-current { filter: none; box-shadow: 0 0 0 3px #fff; }
 .np-aurora { position: absolute; inset: -25%; pointer-events: none; mix-blend-mode: color; opacity: 0.78;
-  background: radial-gradient(60% 50% at 30% 35%, var(--accent, #00b8f0) 0%, transparent 70%), radial-gradient(55% 45% at 70% 60%, var(--accent-2, #aa5cc3) 0%, transparent 70%), linear-gradient(120deg, color-mix(in srgb, var(--accent, #00b8f0) 45%, #06070b), color-mix(in srgb, var(--accent-2, #aa5cc3) 45%, #06070b));
+  background: radial-gradient(60% 50% at 30% 35%, var(--accent, #ff1e8e) 0%, transparent 70%), radial-gradient(55% 45% at 70% 60%, var(--accent-2, #ff7a00) 0%, transparent 70%), linear-gradient(120deg, color-mix(in srgb, var(--accent, #ff1e8e) 45%, #06070b), color-mix(in srgb, var(--accent-2, #ff7a00) 45%, #06070b));
   animation: aurora-hue 240s linear infinite, aurora-drift 90s ease-in-out infinite alternate; }
 .np-tint { background: linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.35) 55%, rgba(0, 0, 0, 0.6)); }
 .np-queue, .np-lyrics, .np-tab { background: rgba(0, 0, 0, 0.72); }
@@ -932,8 +932,8 @@ html[data-mask-fixed][data-motion="still"] .backdrop-aurora, html[data-mask-fixe
 
 /* The highlight colour (D72) is registered so it can fade: it changes with each cover in Now Playing and back
    to the chosen colour (Settings > Display) outside it. accent.ts sets it on <html>. */
-@property --accent { syntax: "<color>"; inherits: true; initial-value: #00b8f0; }
-@property --accent-2 { syntax: "<color>"; inherits: true; initial-value: #aa5cc3; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #ff1e8e; }
+@property --accent-2 { syntax: "<color>"; inherits: true; initial-value: #ff7a00; }
 html { transition: --accent 0.9s ease, --accent-2 0.9s ease; }
 /* In Now Playing the music glow takes the dual-tone cover palette too. */
 .now-playing .music-glow {
@@ -1000,8 +1000,8 @@ progress { accent-color: var(--accent); }
   height: 15rem;
   pointer-events: none;
   background: radial-gradient(50% 45% at 50% 100%,
-    color-mix(in srgb, var(--accent, #00b8f0) 88%, transparent) 0%,
-    color-mix(in srgb, var(--accent-2, #aa5cc3) 45%, transparent) 45%,
+    color-mix(in srgb, var(--accent, #ff1e8e) 88%, transparent) 0%,
+    color-mix(in srgb, var(--accent-2, #ff7a00) 45%, transparent) 45%,
     transparent 75%);
   opacity: calc(0.82 * var(--glow, 0));
   transform: scaleY(calc(0.35 + 0.85 * var(--glow, 0)));
@@ -1061,9 +1061,9 @@ html.is-asleep .sleep-cover { opacity: 1; pointer-events: auto; cursor: none; }
 .settings-actions { background: var(--panel-solid); border-top: 1px solid var(--line); }
 
 /* First-run welcome (after Zune's): pure OLED obsidian, dual-tone accent bar, crisp typography. */
-.welcome { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: radial-gradient(90% 70% at 90% 100%, color-mix(in srgb, var(--accent-2, #aa5cc3) 14%, #06070b) 0%, #06070b 58%); color: var(--ink); }
+.welcome { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: radial-gradient(90% 70% at 90% 100%, color-mix(in srgb, var(--accent-2, #ff7a00) 14%, #06070b) 0%, #06070b 58%); color: var(--ink); }
 .welcome-inner { max-width: 46rem; margin: 0 auto; padding: 4rem 1.5rem 3rem; display: grid; gap: 1.2rem; }
-.welcome-bar { width: 10rem; height: 0.35rem; background: var(--accent-grad, linear-gradient(90deg, #00b8f0, #aa5cc3)); }
+.welcome-bar { width: 10rem; height: 0.35rem; background: var(--accent-grad, linear-gradient(90deg, #ff1e8e, #ff7a00)); }
 .welcome-title { margin: 0; font-size: 2.4rem; font-weight: 300; letter-spacing: 0.02em; text-transform: uppercase; }
 .welcome-choice { background: transparent; border: 0; padding: 0; display: grid; gap: 0.5rem; }
 .welcome-choice h2 { margin: 0.6rem 0 0; font-size: 2rem; font-weight: 300; text-transform: lowercase; }
@@ -1091,7 +1091,7 @@ html.is-asleep .sleep-cover { opacity: 1; pointer-events: auto; cursor: none; }
   flex: 1 1 0; min-height: 0; background: transparent; color: var(--ink); justify-self: stretch;
   padding: 0 0.45rem; font-size: min(0.8rem, 2.4vh); line-height: 1; font-weight: 700;
 }
-.artist-letters button:hover, .artist-letters button:focus-visible { background: var(--accent, #00b8f0); color: var(--accent-ink, #06070b); }
+.artist-letters button:hover, .artist-letters button:focus-visible { background: var(--accent, #ff1e8e); color: var(--accent-ink, #06070b); }
 .artist-letters button:disabled { opacity: 0.25; cursor: default; background: transparent; color: var(--ink); }
 #library-page .artist-grid { padding-right: 2rem; }
 
@@ -1819,7 +1819,7 @@ body[data-library="jellyfin"] [data-settings-section="review"] { display: none; 
 /* Settings > Sound: the ten equalizer bands, each a vertical slider with its frequency underneath (2026-11-23). */
 .eq-bands { display: flex; gap: 0.6rem; align-items: flex-end; margin: 0.8rem 0; }
 .eq-band { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
-.eq-band input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 1.6rem; height: 8rem; accent-color: var(--accent, #00b8f0); }
+.eq-band input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 1.6rem; height: 8rem; accent-color: var(--accent, #ff1e8e); }
 
 /* Settings > Organise: the preview lists (2026-11-23). */
 .organize-list { margin: 0.8rem 0; }
@@ -1839,10 +1839,10 @@ body[data-library="jellyfin"] [data-settings-section="review"] { display: none; 
 .smart-rule { display: flex; gap: 0.4rem; align-items: center; margin: 0.35rem 0; flex-wrap: wrap; }
 .smart-rule input[type="text"], .smart-rule input[type="number"] { min-width: 9rem; }
 .organize-apply { margin: 0.8rem 0; }
-.organize-sure { border: 1px solid var(--accent, #00b8f0); padding: 0.8rem 1rem; margin: 0.6rem 0; max-width: 44rem; }
+.organize-sure { border: 1px solid var(--accent, #ff1e8e); padding: 0.8rem 1rem; margin: 0.6rem 0; max-width: 44rem; }
 .organize-sure button { margin-right: 0.6rem; }
 .progress-bar { margin: 0.5rem 0; }
-.progress-bar progress { width: 100%; height: 0.7rem; accent-color: var(--accent, #00b8f0); }
+.progress-bar progress { width: 100%; height: 0.7rem; accent-color: var(--accent, #ff1e8e); }
 
 /* Review > Artwork > In every song */
 .art-line { display: flex; align-items: center; gap: 0.5rem; margin: 0.15rem 0; }
@@ -1872,8 +1872,8 @@ body[data-library="jellyfin"] [data-settings-section="review"] { display: none; 
 
 /* Inline ? help popovers and Guided Setup Wizard (Priority 4). */
 .help-badge { display: inline-flex; align-items: center; justify-content: center; width: 1.3rem; height: 1.3rem; margin-left: 0.45rem; border-radius: 50%; border: 1px solid var(--line-strong, currentColor); background: transparent; color: var(--ink-dim, inherit); font-size: 0.8rem; font-weight: 700; cursor: pointer; vertical-align: middle; }
-.help-badge:hover, .help-badge:focus-visible { color: var(--ink, #fff); border-color: var(--accent, #00b8f0); }
-.help-popover { position: fixed; z-index: 95; width: min(20rem, 90vw); padding: 0.8rem 0.95rem; border-radius: 8px; border: 1px solid var(--accent, #00b8f0); background: var(--surface, #0e1017); color: var(--ink, #f2f5fa); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); display: grid; gap: 0.4rem; }
+.help-badge:hover, .help-badge:focus-visible { color: var(--ink, #fff); border-color: var(--accent, #ff1e8e); }
+.help-popover { position: fixed; z-index: 95; width: min(20rem, 90vw); padding: 0.8rem 0.95rem; border-radius: 8px; border: 1px solid var(--accent, #ff1e8e); background: var(--surface, #0e1017); color: var(--ink, #f2f5fa); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); display: grid; gap: 0.4rem; }
 .help-popover-title { font-size: 0.95rem; }
 .help-popover-body { margin: 0; font-size: 0.86rem; line-height: 1.4; color: var(--ink-dim, #aeb7c8); }
 .wizard-progress { margin: 0; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.78rem; }

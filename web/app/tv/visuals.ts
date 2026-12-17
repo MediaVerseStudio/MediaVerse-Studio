@@ -6,12 +6,12 @@
 export type Rgb = [number, number, number];
 export type Palette = { hi: Rgb; mid: Rgb; lo: Rgb; alt?: Rgb };
 
-/** Jellyfin Prism cyan-to-purple default, for covers with no readable colour or none at all. */
+/** Zune Pulse magenta-to-tangerine default, for covers with no readable colour or none at all. */
 export const DEFAULT_PALETTE: Palette = {
-  hi: [148, 232, 255],
-  mid: [0, 184, 240],
-  lo: [10, 74, 128],
-  alt: [170, 92, 195],
+  hi: [255, 166, 214],
+  mid: [255, 30, 142],
+  lo: [122, 10, 68],
+  alt: [255, 122, 0],
 };
 
 export const STYLES = ["ribbons", "aurora", "halo", "horizon"] as const;

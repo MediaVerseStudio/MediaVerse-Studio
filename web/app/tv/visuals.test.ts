@@ -45,7 +45,7 @@ test("a vivid red logo on a large sepia photo wins over the sepia (1876, Pow Wow
   assert.ok(hue < 10 || hue > 350, `hue ${hue}`);
 });
 
-test("black and white covers give silver; an unreadable cover keeps the Jellyfin Prism default", () => {
+test("black and white covers give silver; an unreadable cover keeps the Zune Pulse default", () => {
   assert.deepEqual(paletteFromPixels(cover([[250, 250, 250, 500], [10, 10, 10, 524]])), NEUTRAL_PALETTE);
   assert.deepEqual(paletteFromPixels(new Uint8Array(0)), DEFAULT_PALETTE);
 });
@@ -54,6 +54,6 @@ test("palettes blend smoothly including complementary secondary, and HSL convert
   assert.deepEqual(hslToRgb(0, 1, 0.5), [255, 0, 0]);
   assert.deepEqual(hslToRgb(240, 1, 0.5), [0, 0, 255]);
   const half = mixPalette(DEFAULT_PALETTE, { hi: [0, 0, 0], mid: [0, 0, 0], lo: [0, 0, 0], alt: [0, 0, 0] }, 0.5);
-  assert.deepEqual(half.mid, [0, 92, 120]);
-  assert.deepEqual(half.alt, [85, 46, 97.5]);
+  assert.deepEqual(half.mid, [127.5, 15, 71]);
+  assert.deepEqual(half.alt, [127.5, 61, 0]);
 });

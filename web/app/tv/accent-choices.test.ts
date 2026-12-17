@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ACCENT_CHOICES, DEFAULT_ACCENT, DEFAULT_SECONDARY, accentChoice, contrastOnDark, inkFor, paletteFromHex, parseHex, secondaryHexFor } from "./accent-choices.ts";
 
-test("there are 22 distinct dual-tone themes, Jellyfin Prism first, each readable on dark obsidian", () => {
+test("there are 22 distinct dual-tone themes, Zune Pulse first, each readable on dark obsidian", () => {
   assert.equal(ACCENT_CHOICES.length, 22);
   assert.equal(ACCENT_CHOICES[0].hex, DEFAULT_ACCENT);
   assert.equal(ACCENT_CHOICES[0].secondary, DEFAULT_SECONDARY);
@@ -14,7 +14,7 @@ test("there are 22 distinct dual-tone themes, Jellyfin Prism first, each readabl
   }
 });
 
-test("only offered colours are kept; anything else falls back to Jellyfin Prism", () => {
+test("only offered colours are kept; anything else falls back to Zune Pulse", () => {
   assert.equal(accentChoice("#FF2BD6"), "#ff2bd6");
   assert.equal(accentChoice("#FF1E8E"), "#ff1e8e");
   assert.equal(accentChoice("#123456"), DEFAULT_ACCENT);

@@ -7,8 +7,8 @@ export type Profile = { id: string; name: string; colour: number };
 
 /** Avatar colours (dual-tone Zune / Jellyfin / Metro gradients), picked in turn for new people. */
 export const PROFILE_COLOURS = [
-  "linear-gradient(135deg, #00b8f0 0%, #aa5cc3 100%)",
   "linear-gradient(135deg, #ff1e8e 0%, #ff7a00 100%)",
+  "linear-gradient(135deg, #00b8f0 0%, #aa5cc3 100%)",
   "linear-gradient(135deg, #00e676 0%, #00d2ff 100%)",
   "linear-gradient(135deg, #8c6eff 0%, #00d4ff 100%)",
   "linear-gradient(135deg, #ffd000 0%, #ff5500 100%)",
