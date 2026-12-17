@@ -47,6 +47,11 @@ Goal: eliminate car glitches/clipping, ensure consistent loudness without distor
    - Verify LAME 4.0 writes/preserves `Info`/`Xing` encoder delay and padding headers on `-V0` and `-b 320` encodes so gapless players can trim encoder silence cleanly.
    - Address the desktop split where `<audio>` + Web Audio buffers whole files in RAM (up to 600 MB) and lacks sample-exact MP3 gapless trimming while WASAPI exclusive (`native-output.ts`) disables EQ, levelling, crossfade, and visualizer. Evaluate consolidating desktop decoding, DSP, ReplayGain, gapless/crossfade, FFT telemetry, and WASAPI output into a unified Rust audio engine (requires owner approval before replacing `<audio>`).
 
+4. **Android USB DAC bit-perfect output (after the Play Store closed test; owner approved 2026-12-17):**
+   - Add an "Exclusive output (USB DAC)" switch, off by default, matching the PC's WASAPI exclusive option (D186; confirmed on the owner's external DAC 2026-12-17). Use Android 14+ `AudioManager.setPreferredMixerAttributes` with `AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT` for a routed `TYPE_USB_DEVICE`/`TYPE_USB_HEADSET`, checking `getSupportedMixerAttributes` first; ExoPlayer must output the file's own rate and depth (no resampling, no `OutputEq`, ReplayGain or speed while on; volume via the DAC or hardware keys).
+   - Fall back to normal playback with the reason shown when the phone, Android version or DAC does not support it, or the DAC is unplugged mid-song. No custom USB driver (as USB Audio Player Pro uses).
+   - Test on the owner's Pixel with the KM-HIFI-384KHZ DAC (44.1/16, 96/24, unplug mid-song, Android Auto handover). Google TV inherits the same code but is not a target (TV audio goes over HDMI); Samsung Tizen apps cannot choose a USB output, so no TV work.
+
 ### Priority 3: Lyrics everywhere & TV/Mobile visual performance
 Goal: music should look great and show readable/singable lyrics on every screen without lag.
 
