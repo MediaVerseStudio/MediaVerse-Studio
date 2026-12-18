@@ -3,6 +3,8 @@ package studio.mediaverse.app
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import java.io.ByteArrayInputStream
+import java.io.FilterInputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -45,7 +47,21 @@ object TvLanProxy {
                 connection.disconnect()
                 return problem(502, "Bad Gateway")
             }
-            val body = (if (status >= 400) connection.errorStream else connection.inputStream) ?: ByteArrayInputStream(ByteArray(0))
+            val rawStream = if (status >= 400) connection.errorStream else connection.inputStream
+            val body: InputStream = if (rawStream != null) {
+                object : FilterInputStream(rawStream) {
+                    override fun close() {
+                        try {
+                            super.close()
+                        } finally {
+                            runCatching { connection.disconnect() }
+                        }
+                    }
+                }
+            } else {
+                connection.disconnect()
+                ByteArrayInputStream(ByteArray(0))
+            }
             val headers = passHeaders.mapNotNull { name -> connection.getHeaderField(name)?.let { name to it } }.toMap()
             val mime = connection.contentType?.substringBefore(';')?.trim()?.ifBlank { null } ?: "application/octet-stream"
             val reason = connection.responseMessage?.ifBlank { null } ?: if (status < 400) "OK" else "Error"

@@ -197,6 +197,28 @@ fn apply_lofty(file: &Path, edit: &TagEdit) -> Result<(), String> {
                     tag.tag_type(),
                     lofty::tag::TagType::VorbisComments | lofty::tag::TagType::Ape
                 );
+            // On fixed-key formats (e.g. MP4), clearing timings alone must keep the plain lyric words.
+            let preserved_plain = if !synced_only
+                && matches!(lyrics, LyricsChange::Synced(lines) if lines.is_empty())
+            {
+                tag.get_string(&ItemKey::Lyrics)
+                    .map(|raw| {
+                        let parsed = lrc::parse(raw);
+                        if !parsed.plain.trim().is_empty() {
+                            parsed.plain
+                        } else {
+                            parsed
+                                .synced
+                                .iter()
+                                .map(|l| l.text.as_str())
+                                .collect::<Vec<_>>()
+                                .join("\n")
+                        }
+                    })
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            };
             let lyrics_keys: Vec<ItemKey> = tag
                 .items()
                 .filter_map(|item| {
@@ -223,7 +245,7 @@ fn apply_lofty(file: &Path, edit: &TagEdit) -> Result<(), String> {
                 }
                 LyricsChange::Synced(lines) => {
                     if lines.is_empty() {
-                        String::new()
+                        preserved_plain
                     } else {
                         format_lrc_lines(lines)
                     }
