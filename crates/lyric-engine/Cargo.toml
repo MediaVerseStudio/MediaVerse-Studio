@@ -9,6 +9,6 @@ license.workspace = true
 # ort and rustfft approved by the owner 2026-11-17 (ort: MIT or Apache-2.0; rustfft: MIT or Apache-2.0).
 [dependencies]
 mediaverse_lyric_ai = { path = "../lyric-ai" }
-ort = { version = "=2.0.0-rc.10", default-features = false, features = ["load-dynamic", "std"] }
+ort.workspace = true
 rustfft = "6"
 serde_json = "1"

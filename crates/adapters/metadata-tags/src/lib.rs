@@ -45,6 +45,47 @@ pub fn read_tagged(path: &Path) -> Result<lofty::file::TaggedFile, lofty::error:
     })
 }
 
+/// Returns a track's duration in seconds when readable and positive.
+pub fn read_duration_secs(path: &Path) -> Option<f64> {
+    read_tagged(path)
+        .ok()
+        .map(|tagged| tagged.properties().duration().as_secs_f64())
+        .filter(|s| s.is_finite() && *s > 0.0)
+}
+
+/// Returns whether a track's tags mark it as part of a compilation (`TCMP`, `COMPILATION`, `cpil`).
+pub fn is_compilation(path: &Path) -> bool {
+    read_tagged(path)
+        .ok()
+        .and_then(|f| {
+            f.primary_tag().or_else(|| f.first_tag()).and_then(|tag| {
+                tag.get_string(ItemKey::FlagCompilation)
+                    .map(|v| matches!(v.trim(), "1" | "true" | "yes"))
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// Returns `(barcode, catalog_number)` from a track's tags, when present.
+pub fn read_release_codes(path: &Path) -> (Option<String>, Option<String>) {
+    let Ok(tagged) = read_tagged(path) else {
+        return (None, None);
+    };
+    let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) else {
+        return (None, None);
+    };
+    (
+        tag.get_string(ItemKey::Barcode)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToOwned::to_owned),
+        tag.get_string(ItemKey::CatalogNumber)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToOwned::to_owned),
+    )
+}
+
 /// The tags and the file facts, from one read of the file.
 pub fn read_track_details(path: &Path) -> Result<(TrackMetadata, FileFacts), MetadataError> {
     let tagged_file = read_tagged(path).map_err(|error| MetadataError::Read {
@@ -202,7 +243,36 @@ pub fn copy_tags(from: &Path, to: &Path) -> Result<(), MetadataError> {
         return Ok(());
     };
     let mut general = tag.clone();
+    // In lofty 0.26, ItemKey::Lyrics is dropped when re-mapping to ID3v2 (which uses ItemKey::UnsyncLyrics),
+    // and Vorbis SYNCEDLYRICS lives in companion_tag. Preserve lyrics across format conversions.
+    let carried_lyrics = match general.tag_type() {
+        lofty::tag::TagType::VorbisComments => {
+            let vc: lofty::ogg::tag::VorbisComments = general.clone().into();
+            [
+                "SYNCEDLYRICS",
+                "LYRICS",
+                "UNSYNCEDLYRICS",
+                "UNSYNCED LYRICS",
+            ]
+            .into_iter()
+            .find_map(|k| {
+                vc.get(k)
+                    .filter(|s| !s.trim().is_empty())
+                    .map(ToOwned::to_owned)
+            })
+        }
+        _ => general
+            .get_string(ItemKey::Lyrics)
+            .or_else(|| general.get_string(ItemKey::UnsyncLyrics))
+            .filter(|s| !s.trim().is_empty())
+            .map(ToOwned::to_owned),
+    };
     general.re_map(lofty::tag::TagType::Id3v2);
+    if let Some(lyrics) = carried_lyrics
+        && general.get_string(ItemKey::UnsyncLyrics).is_none()
+    {
+        general.insert_text(ItemKey::UnsyncLyrics, lyrics);
+    }
     let id3 = id3_from_general(general).map_err(write_error)?;
     id3.save_to_path(to, write_options())
         .map_err(|e| write_error(e.to_string()))?;

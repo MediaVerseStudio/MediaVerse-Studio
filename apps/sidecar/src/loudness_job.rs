@@ -12,11 +12,10 @@ use std::time::{Duration, Instant};
 
 /// The recording year in a song's tags, when it has one.
 fn year_of(path: &Path) -> Option<i32> {
-    use lofty::prelude::*;
-    let tagged = lofty::read_from_path(path).ok()?;
-    let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
-    tag.date()
-        .map(|d| i32::from(d.year))
+    mediaverse_metadata_tags::read_track_metadata(path)
+        .ok()?
+        .release_year
+        .and_then(|y| i32::try_from(y).ok())
         .filter(|y| (1850..=2100).contains(y))
 }
 

@@ -32,9 +32,10 @@ if (-not $SkipBuild) {
     } finally { Pop-Location }
 }
 
-$lame = Join-Path $root "third_party\build\lame-4.1\x64\Release\lame.exe"
+$lameInfo = & (Join-Path $PSScriptRoot "resolve-lame.ps1")
+$lame = $lameInfo.ExePath
 if (Test-Path $lame) { $env:MEDIAVERSE_LAME_PATH = $lame }
-else { Write-Warning "LAME is not built (tools\build-lame-4.1.ps1): MP3 copies will not be made." }
+else { Write-Warning "LAME is not built ($($lameInfo.BuildScript)): MP3 copies will not be made." }
 
 if ($Fresh) {
     $env:MEDIAVERSE_USER_DATA = Join-Path ([IO.Path]::GetTempPath()) ("mediaverse-fresh-" + [guid]::NewGuid().ToString("N").Substring(0, 8))

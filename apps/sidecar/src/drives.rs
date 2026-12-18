@@ -548,10 +548,7 @@ impl Drives {
                     // and 48 kHz MP3s accurately), falling back to mp3::inspect only if needed.
                     let seconds = known_seconds
                         .or_else(|| {
-                            use lofty::prelude::AudioFile;
-                            lofty::read_from_path(&file)
-                                .ok()
-                                .map(|tagged| tagged.properties().duration().as_secs_f64())
+                            mediaverse_metadata_tags::read_duration_secs(&file)
                                 .filter(|s| (1.0..=3600.0).contains(s))
                         })
                         .or_else(|| {

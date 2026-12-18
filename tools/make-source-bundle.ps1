@@ -28,11 +28,12 @@ $git = (Get-Command git -ErrorAction SilentlyContinue).Source
 if (-not $git) { $git = Get-ChildItem "$env:LOCALAPPDATA\github-copilot-git-*\cmd\git.exe" | Select-Object -Last 1 -ExpandProperty FullName }
 $tar = Join-Path $env:SystemRoot "System32\tar.exe"
 
+$lameInfo = & (Join-Path $PSScriptRoot "resolve-lame.ps1")
 $sources = Join-Path $root "third_party\source"
 $archives = @(
     (Get-ChildItem $sources -Filter "libcdio-*.tar.gz" | Where-Object Name -match '^libcdio-[0-9a-f]{40}\.tar\.gz$'),
     (Get-ChildItem $sources -Filter "libcdio-paranoia-*.tar.gz"),
-    (Get-Item (Join-Path $sources "lame-4.1.tar.gz") -ErrorAction SilentlyContinue),
+    (Get-Item $lameInfo.SourcePath -ErrorAction SilentlyContinue),
     (Get-Item (Join-Path $sources "mingw-w64-libiconv-1.19.1-1.src.tar.zst") -ErrorAction SilentlyContinue)
 )
 if (($archives | Where-Object { $_ }).Count -ne 4) { throw "A third-party source archive is missing from third_party\source (see third_party\provenance.toml for where each comes from)." }
@@ -59,8 +60,8 @@ mediaverse-studio-$shortCommit.zip
 
 third-party\libcdio-*.tar.gz, third-party\libcdio-paranoia-*.tar.gz
     GPL-3.0-or-later. Built static by tools\build-libcdio-mingw.ps1 and linked into mediaverse_cd_helper.exe.
-third-party\lame-4.1.tar.gz
-    LGPL-2.0-or-later. Built unmodified by tools\build-lame-4.1.ps1;
+third-party\$($lameInfo.SourceArchive)
+    LGPL-2.0-or-later. Built by $($lameInfo.BuildScript);
     shipped as resources\lame.exe.
 third-party\mingw-w64-libiconv-1.19.1-1.src.tar.zst
     LGPL-2.1-or-later. MSYS2's source package (GNU libiconv 1.19.1, its signature, MSYS2's PKGBUILD and patches) for

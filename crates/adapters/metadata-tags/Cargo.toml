@@ -5,7 +5,7 @@ license.workspace = true
 version.workspace = true
 
 [dependencies]
-lofty = "0.26.0"
+lofty.workspace = true
 
 [dev-dependencies]
 mediaverse_ripper = { path = "../../ripper" }

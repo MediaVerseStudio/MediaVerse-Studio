@@ -9,5 +9,5 @@ license.workspace = true
 # The models are a separate download (never in the installer). ONNX Runtime is loaded at run time by the Lyric AI code
 # (mediaverse_lyric_engine::models::init), as for the other models. `image` (MIT or Apache-2.0) reads the photos (JPEG and PNG only).
 [dependencies]
-ort = { version = "=2.0.0-rc.10", default-features = false, features = ["load-dynamic", "std"] }
+ort.workspace = true
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }

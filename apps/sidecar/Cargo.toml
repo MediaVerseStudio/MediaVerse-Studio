@@ -17,7 +17,7 @@ mediaverse_lyric_engine = { path = "../../crates/lyric-engine" }
 # Lyrics by photo: reads booklet pictures with the PP-OCRv5 models (a separate download) and lays the text out as songs.
 mediaverse_page_reader = { path = "../../crates/page-reader" }
 # Reading tags and exact lengths for tag repair; already linked through the library's tag adapter (D31).
-lofty = "0.26.0"
+lofty.workspace = true
 # Writing the fixes the person applies (only the fields filled, through a checked copy); our own crate.
 mediaverse_metadata_tags = { path = "../../crates/adapters/metadata-tags" }
 # Defect scan results (ADR 0008); the same bundled SQLite the library database already uses.
@@ -28,9 +28,9 @@ serde_json = "1"
 ureq = { version = "2", default-features = false, features = ["native-tls"] }
 native-tls = "0.2"
 # The independent MP3 decoder (also used by the ripper), for defect scans of library MP3s.
-nanomp3 = { version = "0.2.0", default-features = false, features = ["std"] }
+nanomp3.workspace = true
 # The FLAC decoder the ripper already uses (provenance.toml), for exclusive-mode playback of FLAC at any sample rate and depth (native_pcm.rs).
-claxon = "=0.4.3"
+claxon.workspace = true
 # Chromaprint audio fingerprints for AcoustID (pure Rust, MIT; approved by the owner, D35). Used only by `fingerprint.rs`.
 rusty-chromaprint = "=0.3.0"
 

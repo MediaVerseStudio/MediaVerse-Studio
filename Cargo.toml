@@ -30,6 +30,15 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 version = "0.9.4"
 
+# Shared third-party dependency pins: bump a version here once instead of across multiple crate manifests.
+[workspace.dependencies]
+claxon = "=0.4.3"
+lofty = "0.26.0"
+nanomp3 = { version = "0.2.0", default-features = false, features = ["std"] }
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["load-dynamic", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
 
 
 

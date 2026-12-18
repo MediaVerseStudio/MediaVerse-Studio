@@ -13,8 +13,6 @@ use crate::drives::Drives;
 use crate::helper::HelperError;
 use crate::library_cover::base64;
 use crate::lookup::http_get;
-use lofty::file::TaggedFileExt;
-use lofty::tag::ItemKey;
 use mediaverse_disc_metadata::musicbrainz;
 use mediaverse_disc_metadata::streaming::{self, CatalogueCover};
 use mediaverse_metadata_tags::{TagField, read_tag_fields};
@@ -207,18 +205,16 @@ fn fill_clues(clues: ArtClues) -> ArtClues {
             }
         }
         if clues.barcode.is_empty() || clues.catalog.is_empty() {
-            if let Ok(tagged) = lofty::read_from_path(path) {
-                if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
-                    if clues.barcode.is_empty() {
-                        clues.barcode = tag.get_string(ItemKey::Barcode).unwrap_or("").to_owned();
-                    }
-                    if clues.catalog.is_empty() {
-                        clues.catalog = tag
-                            .get_string(ItemKey::CatalogNumber)
-                            .unwrap_or("")
-                            .to_owned();
-                    }
-                }
+            let (barcode, catalog) = mediaverse_metadata_tags::read_release_codes(Path::new(path));
+            if clues.barcode.is_empty()
+                && let Some(b) = barcode
+            {
+                clues.barcode = b;
+            }
+            if clues.catalog.is_empty()
+                && let Some(c) = catalog
+            {
+                clues.catalog = c;
             }
         }
         if !clues.release_id.is_empty()
