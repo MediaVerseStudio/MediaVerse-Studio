@@ -2494,6 +2494,11 @@ function openTab(kind: TabName): void {
   if (LIBRARY_KINDS.includes(kind as LibraryKind)) libraryKind = kind as LibraryKind;
   viewState = kind === "search" ? { kind, query: "" } : { kind: kind as Exclude<TabName, "library" | "search" | "playing" | "who"> };
   renderView();
+  // After a library loads nothing had the highlight, so the first OK on the remote did nothing: start on the first item.
+  if (!current()) {
+    const inView = focusables().filter((el) => view.contains(el));
+    focus(inView.find((el) => el.classList.contains("tile")) ?? inView[0]);
+  }
   // Playlists may have changed on the computer since the library was read.
   if (kind === "playlists") {
     void loadPlaylists().then(() => {
