@@ -190,7 +190,13 @@ fn apply_lofty(file: &Path, edit: &TagEdit) -> Result<(), String> {
             }
         }
         if let Some(lyrics) = &edit.lyrics {
-            let synced_only = matches!(lyrics, LyricsChange::Synced(_));
+            // A separate SYNCEDLYRICS field only survives in free-form tags (Vorbis comments, APE);
+            // MP4 and the rest drop unknown keys on save, so their timed lyrics stay in the lyrics field.
+            let synced_only = matches!(lyrics, LyricsChange::Synced(_))
+                && matches!(
+                    tag.tag_type(),
+                    lofty::tag::TagType::VorbisComments | lofty::tag::TagType::Ape
+                );
             let lyrics_keys: Vec<ItemKey> = tag
                 .items()
                 .filter_map(|item| {
