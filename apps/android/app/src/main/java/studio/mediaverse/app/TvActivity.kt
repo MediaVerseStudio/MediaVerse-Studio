@@ -148,15 +148,19 @@ class TvActivity : ComponentActivity() {
             setSupportZoom(false)
             builtInZoomControls = false
             displayZoomControls = false
-            // TV page is served from https://appassets.androidplatform.net while home PCs / Jellyfin speak LAN HTTP.
+            // TV page is served from https://appassets.androidplatform.net while home PCs / Jellyfin speak LAN HTTP: this lets
+            // its data requests through; songs and pictures go through TvLanProxy (WebView blocks those regardless).
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         }
 
         web.addJavascriptInterface(TvBridge(), "mvAndroidTv")
 
         web.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                loader.shouldInterceptRequest(request.url)
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val url = request.url
+                if (url.scheme == "https" && url.host == ORIGIN_HOST && url.path == TvLanProxy.PATH) return TvLanProxy.serve(request)
+                return loader.shouldInterceptRequest(url)
+            }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url

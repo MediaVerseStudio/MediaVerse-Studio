@@ -569,16 +569,25 @@ function lastSource(): string | null {
 function trackAudio(track: ServerTrack): string | null {
   if (demo) return demo.audioUrl(track.id);
   if (drive) return drive.library.audio.get(track.id) ?? null;
-  if (jelly) return jellyfinAudioUrl(jelly, track.id);
-  return connection ? audioUrl(connection, track.id) : null;
+  if (jelly) return throughApp(jellyfinAudioUrl(jelly, track.id));
+  return connection ? throughApp(audioUrl(connection, track.id)) : null;
 }
 
 /** A song's cover: the folder's picture on the drive, sample cover, or a copy of `size` pixels from the server. */
 function trackCover(track: ServerTrack, size: number): string | null {
   if (demo) return demo.coverUrl(track.cover_key);
   if (drive) return drive.library.covers.get(track.cover_key) ?? null;
-  if (jelly) return jellyfinCoverUrl(jelly, track, size);
-  return connection ? coverUrl(connection, track.id, size) : null;
+  if (jelly) return throughApp(jellyfinCoverUrl(jelly, track, size));
+  return connection ? throughApp(coverUrl(connection, track.id, size)) : null;
+}
+
+/**
+ * On Google TV the page is served over https and home servers (Jellyfin, the computer) speak plain http; the
+ * WebView blocks http songs and pictures in an https page as mixed content, so the app fetches them for the page
+ * (TvLanProxy.kt). Samsung TVs load them directly.
+ */
+function throughApp(address: string): string {
+  return androidTv() && address.startsWith("http:") ? `/lan?u=${encodeURIComponent(address)}` : address;
 }
 
 function trackLyrics(track: ServerTrack): Promise<TrackLyrics> {
