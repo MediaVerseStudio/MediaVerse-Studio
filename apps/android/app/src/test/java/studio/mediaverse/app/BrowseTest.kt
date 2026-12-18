@@ -47,4 +47,20 @@ class BrowseTest {
         assertEquals(listOf(1L, 2L), lib.folders.directSongs("Music/Artist A/Album X").map { it.id })
         assertEquals(listOf(1L, 2L), lib.folders.allSongsUnder("Music/Artist A").map { it.id })
     }
+    @Test
+    fun carRootKeepsWithinTheTabLimitAndMovesTheRestUnderMore() {
+        // A car that shows every tab (or says nothing about the limit beyond six).
+        assertEquals(Browse.ALL_TABS to emptyList<String>(), Browse.rootLayout(6))
+        assertEquals("root", Browse.rootId(6))
+        // Android Auto's default of four (older head units such as 800x480 MIB2): nothing is lost, it moves under More.
+        val (top, more) = Browse.rootLayout(4)
+        assertEquals(listOf("artists", "albums", "playlists", Browse.MORE), top)
+        assertEquals(listOf("folders", "genres", "songs"), more)
+        assertEquals("root:4", Browse.rootId(4))
+        for (limit in 1..8) {
+            val (t, m) = Browse.rootLayout(limit)
+            assertTrue("limit $limit shows ${t.size}", t.size <= maxOf(limit, 1))
+            assertEquals("limit $limit loses a tab", Browse.ALL_TABS.toSet(), (t.filter { it != Browse.MORE } + m).toSet())
+        }
+    }
 }
