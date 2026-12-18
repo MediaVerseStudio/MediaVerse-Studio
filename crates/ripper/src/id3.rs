@@ -657,7 +657,7 @@ pub fn read_frames(bytes: &[u8]) -> Result<Vec<Frame>, Id3Error> {
 }
 
 /// Decodes the text of a text-like body slice given its encoding byte. Accepts ISO-8859-1 and
-/// UTF-16 with a byte-order mark only.
+/// Decodes ID3v2 text bytes: 0 = Latin-1, 1 = UTF-16 with BOM, 2 = UTF-16BE (ID3v2.4), 3 = UTF-8 (ID3v2.4).
 fn decode_text(encoding: u8, bytes: &[u8]) -> Result<String, Id3Error> {
     match encoding {
         0 => Ok(bytes.iter().map(|&b| char::from(b)).collect()),
@@ -683,8 +683,27 @@ fn decode_text(encoding: u8, bytes: &[u8]) -> Result<String, Id3Error> {
                 .collect();
             String::from_utf16(&units).or_else(|_| invalid("UTF-16 text is not valid"))
         }
+        2 => {
+            if bytes.is_empty() {
+                return Ok(String::new());
+            }
+            if bytes.len() % 2 != 0 {
+                return invalid("UTF-16BE text has an odd number of bytes");
+            }
+            let units: Vec<u16> = bytes
+                .chunks_exact(2)
+                .map(|p| u16::from_be_bytes([p[0], p[1]]))
+                .collect();
+            String::from_utf16(&units).or_else(|_| invalid("UTF-16BE text is not valid"))
+        }
+        3 => {
+            let raw = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+            std::str::from_utf8(raw)
+                .map(str::to_owned)
+                .or_else(|_| invalid("UTF-8 text is not valid"))
+        }
         other => invalid(format!(
-            "text uses encoding {other}, which ID3v2.3 does not allow"
+            "text uses encoding {other}, which ID3v2 does not allow"
         )),
     }
 }
@@ -1664,6 +1683,41 @@ mod edit_tests {
                 }
             )
             .is_err()
+        );
+    }
+
+    #[test]
+    fn frame_lyrics_and_synced_decode_id3v24_utf16be_and_utf8() {
+        // UTF-8 (encoding 3) USLT frame
+        let mut utf8_uslt = vec![3, b'e', b'n', b'g', 0];
+        utf8_uslt.extend_from_slice("Héllo UTF-8".as_bytes());
+        assert_eq!(
+            frame_lyrics(&Frame {
+                id: "USLT".to_owned(),
+                body: utf8_uslt,
+            })
+            .unwrap(),
+            "Héllo UTF-8"
+        );
+
+        // UTF-16BE (encoding 2, no BOM) SYLT frame with content_type = 2 (transcription)
+        let mut utf16be_sylt = vec![2, b'e', b'n', b'g', 2, 2, 0, 0];
+        for unit in "Hi".encode_utf16() {
+            utf16be_sylt.extend_from_slice(&unit.to_be_bytes());
+        }
+        utf16be_sylt.extend_from_slice(&[0, 0]);
+        utf16be_sylt.extend_from_slice(&1500u32.to_be_bytes());
+        let lines = frame_synced(&Frame {
+            id: "SYLT".to_owned(),
+            body: utf16be_sylt,
+        })
+        .unwrap();
+        assert_eq!(
+            lines,
+            vec![SyncedLine {
+                milliseconds: 1500,
+                text: "Hi".to_owned()
+            }]
         );
     }
 }

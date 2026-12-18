@@ -62,6 +62,12 @@ object Lyrics {
         return better(fromTags, fromSidecar)
     }
 
+    private sealed class QueryOutcome {
+        data class Hit(val found: Found) : QueryOutcome()
+        data object NotFound : QueryOutcome()
+        data object TransientError : QueryOutcome()
+    }
+
     /** Optional HTTPS lookup via LRCLIB, called only when the listener explicitly enabled online lyrics lookup. */
     fun fetchOnline(track: Track): Found? {
         val artist = track.artist?.takeIf { it.isNotBlank() } ?: return null
@@ -72,15 +78,27 @@ object Lyrics {
         synchronized(onlineCache) {
             onlineCache[cacheKey]?.let { return it.found }
         }
-        val result = queryLrclib(artist, title, album, durationSec)
-            ?: if (album != null) queryLrclib(artist, title, null, durationSec) else null
-        synchronized(onlineCache) {
-            onlineCache[cacheKey] = OnlineCacheEntry(result)
+        val first = queryLrclib(artist, title, album, durationSec)
+        val outcome = when {
+            first is QueryOutcome.Hit -> first
+            first is QueryOutcome.NotFound && album != null -> queryLrclib(artist, title, null, durationSec)
+            else -> first
         }
-        return result
+        // Only cache definitive hits or misses; never poison the cache on transient offline/timeout errors.
+        return when (outcome) {
+            is QueryOutcome.Hit -> {
+                synchronized(onlineCache) { onlineCache[cacheKey] = OnlineCacheEntry(outcome.found) }
+                outcome.found
+            }
+            QueryOutcome.NotFound -> {
+                synchronized(onlineCache) { onlineCache[cacheKey] = OnlineCacheEntry(null) }
+                null
+            }
+            QueryOutcome.TransientError -> null
+        }
     }
 
-    private fun queryLrclib(artist: String, title: String, album: String?, durationSec: Long): Found? = runCatching {
+    private fun queryLrclib(artist: String, title: String, album: String?, durationSec: Long): QueryOutcome = try {
         val enc = { s: String -> URLEncoder.encode(s, "UTF-8") }
         val query = StringBuilder("https://lrclib.net/api/get?")
             .append("artist_name=").append(enc(artist))
@@ -93,28 +111,38 @@ object Lyrics {
             setRequestProperty("User-Agent", "MediaVerseStudio/0.9.4 (https://mediaverse.studio)")
         }
         try {
-            if (conn.responseCode != 200) return null
-            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                val out = StringBuilder()
-                val buf = CharArray(8192)
-                while (out.length < 512 * 1024) {
-                    val got = reader.read(buf, 0, minOf(buf.size, 512 * 1024 - out.length))
-                    if (got < 0) break
-                    out.append(buf, 0, got)
+            when (val code = conn.responseCode) {
+                200 -> {
+                    val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                        val out = StringBuilder()
+                        val buf = CharArray(8192)
+                        while (out.length < 512 * 1024) {
+                            val got = reader.read(buf, 0, minOf(buf.size, 512 * 1024 - out.length))
+                            if (got < 0) break
+                            out.append(buf, 0, got)
+                        }
+                        out.toString()
+                    }
+                    if (body.isEmpty()) {
+                        QueryOutcome.NotFound
+                    } else {
+                        val json = JSONObject(body)
+                        val synced = json.optString("syncedLyrics", "").trim()
+                        val plain = json.optString("plainLyrics", "").trim()
+                        val candidate = synced.ifEmpty { plain }
+                        val found = candidate.takeIf { it.isNotEmpty() }?.let { fromText(it, source = "server") }
+                        if (found != null) QueryOutcome.Hit(found) else QueryOutcome.NotFound
+                    }
                 }
-                out.toString()
+                404 -> QueryOutcome.NotFound
+                else -> if (code in 400..499) QueryOutcome.NotFound else QueryOutcome.TransientError
             }
-            if (body.isEmpty()) return null
-            val json = JSONObject(body)
-            val synced = json.optString("syncedLyrics", "").trim()
-            val plain = json.optString("plainLyrics", "").trim()
-            val candidate = synced.ifEmpty { plain }
-            if (candidate.isEmpty()) return null
-            fromText(candidate, source = "server")
         } finally {
             conn.disconnect()
         }
-    }.getOrNull()
+    } catch (_: Throwable) {
+        QueryOutcome.TransientError
+    }
 
     private fun readLrcSidecar(context: Context, track: Track): Found? {
         val fileName = track.file

@@ -499,7 +499,6 @@ fn read_mp3_pictures_and_lyrics(file: &Path) -> (Vec<(String, u8, Vec<u8>)>, boo
     use lofty::file::TaggedFileExt;
     use lofty::picture::PictureType;
     use lofty::probe::Probe;
-    use lofty::tag::ItemKey;
     let Ok(probe) = Probe::open(file) else {
         return (Vec::new(), false);
     };
@@ -512,11 +511,7 @@ fn read_mp3_pictures_and_lyrics(file: &Path) -> (Vec<(String, u8, Vec<u8>)>, boo
     let mut pics = Vec::new();
     let mut tag_lyrics = false;
     for tag in tagged.tags() {
-        if tag
-            .get_string(ItemKey::Lyrics)
-            .or_else(|| tag.get_string(ItemKey::UnsyncLyrics))
-            .is_some_and(|s| !s.trim().is_empty())
-        {
+        if crate::library_media::raw_lyrics_from_tag(tag).is_some() {
             tag_lyrics = true;
         }
         for pic in tag.pictures() {

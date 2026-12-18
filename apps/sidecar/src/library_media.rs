@@ -190,70 +190,119 @@ fn apply_lofty(file: &Path, edit: &TagEdit) -> Result<(), String> {
             }
         }
         if let Some(lyrics) = &edit.lyrics {
-            // A separate SYNCEDLYRICS field only survives in free-form tags (Vorbis comments, APE);
-            // MP4 and the rest drop unknown keys on save, so their timed lyrics stay in the lyrics field.
-            let synced_only = matches!(lyrics, LyricsChange::Synced(_))
-                && matches!(
-                    tag.tag_type(),
-                    lofty::tag::TagType::VorbisComments | lofty::tag::TagType::Ape
-                );
-            // On fixed-key formats (e.g. MP4), clearing timings alone must keep the plain lyric words.
-            let preserved_plain = if !synced_only
-                && matches!(lyrics, LyricsChange::Synced(lines) if lines.is_empty())
-            {
-                tag.get_string(ItemKey::Lyrics)
-                    .or_else(|| tag.get_string(ItemKey::UnsyncLyrics))
-                    .map(|raw| {
-                        let parsed = lrc::parse(raw);
-                        if !parsed.plain.trim().is_empty() {
-                            parsed.plain
+            let text_for = |preserved_plain: String| -> String {
+                match lyrics {
+                    LyricsChange::Remove => String::new(),
+                    LyricsChange::Set { plain, synced } => {
+                        if synced.is_empty() {
+                            plain.clone()
                         } else {
-                            parsed
-                                .synced
-                                .iter()
-                                .map(|l| l.text.as_str())
-                                .collect::<Vec<_>>()
-                                .join("\n")
+                            format_lrc_lines(synced)
                         }
-                    })
-                    .unwrap_or_default()
-            } else {
-                String::new()
-            };
-            tag.remove_key(ItemKey::Lyrics);
-            if !synced_only {
-                tag.remove_key(ItemKey::UnsyncLyrics);
-            }
-            let text = match lyrics {
-                LyricsChange::Remove => String::new(),
-                LyricsChange::Set { plain, synced } => {
-                    if synced.is_empty() {
-                        plain.clone()
-                    } else {
-                        format_lrc_lines(synced)
                     }
-                }
-                LyricsChange::Synced(lines) => {
-                    if lines.is_empty() {
-                        preserved_plain
-                    } else {
-                        format_lrc_lines(lines)
+                    LyricsChange::Synced(lines) => {
+                        if lines.is_empty() {
+                            preserved_plain
+                        } else {
+                            format_lrc_lines(lines)
+                        }
                     }
                 }
             };
-            if !text.trim().is_empty() {
-                if !tag.insert_text(ItemKey::Lyrics, text.clone())
-                    && !tag.insert_text(ItemKey::UnsyncLyrics, text.clone())
-                {
-                    tag.push_unchecked(lofty::tag::TagItem::new(
-                        ItemKey::Lyrics,
-                        lofty::tag::ItemValue::Text(text),
-                    ));
+            // In lofty 0.26, unrecognized Vorbis/APE keys like SYNCEDLYRICS live in Tag's private companion tag,
+            // so VorbisComments and ApeTag must be edited directly to read, write, and clear SYNCEDLYRICS cleanly.
+            match tag.tag_type() {
+                lofty::tag::TagType::VorbisComments => {
+                    let synced_only = matches!(lyrics, LyricsChange::Synced(_));
+                    let mut vc: lofty::ogg::tag::VorbisComments = tag.into();
+                    vc.remove("SYNCEDLYRICS").for_each(drop);
+                    if !synced_only {
+                        for key in ["LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS"] {
+                            vc.remove(key).for_each(drop);
+                        }
+                    }
+                    let text = text_for(String::new());
+                    if !text.trim().is_empty() {
+                        let key = if synced_only {
+                            "SYNCEDLYRICS"
+                        } else {
+                            "LYRICS"
+                        };
+                        vc.insert(key.to_owned(), text);
+                    }
+                    vc.save_to_path(&temp, WriteOptions::default())
+                        .map_err(|e| format!("could not save tags: {e}"))?;
+                }
+                lofty::tag::TagType::Ape => {
+                    let synced_only = matches!(lyrics, LyricsChange::Synced(_));
+                    let mut ape: lofty::ape::ApeTag = tag.into();
+                    ape.remove("SYNCEDLYRICS");
+                    if !synced_only {
+                        for key in ["LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS"] {
+                            ape.remove(key);
+                        }
+                    }
+                    let text = text_for(String::new());
+                    if !text.trim().is_empty() {
+                        let key = if synced_only {
+                            "SYNCEDLYRICS"
+                        } else {
+                            "LYRICS"
+                        };
+                        let item = lofty::ape::ApeItem::new(
+                            key.to_owned(),
+                            lofty::tag::ItemValue::Text(text),
+                        )
+                        .map_err(|e| format!("could not create APE lyrics tag: {e}"))?;
+                        ape.insert(item);
+                    }
+                    ape.save_to_path(&temp, WriteOptions::default())
+                        .map_err(|e| format!("could not save tags: {e}"))?;
+                }
+                _ => {
+                    // On fixed-key formats (e.g. MP4), clearing timings alone must keep the plain lyric words.
+                    let preserved_plain = if matches!(lyrics, LyricsChange::Synced(lines) if lines.is_empty())
+                    {
+                        tag.get_string(ItemKey::Lyrics)
+                            .or_else(|| tag.get_string(ItemKey::UnsyncLyrics))
+                            .map(|raw| {
+                                let parsed = lrc::parse(raw);
+                                if !parsed.plain.trim().is_empty() {
+                                    parsed.plain
+                                } else {
+                                    parsed
+                                        .synced
+                                        .iter()
+                                        .map(|l| l.text.as_str())
+                                        .collect::<Vec<_>>()
+                                        .join("\n")
+                                }
+                            })
+                            .unwrap_or_default()
+                    } else {
+                        String::new()
+                    };
+                    tag.remove_key(ItemKey::Lyrics);
+                    tag.remove_key(ItemKey::UnsyncLyrics);
+                    let text = text_for(preserved_plain);
+                    if !text.trim().is_empty() {
+                        if !tag.insert_text(ItemKey::Lyrics, text.clone())
+                            && !tag.insert_text(ItemKey::UnsyncLyrics, text.clone())
+                        {
+                            tag.push_unchecked(lofty::tag::TagItem::new(
+                                ItemKey::Lyrics,
+                                lofty::tag::ItemValue::Text(text),
+                            ));
+                        }
+                    }
+                    tag.save_to_path(&temp, WriteOptions::default())
+                        .map_err(|e| format!("could not save tags: {e}"))?;
                 }
             }
+        } else {
+            tag.save_to_path(&temp, WriteOptions::default())
+                .map_err(|e| format!("could not save tags: {e}"))?;
         }
-        tag.save_to_path(&temp, WriteOptions::default())
-            .map_err(|e| format!("could not save tags: {e}"))?;
         lofty::read_from_path(&temp).map_err(|e| format!("saved file check failed: {e}"))?;
         Ok(())
     })();
@@ -954,7 +1003,6 @@ fn lines_json(lines: &[id3::SyncedLine]) -> Value {
 /// not as an error, because the `.lrc` file may still have them.
 fn read_lofty_raw_lyrics(file: &Path) -> Option<String> {
     use lofty::file::TaggedFileExt;
-    use lofty::tag::ItemKey;
 
     let tagged = lofty::read_from_path(file).ok()?;
     let ordered_tags = tagged
@@ -966,15 +1014,61 @@ fn read_lofty_raw_lyrics(file: &Path) -> Option<String> {
                 .is_none_or(|p| p.tag_type() != t.tag_type())
         }));
     for tag in ordered_tags {
-        for key in [ItemKey::Lyrics, ItemKey::UnsyncLyrics] {
-            if let Some(raw) = tag.get_string(key)
-                && !raw.trim().is_empty()
-            {
-                return Some(raw.to_owned());
-            }
+        if let Some(raw) = raw_lyrics_from_tag(tag) {
+            return Some(raw);
         }
     }
     None
+}
+
+/// Extracts raw lyrics text from a lofty `Tag`, inspecting concrete `VorbisComments` / `ApeTag` views
+/// so free-form keys like `SYNCEDLYRICS` and `UNSYNCED LYRICS` are never hidden in lofty 0.26's companion tag.
+pub(crate) fn raw_lyrics_from_tag(tag: &lofty::tag::Tag) -> Option<String> {
+    use lofty::tag::{ItemKey, TagType};
+    match tag.tag_type() {
+        TagType::VorbisComments => {
+            let vc: lofty::ogg::tag::VorbisComments = tag.clone().into();
+            for key in [
+                "SYNCEDLYRICS",
+                "LYRICS",
+                "UNSYNCEDLYRICS",
+                "UNSYNCED LYRICS",
+            ] {
+                if let Some(raw) = vc.get(key)
+                    && !raw.trim().is_empty()
+                {
+                    return Some(raw.to_owned());
+                }
+            }
+            None
+        }
+        TagType::Ape => {
+            let ape: lofty::ape::ApeTag = tag.clone().into();
+            for key in [
+                "SYNCEDLYRICS",
+                "LYRICS",
+                "UNSYNCEDLYRICS",
+                "UNSYNCED LYRICS",
+            ] {
+                if let Some(raw) = ape.get(key).and_then(|item| item.value().text())
+                    && !raw.trim().is_empty()
+                {
+                    return Some(raw.to_owned());
+                }
+            }
+            None
+        }
+        _ => {
+            for key in [ItemKey::Lyrics, ItemKey::UnsyncLyrics] {
+                if let Some(raw) = tag.get_string(key)
+                    && !raw.trim().is_empty()
+                {
+                    return Some(raw.to_owned());
+                }
+            }
+            None
+        }
+    }
 }
 
 fn read_lofty_lyrics(file: &Path) -> Option<(Vec<id3::SyncedLine>, String)> {
@@ -1029,7 +1123,26 @@ pub fn track_lyrics(requested: &str, library_root: Option<&Path>) -> Result<Valu
                         json!({ "plain": plain_text, "synced": true, "lines": lines_json(&lines), "source": "tag" }),
                     );
                 }
-                plain_only_tag = plain;
+                // Many taggers (MusicBee, Mp3tag, LRCGET) store LRC timestamps inside USLT when no SYLT exists.
+                if let Some(raw) = plain {
+                    let parsed = lrc::parse(&raw);
+                    if !parsed.synced.is_empty() {
+                        let plain_text = if parsed.plain.trim().is_empty() {
+                            parsed
+                                .synced
+                                .iter()
+                                .map(|l| l.text.as_str())
+                                .collect::<Vec<_>>()
+                                .join("\n")
+                        } else {
+                            parsed.plain
+                        };
+                        return Ok(
+                            json!({ "plain": plain_text, "synced": true, "lines": lines_json(&parsed.synced), "source": "tag" }),
+                        );
+                    }
+                    plain_only_tag = Some(raw);
+                }
             }
         }
     } else if let Some((lines, plain)) = read_lofty_lyrics(&file) {
@@ -1648,6 +1761,35 @@ mod tests {
         assert_eq!(read["synced"], true);
         assert_eq!(read["lines"][0]["ms"], 1250);
         assert_eq!(read["lines"][0]["text"], "Flac line");
+
+        // Regression test for lofty 0.26 companion_tag: keep_words writes SYNCEDLYRICS on VorbisComments;
+        // it must read back as synced AND be cleanly removed when lyrics are cleared.
+        let keep = update_track_media(
+            &json!({ "paths": [path], "lyrics": { "text": "[00:02.50]Synced Vorbis" }, "keep_words": true }),
+            Some(&root),
+            &data,
+        )
+        .unwrap();
+        assert_eq!(keep["results"][0]["ok"], true, "{keep}");
+        let read_synced = track_lyrics(path, Some(&root)).unwrap();
+        assert_eq!(read_synced["synced"], true);
+        assert_eq!(read_synced["lines"][0]["ms"], 2500);
+        assert_eq!(read_synced["lines"][0]["text"], "Synced Vorbis");
+
+        let cleared = update_track_media(
+            &json!({ "paths": [path], "lyrics": { "clear": true } }),
+            Some(&root),
+            &data,
+        )
+        .unwrap();
+        assert_eq!(cleared["results"][0]["ok"], true, "{cleared}");
+        let read_cleared = track_lyrics(path, Some(&root)).unwrap();
+        assert_eq!(read_cleared["synced"], false);
+        assert!(
+            read_cleared["plain"].is_null(),
+            "stale SYNCEDLYRICS remained: {read_cleared}"
+        );
+
         let _ = std::fs::remove_dir_all(&root);
     }
 }
