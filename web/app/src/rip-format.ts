@@ -37,6 +37,18 @@ export type LengthFit = { compared: number; total: number; within: number; worst
 export type LookupCandidate = { album: Candidate; sources: string[]; length_fit?: LengthFit | null };
 
 /** Every track that has a length agrees, and nearly all do: the same album for practical purposes (as the sidecar judges it). */
+/** For "you already have this album": names compared without case, punctuation or a leading "The". */
+function sameName(a: string | null | undefined, b: string | null | undefined): boolean {
+  const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/^the\s+/, "").replace(/[^\p{L}\p{N}]+/gu, "");
+  const x = norm(a);
+  return x !== "" && x === norm(b);
+}
+
+/** How many songs in the library belong to this album (same album name, by the same album artist or artist). */
+export function songsInLibrary(tracks: readonly { album?: string | null; album_artist?: string | null; artist?: string | null }[], albumArtist: string, album: string): number {
+  return tracks.filter((t) => sameName(t.album, album) && (sameName(t.album_artist, albumArtist) || sameName(t.artist, albumArtist))).length;
+}
+
 export function lengthFitStrong(fit: LengthFit | null | undefined): boolean {
   return !!fit && fit.compared >= 4 && fit.within === fit.compared && fit.compared * 10 >= fit.total * 9;
 }

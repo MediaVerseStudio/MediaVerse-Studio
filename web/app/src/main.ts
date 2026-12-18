@@ -554,7 +554,7 @@ pinStore.onChange(() => renderPages());
 void pinStore.reload().catch(() => {});
 const driveSetup = initDriveSetup(drivesPage);
 const ripPageElement = document.querySelector<HTMLElement>("#rip-page")!;
-const ripPage = initRipPage(ripPageElement);
+const ripPage = initRipPage(ripPageElement, { libraryTracks: () => tracks });
 const settingsPage = document.querySelector<HTMLElement>("#settings-page")!;
 settingsPage.addEventListener("listen-seconds-changed", () => void refreshListenSeconds());
 const settingsView = initSettingsPage(settingsPage);

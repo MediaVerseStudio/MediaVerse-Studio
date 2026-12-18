@@ -31,12 +31,16 @@ import {
   summarizeResult,
   describeLengthFit,
   lengthFitStrong,
+  songsInLibrary,
   busyRetryDelay,
 } from "./rip-format";
 
 type JobFinished<T> = { job_id: string; ok: true; result: T } | { job_id: string; ok: false; error: { code: string; message: string } };
 
-export function initRipPage(root: HTMLElement): { refresh: () => Promise<void> } {
+export function initRipPage(
+  root: HTMLElement,
+  options: { libraryTracks?: () => readonly { album?: string | null; album_artist?: string | null; artist?: string | null }[] } = {},
+): { refresh: () => Promise<void> } {
   const q = <T extends HTMLElement>(selector: string): T => root.querySelector<T>(selector)!;
   const statusLine = q("#rip-status");
   const driveSelect = q<HTMLSelectElement>("#rip-drive");
@@ -183,9 +187,14 @@ export function initRipPage(root: HTMLElement): { refresh: () => Promise<void> }
       driveNote.textContent = "This drive has not been checked yet. Run its check under Drive setup, just above, before ripping.";
       document.querySelector<HTMLDetailsElement>("#drive-setup-details")?.setAttribute("open", "");
     } else {
-      driveNote.textContent = "Put the audio CD in this drive.";
+      driveNote.textContent = readyNote();
     }
     updateControls();
+  }
+
+  /** The hint under a checked drive: what to do, or what is in it. */
+  function readyNote(): string {
+    return discTracks ? `Audio CD in the drive (${discTracks} tracks).` : "Put the audio CD in this drive.";
   }
 
   function renderCandidates(): void {
@@ -196,7 +205,15 @@ export function initRipPage(root: HTMLElement): { refresh: () => Promise<void> }
     if (lookup.candidates.length === 0) {
       candidateBox.append(el("p", "empty-note", lookup.searched ? "Nothing with this disc's number of tracks was found for that name. Try other spellings, or enter the details by hand below." : "No album was found for this disc. Search by name below (the album may be listed, just not this exact pressing), or enter the details by hand."));
     } else if (!lookup.searched && lookup.candidates.every((c) => c.album.quality !== "exact")) {
-      candidateBox.append(el("p", "result-warning", "None of these is this exact disc. They only have a similar track layout and may be different albums. Compare with your case, or search by name below."));
+      candidateBox.append(
+        el(
+          "p",
+          "result-warning",
+          lookup.candidates.some((c) => lengthFitStrong(c.length_fit))
+            ? "This exact disc is not listed online, so these were found by their track layout. The track lengths under each one show how well it fits your disc; compare the cover with your case."
+            : "None of these is this exact disc. They only have a similar track layout and may be different albums. Compare with your case, or search by name below.",
+        ),
+      );
     }
     if (lookup.candidates.length === 0 && !lookup.sources_tried.includes("discogs")) {
       candidateBox.append(el("p", "field-hint", "Small or new releases are often on Discogs rather than MusicBrainz. You can switch Discogs on in Settings with your own free Discogs access token, and the name search will use it too."));
@@ -227,8 +244,10 @@ export function initRipPage(root: HTMLElement): { refresh: () => Promise<void> }
       const year = info.year ? ` (${info.year})` : "";
       text.append(el("strong", undefined, `${info.album_artist}: ${info.album}${year}`));
       for (const line of releaseLines(info)) text.append(el("span", "field-hint", line));
-      const facts = [`${info.tracks.length} tracks`, info.quality === "exact" ? "this exact disc is listed" : (lookup?.searched ? "found by name; this disc is not listed for it" : "similar track layout only, may be a different album; this disc is not listed"), info.genre ?? "", candidate.sources.map((s) => (s === "discogs" ? "Data provided by Discogs (discogs.com)" : s === "itunes" ? "from the iTunes catalogue (Apple)" : s === "deezer" ? "from the Deezer catalogue" : s.startsWith("ctdb:") ? `CUETools Database (${s.slice(5)})` : s)).join(", ")].filter(Boolean).join(" · ");
+      const facts = [`${info.tracks.length} tracks`, info.quality === "exact" ? "this exact disc is listed" : (lookup?.searched ? "found by name; this disc is not listed for it" : lengthFitStrong(candidate.length_fit) ? "found by track layout; this disc is not listed" : "similar track layout only, may be a different album; this disc is not listed"), info.genre ?? "", candidate.sources.map((s) => (s === "discogs" ? "Data provided by Discogs (discogs.com)" : s === "itunes" ? "from the iTunes catalogue (Apple)" : s === "deezer" ? "from the Deezer catalogue" : s.startsWith("ctdb:") ? `CUETools Database (${s.slice(5)})` : s)).join(", ")].filter(Boolean).join(" · ");
       text.append(el("span", "field-hint", facts));
+      const owned = options.libraryTracks ? songsInLibrary(options.libraryTracks(), info.album_artist, info.album) : 0;
+      if (owned > 0) text.append(el("span", "rip-owned", `Already in your library (${owned} song${owned === 1 ? "" : "s"}). Files already there are left as they are; ripping adds only what is missing.`));
       const lengths = describeLengthFit(candidate.length_fit);
       if (lengths) text.append(el("span", lengths.kind === "warn" ? "result-warning" : "field-hint", lengths.text));
       label.append(input, cover, text);
@@ -525,6 +544,7 @@ export function initRipPage(root: HTMLElement): { refresh: () => Promise<void> }
       const found = await invoke<{ present: boolean; id: string | null; tracks?: number }>("disc_probe", { device: driveSelect.value });
       if (busy !== null) return;
       discTracks = found.present && found.tracks ? found.tracks : null;
+      if (driveNote.textContent === "Put the audio CD in this drive." || driveNote.textContent?.startsWith("Audio CD in the drive")) driveNote.textContent = readyNote();
       updateControls();
       const id = found.present ? (found.id ?? "data-disc") : null;
       if (id === lastDisc) return;

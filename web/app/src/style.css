@@ -558,6 +558,7 @@ label.check input {
 .rip-step select, .rip-step input:not([type="checkbox"]):not([type="radio"]) { min-width: 18rem; max-width: 100%; }
 .rip-candidates { margin: 0.6rem 0; }
 .rip-auto { font-size: 0.85em; opacity: 0.8; }
+.rip-owned { display: block; font-weight: 600; color: var(--accent, inherit); }
 /* Every track of the disc is visible at once: no inner scrolling, the list flows into as many columns as fit (D103). */
 .rip-tracks { margin-top: 0.8rem; }
 .rip-tracks .rip-track { break-inside: avoid; padding: 1px 0; }
