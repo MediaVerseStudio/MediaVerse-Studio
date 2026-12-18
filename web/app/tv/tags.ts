@@ -158,7 +158,7 @@ function parseId3(bytes: Uint8Array): FileTags {
       const field = ID3_FIELDS[id];
       if (field) setField(tags, field, id3Text(frame));
       else if ((id === "APIC" || id === "PIC") && !tags.picture) tags.picture = id3Picture(frame, version === 2);
-      else if ((id === "USLT" || id === "ULT") && !tags.lyrics) setField(tags, "lyrics", id3Lyrics(frame));
+      else if (id === "USLT" || id === "ULT") setField(tags, "lyrics", id3Lyrics(frame));
     }
     at = start + size;
   }
@@ -207,6 +207,7 @@ const VORBIS_FIELDS: Record<string, keyof FileTags> = {
   LYRICS: "lyrics",
   SYNCEDLYRICS: "lyrics",
   UNSYNCEDLYRICS: "lyrics",
+  "UNSYNCED LYRICS": "lyrics",
 };
 
 function parseFlacPicture(block: Uint8Array): FileTags["picture"] {

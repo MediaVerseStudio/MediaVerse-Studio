@@ -304,6 +304,8 @@ img.no-art { visibility: hidden; }
   .np-lyrics p { font-size: 21px; margin-bottom: 10px; }
   .np-lyrics.is-plain { padding: 4% 0; }
   .np-lyrics.is-plain p { font-size: 16px; }
+  .np-info { gap: 2px; }
+  .np-info .icon-only { width: 40px; height: 40px; }
   .np-info p { font-size: 14px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
   .np-info h1 { font-size: 20px; -webkit-line-clamp: 1; }
   .np-controls .icon-only { width: 48px; height: 48px; }

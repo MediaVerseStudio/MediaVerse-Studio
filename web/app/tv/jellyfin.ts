@@ -6,7 +6,7 @@
 // remote: the TV shows a 6-digit code, the owner enters it in Jellyfin (profile > Quick Connect) on a phone or
 // computer, and the TV is given a token of its own, which can be revoked in Jellyfin's Dashboard > Devices.
 
-import type { LyricLine, TrackLyrics } from "../src/lyrics-format.ts";
+import { type LyricLine, type TrackLyrics, stripEnhancedWordTimings } from "../src/lyrics-format.ts";
 import type { ServerTrack } from "./library.ts";
 
 export const JELLYFIN_PORT = 8096;
@@ -164,13 +164,23 @@ export function jellyfinCoverUrl(session: JellyfinSession, track: ServerTrack, s
 /** Jellyfin lyrics (synced lines start in ticks of 100 ns) in the app's own form. */
 export function lyricsFromJellyfin(reply: { Lyrics?: Array<{ Text?: string; Start?: number }> } | null): TrackLyrics {
   const raw = reply?.Lyrics ?? [];
-  const synced = raw.length > 0 && raw.every((line) => typeof line.Start === "number");
+  const synced = raw.length > 0 && raw.some((line) => typeof line.Start === "number");
   if (synced) {
-    const lines: LyricLine[] = raw.map((line) => ({ ms: Math.round((line.Start ?? 0) / 10_000), text: line.Text ?? "" }));
-    return { plain: null, synced: true, lines, source: "tag" };
+    const lines: LyricLine[] = [];
+    let lastMs = 0;
+    for (const line of raw) {
+      const text = stripEnhancedWordTimings(line.Text ?? "");
+      if (typeof line.Start === "number") {
+        lastMs = Math.max(0, Math.round(line.Start / 10_000));
+        lines.push({ ms: lastMs, text });
+      } else if (!text && lines.length > 0) {
+        lines.push({ ms: lastMs, text: "" });
+      }
+    }
+    return { plain: null, synced: true, lines, source: "server" };
   }
-  const plain = raw.map((line) => line.Text ?? "").join("\n").trim();
-  return { plain: plain || null, synced: false, lines: [], source: plain ? "tag" : null };
+  const plain = raw.map((line) => stripEnhancedWordTimings(line.Text ?? "")).join("\n").trim();
+  return { plain: plain || null, synced: false, lines: [], source: plain ? "server" : null };
 }
 
 export async function fetchJellyfinLyrics(session: JellyfinSession, id: string): Promise<TrackLyrics> {

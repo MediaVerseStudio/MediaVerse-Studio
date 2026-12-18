@@ -422,8 +422,8 @@ body[data-screen="playing"] #backdrop { visibility: hidden; }
 .np-lyrics.is-synced p { transition: color 300ms, transform 300ms, opacity 500ms ease; }
 .np-lyrics p.is-out { opacity: 0; }
 .has-lyrics .np-lyrics-inner { padding: 12px 0; }
-.has-lyrics .np-lyrics p { font-size: 40px; line-height: 54px; max-width: 1640px; margin: 0 auto; padding: 0 24px; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9); }
-.has-lyrics .np-lyrics.is-synced p.is-now { transform: scale(1.08); }
+.has-lyrics .np-lyrics p { font-size: 40px; line-height: 54px; max-width: 1640px; margin: 0 auto; padding: 0 56px; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9); }
+.has-lyrics .np-lyrics.is-synced p.is-now { transform: scale(1.08); font-weight: 600; }
 
 /* Settings > Highlight colour (D75): 20 swatches in two rows of ten; the focused one grows, the chosen one is ringed. */
 .accent-choice { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px 24px; }

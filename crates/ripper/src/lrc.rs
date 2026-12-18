@@ -35,28 +35,48 @@ fn timestamp(text: &str) -> Option<u32> {
     Some((minutes * 60 + seconds) * 1000 + milliseconds)
 }
 
-/// Strips enhanced-LRC word timings (`<00:12.34>`) from a line of words.
+/// Strips enhanced-LRC word timings (`<00:12.34>`) while leaving ordinary `<...>` text (e.g. `<spoken>`, `<3>`) intact.
 fn strip_word_timings(text: &str) -> String {
-    let mut out = String::new();
-    let mut inside = false;
-    for c in text.chars() {
-        match c {
-            '<' if text.contains('>') => inside = true,
-            '>' if inside => inside = false,
-            _ if !inside => out.push(c),
-            _ => {}
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('<') {
+        out.push_str(&rest[..open]);
+        let after_open = &rest[open + 1..];
+        if let Some(close) = after_open.find('>')
+            && timestamp(&after_open[..close]).is_some()
+        {
+            rest = &after_open[close + 1..];
+            continue;
         }
+        out.push('<');
+        rest = after_open;
     }
+    out.push_str(rest);
     out
 }
 
 pub fn parse(text: &str) -> Lyrics {
-    let normalised = text.replace("\r\n", "\n").replace('\r', "\n");
+    let normalised = text
+        .strip_prefix('\u{feff}')
+        .unwrap_or(text)
+        .replace("\r\n", "\n")
+        .replace('\r', "\n");
+    // Pre-scan for [offset:+/-ms] (case-insensitive) anywhere in the file so it applies to every timed line.
+    let mut offset: i64 = 0;
+    for raw in normalised.lines() {
+        let trimmed = raw.trim();
+        if let Some(inner) = trimmed.strip_prefix('[').and_then(|s| s.strip_suffix(']'))
+            && inner.len() > 7
+            && inner[..7].eq_ignore_ascii_case("offset:")
+            && let Ok(val) = inner[7..].trim().parse::<i64>()
+        {
+            offset = val;
+        }
+    }
     // Every time-stamped line and every verse break, a break carrying the time of the line above it so that sorting keeps it there.
     let mut ordered: Vec<SyncedLine> = Vec::new();
     let mut above = 0u32;
     let mut plain: Vec<String> = Vec::new();
-    let mut offset: i64 = 0;
     let mut any_timestamp = false;
 
     for raw in normalised.lines() {
@@ -68,8 +88,7 @@ pub fn parse(text: &str) -> Lyrics {
             };
             if let Some(ms) = timestamp(inside) {
                 stamps.push(ms);
-            } else if let Some(value) = inside.strip_prefix("offset:") {
-                offset = value.trim().parse().unwrap_or(0);
+            } else if inside.len() > 7 && inside[..7].eq_ignore_ascii_case("offset:") {
                 stamps.clear();
                 rest = "";
                 break;
@@ -87,7 +106,7 @@ pub fn parse(text: &str) -> Lyrics {
             } else {
                 break;
             }
-            rest = after;
+            rest = after.trim_start();
         }
         if stamps.is_empty() {
             let words = strip_word_timings(rest).trim().to_owned();

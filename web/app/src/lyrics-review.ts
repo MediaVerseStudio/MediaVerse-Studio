@@ -199,7 +199,10 @@ export function initLyricsReview(deps: LyricsReviewDeps): {
     // The editor works like a word processor (D169): select, copy, cut and paste lines between others, Enter, Backspace, Ctrl+Z, spell checking, and a time with a "now" button on every line.
     const te = createTimingEditor({
       nowMs,
-      playFrom: (ms) => deps.play(song, Math.max(0, ms / 1000 - 2)),
+      playFrom: (ms) => {
+        deps.play(song, Math.max(0, ms / 1000 - 2));
+        applyRate();
+      },
       changed: (next) => {
         lines = next;
         drawStatus();
@@ -374,10 +377,16 @@ export function initLyricsReview(deps: LyricsReviewDeps): {
     }
 
     function tap(): void {
-      const ms = nowMs();
       const index = nextUntimed(lines);
-      if (ms === null || index < 0) return;
-      retime(stamp(lines, index, ms));
+      if (index < 0) return;
+      const ms = nowMs();
+      if (ms === null) {
+        toggle();
+        message.textContent = "Playing — press Tap (or the T key) as each line starts.";
+        return;
+      }
+      // Subtract a small human reaction offset so tapped lines highlight right on the beat instead of slightly late.
+      retime(stamp(lines, index, Math.max(0, ms - 150)));
     }
 
     async function save(): Promise<void> {
@@ -536,7 +545,8 @@ export function initLyricsReview(deps: LyricsReviewDeps): {
         searched.textContent = `${lead}${why} ${byHand ? await searchWeb() : "Press Search the web, or type or paste the words into the box."}`;
       };
       try {
-        const found = await runJob<LyricsLookup>("lookup_lyrics", { path: item.path, title: item.title ?? "", artist: item.artist ?? "", album: item.album, follow_works: true });
+        const lenSec = songLength();
+        const found = await runJob<LyricsLookup>("lookup_lyrics", { path: item.path, title: item.title ?? "", artist: item.artist ?? "", album: item.album, ...(lenSec > 0 ? { length_ms: Math.round(lenSec * 1000) } : {}), follow_works: true });
         stop();
         // The window was closed while LRCLIB was thinking: nothing to add to, and no browser to open.
         if (closed()) return;
@@ -682,6 +692,7 @@ export function initLyricsReview(deps: LyricsReviewDeps): {
         button("All earlier", (e) => retime(shiftAll(lines, -(e.shiftKey ? 1000 : SHIFT_MS))), "secondary", "Every line half a second earlier (Shift: a second)"),
         button("All later", (e) => retime(shiftAll(lines, e.shiftKey ? 1000 : SHIFT_MS)), "secondary", "Every line half a second later (Shift: a second)"),
         button("Clear times", () => {
+          if (timedCount(lines).timed > 0 && !window.confirm("Clear all line timestamps? You can undo with Ctrl+Z.")) return;
           beforeAi = null;
           undoAi.hidden = true;
           retime(clearTimes(lines));

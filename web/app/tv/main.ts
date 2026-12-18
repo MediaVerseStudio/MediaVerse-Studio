@@ -2527,8 +2527,15 @@ let queue: ServerTrack[] = [];
 let order: number[] = [];
 let position = -1;
 let shuffle = false;
+const LYRICS_STORE_KEY = "mediaverse.tv.lyrics";
 let lyrics: TrackLyrics | null = null;
-let showLyrics = true;
+let showLyrics = (() => {
+  try {
+    return localStorage.getItem(LYRICS_STORE_KEY) !== "0";
+  } catch {
+    return true;
+  }
+})();
 /** The playing song's lyrics have been asked for and not yet answered. */
 let lyricsPending = false;
 
@@ -2625,6 +2632,9 @@ function startRestored(): void {
 setInterval(() => {
   if (!audio.paused) rememberPosition();
 }, 5000);
+setInterval(() => {
+  if (screen === "playing" && showLyrics && !audio.paused && lyrics?.synced) followLyrics();
+}, 100);
 window.addEventListener("pagehide", rememberPosition);
 
 function play(list: ServerTrack[], start: number, shuffled = false): void {
@@ -3644,6 +3654,7 @@ for (const button of document.querySelectorAll<HTMLElement>("#np-controls [data-
     else if (action === "flag") openFlagPanel();
     else if (action === "lyrics") {
       showLyrics = !showLyrics;
+      try { localStorage.setItem(LYRICS_STORE_KEY, showLyrics ? "1" : "0"); } catch { /* only a convenience */ }
       renderLyrics();
     }
   });

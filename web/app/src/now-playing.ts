@@ -137,6 +137,15 @@ export function initNowPlaying(
     }
     hasLyrics = true;
     lyricsNote.textContent = `${sourceLabel(found.source)}${found.synced ? " (time-stamped: follows the song)" : " (plain: no timing)"}`;
+    if (track && /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(track.source_uri)) {
+      const edit = el("button", "secondary np-edit-lyrics", found.synced ? "Edit timing…" : "Sync lyrics…");
+      edit.type = "button";
+      edit.style.marginLeft = "12px";
+      edit.style.padding = "2px 10px";
+      edit.style.fontSize = "0.85em";
+      edit.addEventListener("click", () => findLyrics(track));
+      lyricsNote.append(edit);
+    }
     // Time-stamped lyrics are moved by a transform so the current line sits in the middle (as on the TV); plain lyrics have
     // no timing to follow, so they are an ordinary list that the person scrolls.
     lyricsView.classList.toggle("is-plain", !(found.synced && found.lines.length > 0));
@@ -153,6 +162,7 @@ export function initNowPlaying(
     }
     measureRows();
     applyMode();
+    follow(Math.round(player.signal.currentTime * 1000));
   }
 
   let rowMetrics: Array<{ el: HTMLElement; top: number; height: number }> = [];
@@ -195,7 +205,7 @@ export function initNowPlaying(
     rowMetrics = [];
     if (!root.hidden) {
       measureRows();
-      place(highlighted, false);
+      place(Math.max(0, highlighted), false);
       fitWall(root.getBoundingClientRect().width);
     }
   });
@@ -354,6 +364,7 @@ export function initNowPlaying(
       fitWall(root.getBoundingClientRect().width);
       if (root.classList.contains("lyrics-mode")) {
         measureRows();
+        follow(Math.round(player.signal.currentTime * 1000));
         place(Math.max(0, highlighted), false);
       }
       void buildWall();

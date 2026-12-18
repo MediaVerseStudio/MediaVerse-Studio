@@ -13,9 +13,14 @@ test("Jellyfin songs become tracks grouped by album", () => {
 test("Jellyfin lyrics: synced lines in ticks, or plain text", () => {
   const synced = lyricsFromJellyfin({ Lyrics: [{ Text: "One", Start: 12_340_000 }, { Text: "Two", Start: 25_000_000 }] });
   assert.equal(synced.synced, true);
+  assert.equal(synced.source, "server");
   assert.deepEqual(synced.lines, [{ ms: 1234, text: "One" }, { ms: 2500, text: "Two" }]);
+  // A blank untimed verse separator must not downgrade synced Jellyfin lyrics to plain.
+  const withGap = lyricsFromJellyfin({ Lyrics: [{ Text: "<00:01.00>First", Start: 10_000_000 }, { Text: "" }, { Text: "Second", Start: 30_000_000 }] });
+  assert.equal(withGap.synced, true);
+  assert.deepEqual(withGap.lines, [{ ms: 1000, text: "First" }, { ms: 1000, text: "" }, { ms: 3000, text: "Second" }]);
   const plain = lyricsFromJellyfin({ Lyrics: [{ Text: "Line a" }, { Text: "Line b" }] });
-  assert.deepEqual([plain.synced, plain.plain], [false, "Line a\nLine b"]);
+  assert.deepEqual([plain.synced, plain.plain, plain.source], [false, "Line a\nLine b", "server"]);
   assert.deepEqual(lyricsFromJellyfin(null), { plain: null, synced: false, lines: [], source: null });
 });
 

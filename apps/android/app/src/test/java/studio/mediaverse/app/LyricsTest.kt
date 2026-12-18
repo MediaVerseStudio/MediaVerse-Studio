@@ -65,8 +65,9 @@ class LyricsTest {
 
     @Test
     fun parsesLrcStampsOffsetsAndRepeats() {
-        val lines = Lyrics.parseLrc("[ar:Someone]\n[offset:+500]\n[00:12.50]First\n[01:00.00][02:00.5]Chorus\n[00:30]Second")
-        assertEquals(listOf(13_000L, 30_500L, 60_500L, 121_000L), lines.map { it.ms })
+        // Per the LRC specification (and desktop/web), positive [offset:+500] shifts lyrics earlier by 500 ms.
+        val lines = Lyrics.parseLrc("\uFEFF[ar:Someone]\n[offset:+500]\n[00:12.50]First\n[01:00.00] [02:00.5]Chorus\n[00:30]Second")
+        assertEquals(listOf(12_000L, 29_500L, 59_500L, 120_000L), lines.map { it.ms })
         assertEquals(listOf("First", "Second", "Chorus", "Chorus"), lines.map { it.text })
     }
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { currentLine, shownLines, plainLines, sortedLines, sourceLabel } from "./lyrics-format.ts";
+import { currentLine, parseLrc, plainLines, shownLines, sortedLines, sourceLabel, stripEnhancedWordTimings } from "./lyrics-format.ts";
 
 const lines = [
   { ms: 1000, text: "one" },
@@ -36,4 +36,15 @@ test("players show only the lines of words, with the verse breaks as space befor
   assert.deepEqual([1500, 5000, 30_000].map((ms) => shown[currentLine(shown, ms)]!.text), ["one", "one", "\u266a"], "a blank line is never the current one");
   assert.deepEqual(shownLines([{ ms: 1000, text: "one" }, { ms: 9000, text: "two" }], "[Verse]\nOne!\n\nTwo").map((l) => l.gap), [false, true], "breaks from the plain words");
   assert.deepEqual(shownLines(shown), shown, "doing it twice changes nothing");
+});
+
+test("parseLrc strips BOM, honours [offset:+/-ms], and strips enhanced word timings without losing literal angle brackets", () => {
+  const raw = "\uFEFF[00:05.00] <00:05.10>Hello <00:05.50><spoken> <3>\n[00:10.00] Second line\n[offset:+500]\n";
+  const parsed = parseLrc(raw);
+  assert.equal(parsed.synced, true);
+  assert.deepEqual(parsed.lines.map((l) => [l.ms, l.text]), [
+    [4500, "Hello <spoken> <3>"],
+    [9500, "Second line"],
+  ]);
+  assert.equal(stripEnhancedWordTimings("a <00:01.20> b <spoken>"), "a b <spoken>");
 });

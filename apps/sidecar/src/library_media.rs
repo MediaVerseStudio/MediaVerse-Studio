@@ -1026,6 +1026,7 @@ fn read_lofty_lyrics(file: &Path) -> Option<(Vec<id3::SyncedLine>, String)> {
 
 pub fn track_lyrics(requested: &str, library_root: Option<&Path>) -> Result<Value, String> {
     let file = resolve_in_library(requested, library_root)?;
+    let mut plain_only_tag: Option<String> = None;
     if file
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("mp3"))
@@ -1042,7 +1043,7 @@ pub fn track_lyrics(requested: &str, library_root: Option<&Path>) -> Result<Valu
                     .find(|f| f.id == "SYLT")
                     .and_then(|f| id3::frame_synced(f).ok())
                     .unwrap_or_default();
-                if plain.is_some() || !lines.is_empty() {
+                if !lines.is_empty() {
                     let plain_text = plain.or_else(|| {
                         Some(
                             lines
@@ -1053,18 +1054,22 @@ pub fn track_lyrics(requested: &str, library_root: Option<&Path>) -> Result<Valu
                         )
                     });
                     return Ok(
-                        json!({ "plain": plain_text, "synced": !lines.is_empty(), "lines": lines_json(&lines), "source": "tag" }),
+                        json!({ "plain": plain_text, "synced": true, "lines": lines_json(&lines), "source": "tag" }),
                     );
                 }
+                plain_only_tag = plain;
             }
         }
     } else if let Some((lines, plain)) = read_lofty_lyrics(&file) {
-        return Ok(json!({
-            "plain": plain,
-            "synced": !lines.is_empty(),
-            "lines": lines_json(&lines),
-            "source": "tag"
-        }));
+        if !lines.is_empty() {
+            return Ok(json!({
+                "plain": plain,
+                "synced": true,
+                "lines": lines_json(&lines),
+                "source": "tag"
+            }));
+        }
+        plain_only_tag = Some(plain);
     }
     let beside = file.with_extension("lrc");
     if let Ok(meta) = std::fs::metadata(&beside) {
@@ -1073,13 +1078,23 @@ pub fn track_lyrics(requested: &str, library_root: Option<&Path>) -> Result<Valu
                 std::fs::read(&beside).map(|b| String::from_utf8_lossy(&b).into_owned())
             {
                 let parsed = lrc::parse(&text);
-                if !parsed.plain.trim().is_empty() {
+                // Prefer a timed .lrc sidecar over plain-only tags; otherwise fall back to plain .lrc when tag had none.
+                if !parsed.synced.is_empty() {
+                    let plain_text = plain_only_tag.unwrap_or(parsed.plain);
                     return Ok(
-                        json!({ "plain": parsed.plain, "synced": !parsed.synced.is_empty(), "lines": lines_json(&parsed.synced), "source": "lrc_file" }),
+                        json!({ "plain": plain_text, "synced": true, "lines": lines_json(&parsed.synced), "source": "lrc_file" }),
+                    );
+                }
+                if plain_only_tag.is_none() && !parsed.plain.trim().is_empty() {
+                    return Ok(
+                        json!({ "plain": parsed.plain, "synced": false, "lines": [], "source": "lrc_file" }),
                     );
                 }
             }
         }
+    }
+    if let Some(plain_text) = plain_only_tag {
+        return Ok(json!({ "plain": plain_text, "synced": false, "lines": [], "source": "tag" }));
     }
     Ok(json!({ "plain": null, "synced": false, "lines": [], "source": null }))
 }

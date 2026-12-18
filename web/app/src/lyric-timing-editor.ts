@@ -5,7 +5,7 @@
 
 import { el } from "./dom";
 import { type Edit, History, type Pos, deleteRange, insertText, joinWithNext, joinWithPrevious, ordered, sameWords, splitLine, textBetween } from "./lyrics-edit";
-import { type SyncLine, stampText } from "./lyrics-sync";
+import { type SyncLine, linesOf, stampText } from "./lyrics-sync";
 
 export type TimingEditorOptions = {
   /** Where the song is now, in ms, or null when this song is not playing. */
@@ -257,6 +257,23 @@ export function createTimingEditor(options: TimingEditorOptions): TimingEditor {
     if (!text || !sel) return;
     const [from, to] = ordered(sel.anchor, sel.focus);
     const removed = deleteRange(lines, from, to);
+    // Pasting `.lrc` text with `[mm:ss.xx]` stamps imports the parsed timed lines instead of literal brackets.
+    if (/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/.test(text)) {
+      const parsed = linesOf(text, null);
+      if (parsed.some((l) => l.ms !== null)) {
+        const before = removed.lines.slice(0, removed.caret.row);
+        const cur = removed.lines[removed.caret.row] ?? { text: "", ms: null };
+        const head = cur.text.slice(0, removed.caret.col);
+        const tail = cur.text.slice(removed.caret.col);
+        const after = removed.lines.slice(removed.caret.row + 1);
+        const headRows = head.trim() ? [{ text: head.trimEnd(), ms: cur.ms, mine: cur.mine }] : [];
+        const tailRows = tail.trim() ? [{ text: tail.trimStart(), ms: null }] : [];
+        const next = [...before, ...headRows, ...parsed, ...tailRows, ...after];
+        const endRow = Math.min(next.length - 1, before.length + headRows.length + parsed.length - 1);
+        apply({ lines: next, caret: { row: endRow, col: next[endRow]?.text.length ?? 0 } });
+        return;
+      }
+    }
     apply(insertText(removed.lines, removed.caret, text));
   });
 
@@ -309,6 +326,7 @@ export function createTimingEditor(options: TimingEditorOptions): TimingEditor {
       render();
     },
     setTimes(next) {
+      history.record(snapshot());
       if (!sameWords(lines, next)) {
         lines = next;
         render();

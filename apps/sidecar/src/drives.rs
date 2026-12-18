@@ -544,15 +544,22 @@ impl Drives {
                     .map(|ms| ms / 1000.0)
                     .filter(|s| (1.0..=3600.0).contains(s));
                 Ok(self.start_job(move |this, _id| {
-                    // Without it, the length of an MP3 this program made. Read here, in the job, not on the thread
-                    // that answers every other command (a song is several megabytes); not read at all when the
-                    // library already gave the length.
-                    let seconds = known_seconds.or_else(|| {
-                        std::fs::read(&file)
-                            .ok()
-                            .and_then(|bytes| mediaverse_ripper::mp3::inspect(&bytes).ok())
-                            .map(|info| info.playable_samples as f64 / 44_100.0)
-                    });
+                    // Without a library length, read exact duration via lofty (handles FLAC, M4A, Opus, Ogg, WAV,
+                    // and 48 kHz MP3s accurately), falling back to mp3::inspect only if needed.
+                    let seconds = known_seconds
+                        .or_else(|| {
+                            use lofty::prelude::AudioFile;
+                            lofty::read_from_path(&file)
+                                .ok()
+                                .map(|tagged| tagged.properties().duration().as_secs_f64())
+                                .filter(|s| (1.0..=3600.0).contains(s))
+                        })
+                        .or_else(|| {
+                            std::fs::read(&file)
+                                .ok()
+                                .and_then(|bytes| mediaverse_ripper::mp3::inspect(&bytes).ok())
+                                .map(|info| info.playable_samples as f64 / 44_100.0)
+                        });
                     let contact = this.metadata.current().identity.contact.trim().to_owned();
                     let agent = mediaverse_disc_metadata::musicbrainz::user_agent(
                         "MediaVerseStudio",

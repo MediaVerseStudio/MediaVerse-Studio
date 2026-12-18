@@ -5,7 +5,7 @@
 /** `mine`: the person timed this line by hand (a tap, now, a nudge). The Lyric AI keeps such a line where it is and times the others around it (D172). */
 export type SyncLine = { text: string; ms: number | null; mine?: boolean };
 
-import { versesBefore } from "./lyrics-format.ts";
+import { parseLrcOffset, stripEnhancedWordTimings, versesBefore } from "./lyrics-format.ts";
 
 const STAMP = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
 
@@ -14,19 +14,22 @@ const STAMP = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
  * wherever it came from: a stamped or empty line of the time-stamped text, or a break in the plain words.
  */
 export function linesOf(synced: string | null, plain: string | null): SyncLine[] {
-  if (synced && synced.trim()) {
+  const cleanSynced = synced ? synced.replace(/^\uFEFF/, "") : null;
+  const cleanPlain = plain ? plain.replace(/^\uFEFF/, "") : null;
+  if (cleanSynced && cleanSynced.trim()) {
+    const offset = parseLrcOffset(cleanSynced);
     const found: { text: string; ms: number }[] = [];
     let above = 0; // an empty line without a stamp stays after the line above it
-    for (const raw of synced.replace(/\r\n?/g, "\n").split("\n")) {
+    for (const raw of cleanSynced.replace(/\r\n?/g, "\n").split("\n")) {
       const stamps = [...raw.matchAll(STAMP)];
       if (stamps.length === 0) {
         if (raw.trim() === "" && found.length > 0) found.push({ text: "", ms: above });
         continue; // [ar:…] and similar header tags, or stray text
       }
-      const text = raw.replace(STAMP, "").trim();
+      const text = stripEnhancedWordTimings(raw.replace(STAMP, ""));
       stamps.forEach((stamp, n) => {
         const fraction = stamp[3] ?? "0";
-        const ms = Number(stamp[1]) * 60_000 + Number(stamp[2]) * 1000 + Math.round(Number(`0.${fraction}`) * 1000);
+        const ms = Math.max(0, Number(stamp[1]) * 60_000 + Number(stamp[2]) * 1000 + Math.round(Number(`0.${fraction}`) * 1000) - offset);
         if (n === 0) above = ms;
         found.push({ text, ms });
       });
@@ -41,11 +44,11 @@ export function linesOf(synced: string | null, plain: string | null): SyncLine[]
       }
     }
     if (timed.length > 0) {
-      const breaks = versesBefore(timed.map((t) => t.line.text), plain);
+      const breaks = versesBefore(timed.map((t) => t.line.text), cleanPlain);
       return timed.flatMap(({ line, gap }, i) => (i > 0 && (gap || breaks[i]) ? [{ text: "", ms: null }, line] : [line]));
     }
   }
-  const words = (plain ?? "").replace(/\r\n?/g, "\n").split("\n").map((t) => t.trim());
+  const words = (cleanPlain ?? "").replace(/\r\n?/g, "\n").split("\n").map((t) => t.trim());
   while (words.length && words[0] === "") words.shift();
   while (words.length && words[words.length - 1] === "") words.pop();
   return words.map((text) => ({ text, ms: null }));

@@ -48,6 +48,12 @@ object Lyrics {
 
     private const val MAX_TAG = 64 * 1024 * 1024
     private const val MAX_LYRIC_FRAME = 2 * 1024 * 1024
+    private const val ONLINE_CACHE_MAX = 200
+
+    private data class OnlineCacheEntry(val found: Found?)
+    private val onlineCache = object : LinkedHashMap<String, OnlineCacheEntry>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, OnlineCacheEntry>): Boolean = size > ONLINE_CACHE_MAX
+    }
 
     /** Lyrics from embedded tags or a sidecar `.lrc` file next to the song, preferring synced over plain. */
     fun read(context: Context, track: Track): Found? {
@@ -60,42 +66,55 @@ object Lyrics {
     fun fetchOnline(track: Track): Found? {
         val artist = track.artist?.takeIf { it.isNotBlank() } ?: return null
         val title = track.title.takeIf { it.isNotBlank() } ?: return null
-        return runCatching {
-            val enc = { s: String -> URLEncoder.encode(s, "UTF-8") }
-            val query = StringBuilder("https://lrclib.net/api/get?")
-                .append("artist_name=").append(enc(artist))
-                .append("&track_name=").append(enc(title))
-            track.album?.takeIf { it.isNotBlank() }?.let { query.append("&album_name=").append(enc(it)) }
-            if (track.durationMs > 0) query.append("&duration=").append((track.durationMs / 1000L).coerceAtLeast(1))
-            val conn = (URL(query.toString()).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 5_000
-                readTimeout = 5_000
-                setRequestProperty("User-Agent", "MediaVerseStudio/0.9.4 (https://mediaverse.studio)")
-            }
-            try {
-                if (conn.responseCode != 200) return null
-                val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                    val out = StringBuilder()
-                    val buf = CharArray(8192)
-                    while (out.length < 512 * 1024) {
-                        val got = reader.read(buf, 0, minOf(buf.size, 512 * 1024 - out.length))
-                        if (got < 0) break
-                        out.append(buf, 0, got)
-                    }
-                    out.toString()
-                }
-                if (body.isEmpty()) return null
-                val json = JSONObject(body)
-                val synced = json.optString("syncedLyrics", "").trim()
-                val plain = json.optString("plainLyrics", "").trim()
-                val candidate = synced.ifEmpty { plain }
-                if (candidate.isEmpty()) return null
-                fromText(candidate, source = "server")
-            } finally {
-                conn.disconnect()
-            }
-        }.getOrNull()
+        val album = track.album?.takeIf { it.isNotBlank() }
+        val durationSec = if (track.durationMs > 0) (track.durationMs / 1000L).coerceAtLeast(1) else 0L
+        val cacheKey = "${artist.lowercase()}|${title.lowercase()}|${album?.lowercase().orEmpty()}|$durationSec"
+        synchronized(onlineCache) {
+            onlineCache[cacheKey]?.let { return it.found }
+        }
+        val result = queryLrclib(artist, title, album, durationSec)
+            ?: if (album != null) queryLrclib(artist, title, null, durationSec) else null
+        synchronized(onlineCache) {
+            onlineCache[cacheKey] = OnlineCacheEntry(result)
+        }
+        return result
     }
+
+    private fun queryLrclib(artist: String, title: String, album: String?, durationSec: Long): Found? = runCatching {
+        val enc = { s: String -> URLEncoder.encode(s, "UTF-8") }
+        val query = StringBuilder("https://lrclib.net/api/get?")
+            .append("artist_name=").append(enc(artist))
+            .append("&track_name=").append(enc(title))
+        if (album != null) query.append("&album_name=").append(enc(album))
+        if (durationSec > 0) query.append("&duration=").append(durationSec)
+        val conn = (URL(query.toString()).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 5_000
+            readTimeout = 5_000
+            setRequestProperty("User-Agent", "MediaVerseStudio/0.9.4 (https://mediaverse.studio)")
+        }
+        try {
+            if (conn.responseCode != 200) return null
+            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                val out = StringBuilder()
+                val buf = CharArray(8192)
+                while (out.length < 512 * 1024) {
+                    val got = reader.read(buf, 0, minOf(buf.size, 512 * 1024 - out.length))
+                    if (got < 0) break
+                    out.append(buf, 0, got)
+                }
+                out.toString()
+            }
+            if (body.isEmpty()) return null
+            val json = JSONObject(body)
+            val synced = json.optString("syncedLyrics", "").trim()
+            val plain = json.optString("plainLyrics", "").trim()
+            val candidate = synced.ifEmpty { plain }
+            if (candidate.isEmpty()) return null
+            fromText(candidate, source = "server")
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrNull()
 
     private fun readLrcSidecar(context: Context, track: Track): Found? {
         val fileName = track.file
@@ -114,7 +133,7 @@ object Lyrics {
                         val id = cursor.getLong(0)
                         val itemUri = ContentUris.withAppendedId(uri, id)
                         context.contentResolver.openInputStream(itemUri)?.use { stream ->
-                            val text = stream.bufferedReader(Charsets.UTF_8).use { r -> r.readText() }
+                            val text = stream.readAtMost(MAX_LYRIC_FRAME).toString(Charsets.UTF_8)
                             fromText(text, source = "lrc_file")?.let { return it }
                         }
                     }
@@ -210,11 +229,15 @@ object Lyrics {
      */
     fun parseLrc(text: String): List<Line> {
         val stamp = Regex("\\[(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?]")
+        val offsetRe = Regex("^\\[offset:\\s*([+-]?\\d+)\\s*]", RegexOption.IGNORE_CASE)
+        val rows = text.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n').split('\n')
         var offset = 0L
+        for (raw in rows) {
+            offsetRe.find(raw.trim())?.let { offset = it.groupValues[1].toLongOrNull() ?: 0L; break }
+        }
         val out = ArrayList<Line>()
-        for (raw in text.replace("\r\n", "\n").replace('\r', '\n').split('\n')) {
+        for (raw in rows) {
             val line = raw.trim()
-            Regex("^\\[offset:\\s*([+-]?\\d+)\\s*]", RegexOption.IGNORE_CASE).find(line)?.let { offset = it.groupValues[1].toLongOrNull() ?: 0L; return@let }
             val stamps = ArrayList<Long>()
             var rest = line
             while (true) {
@@ -223,12 +246,12 @@ object Lyrics {
                 val ms = m.groupValues[1].toLong() * 60_000 + m.groupValues[2].toLong() * 1000 +
                     (if (fraction.isEmpty()) 0L else (fraction + "00").take(3).toLong())
                 stamps.add(ms)
-                rest = rest.substring(m.range.last + 1)
+                rest = rest.substring(m.range.last + 1).trimStart()
             }
             if (stamps.isEmpty()) continue
             // Word-by-word stamps ("<00:12.30>") some files add inside a line are dropped.
             val words = rest.replace(Regex("<\\d{1,3}:\\d{1,2}(?:[.:]\\d{1,3})?>"), "").trim()
-            for (ms in stamps) out.add(Line((ms + offset).coerceAtLeast(0), words))
+            for (ms in stamps) out.add(Line((ms - offset).coerceAtLeast(0), words))
         }
         return out.sortedBy { it.ms }
     }
@@ -332,8 +355,9 @@ object Lyrics {
             remaining -= frameSize
             if (major == 4) {
                 if (formatFlags and 0x08 != 0 || formatFlags and 0x04 != 0) continue // compressed or encrypted
-                if (formatFlags and 0x01 != 0 && data.size >= 4) data = data.copyOfRange(4, data.size)
-                if (formatFlags and 0x02 != 0) data = deUnsync(data)
+                if (formatFlags and 0x02 != 0 || flags and 0x80 != 0) data = deUnsync(data)
+                if (formatFlags and 0x40 != 0 && data.isNotEmpty()) data = data.copyOfRange(1, data.size) // grouping identity
+                if (formatFlags and 0x01 != 0 && data.size >= 4) data = data.copyOfRange(4, data.size) // data length indicator
             } else if (major == 3) {
                 if (formatFlags and 0xC0 != 0) continue
                 if (formatFlags and 0x20 != 0 && data.isNotEmpty()) data = data.copyOfRange(1, data.size)

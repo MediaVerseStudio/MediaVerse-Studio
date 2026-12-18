@@ -742,7 +742,7 @@ pub fn frame_lyrics(frame: &Frame) -> Result<String, Id3Error> {
         return invalid("a lyrics frame is cut short");
     }
     let descriptor_start = 4;
-    let end = if encoding == 1 {
+    let end = if encoding == 1 || encoding == 2 {
         body[descriptor_start..]
             .chunks_exact(2)
             .position(|p| p == [0, 0])
@@ -766,12 +766,12 @@ pub fn frame_synced(frame: &Frame) -> Result<Vec<SyncedLine>, Id3Error> {
         return invalid("a synced lyrics frame is cut short");
     }
     let encoding = body[0];
-    if body[4] != 2 || body[5] != 1 {
+    if body[4] != 2 || !matches!(body[5], 0 | 1 | 2) {
         return invalid(
-            "synced lyrics must use millisecond timestamps and the lyrics content type",
+            "synced lyrics must use millisecond timestamps and a lyrics or text content type",
         );
     }
-    let step = if encoding == 1 { 2 } else { 1 };
+    let step = if encoding == 1 || encoding == 2 { 2 } else { 1 };
     let mut at = 6;
     // Skip the content descriptor.
     while at + step <= body.len() && body[at..at + step].iter().any(|&b| b != 0) {

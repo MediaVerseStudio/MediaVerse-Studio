@@ -1619,6 +1619,8 @@ for (const id of ["mini-cover", "np-cover", "backdrop-image", "np-backart"]) {
 
 // ---------- Lyrics (saved in the song's tags; synced lines follow the song, plain ones scroll by hand) ----------
 
+let lyricsManualScrollUntil = 0;
+
 function lyricsNote(box: HTMLElement, text: string): void {
   box.classList.add("is-plain");
   box.replaceChildren(el("p", "np-lyrics-note", text));
@@ -1626,13 +1628,16 @@ function lyricsNote(box: HTMLElement, text: string): void {
 
 function renderLyrics(): void {
   const box = $("#np-lyrics-box");
-  $("#np-art-wrap").classList.toggle("has-lyrics", lyricsShown);
+  const hasContent = !!(lyricsData && ((lyricsData.synced && lyricsData.lines.length) || lyricsData.plain?.trim()));
+  const showBox = lyricsShown && hasContent;
+  $("#np-art-wrap").classList.toggle("has-lyrics", showBox);
   // With lyrics showing the screen gives them room: smaller controls and the cover faded behind.
-  $("#playing").classList.toggle("has-lyrics", lyricsShown);
-  box.hidden = !lyricsShown;
-  if (!lyricsShown) return;
-  box.scrollTop = 0;
-  if (!lyricsData) return lyricsNote(box, "Looking for lyrics…");
+  // Songs without lyrics keep showing their album cover instead of hiding it behind a placeholder note.
+  $("#playing").classList.toggle("has-lyrics", showBox);
+  box.hidden = !showBox;
+  if (!showBox || !lyricsData) return;
+  lyricsManualScrollUntil = 0;
+  box.scrollTo({ top: 0, behavior: "instant" });
   if (lyricsData.synced && lyricsData.lines.length) {
     box.classList.remove("is-plain");
     box.replaceChildren(...lyricsData.lines.map((line, index) => {
@@ -1672,7 +1677,9 @@ function tickLyrics(ms: number): void {
     p.classList.toggle("is-sung", index < line);
   });
   const middle = box.children[Math.max(0, line)] as HTMLElement | undefined;
-  if (middle) box.scrollTo({ top: middle.offsetTop - box.clientHeight / 2 + middle.clientHeight / 2, behavior: fresh ? "instant" : "smooth" });
+  if (middle && (fresh || Date.now() >= lyricsManualScrollUntil)) {
+    box.scrollTo({ top: middle.offsetTop - box.clientHeight / 2 + middle.clientHeight / 2, behavior: fresh ? "instant" : "smooth" });
+  }
 }
 // The box gets its size when Now Playing opens and changes it when the phone is turned: centre the line again.
 new ResizeObserver(() => {
@@ -1687,6 +1694,9 @@ function toggleLyrics(): void {
   wantLyrics();
   renderLyrics();
   updateLyricsButton();
+  if (lyricsShown && lyricsData && !lyricsData.lines.length && !lyricsData.plain?.trim()) {
+    toast("No lyrics saved for this song");
+  }
 }
 // Beside the flag and the heart (owner, 2026-12-17): one tap between the lyrics and the cover.
 const npLyrics = $<HTMLButtonElement>("#np-lyrics");
@@ -1697,11 +1707,18 @@ function updateLyricsButton(): void {
 }
 npLyrics.addEventListener("click", toggleLyrics);
 updateLyricsButton();
-// Tapping a synced line jumps the song there.
+// Pause auto-scroll briefly when the listener scrolls the lyrics by hand.
+const pauseLyricsAutoScroll = (): void => { lyricsManualScrollUntil = Date.now() + 5000; };
+$("#np-lyrics-box").addEventListener("touchstart", pauseLyricsAutoScroll, { passive: true });
+$("#np-lyrics-box").addEventListener("wheel", pauseLyricsAutoScroll, { passive: true });
+// Tapping a synced line jumps the song there and resumes auto-scroll.
 $("#np-lyrics-box").addEventListener("click", (event) => {
   const p = (event.target as HTMLElement).closest("p");
   const line = p?.dataset.index !== undefined ? lyricsData?.lines[Number(p.dataset.index)] : undefined;
-  if (line && lyricsData?.synced) control("seek", line.ms);
+  if (line && lyricsData?.synced) {
+    lyricsManualScrollUntil = 0;
+    control("seek", line.ms);
+  }
 });
 
 // Bookmarks inside songs (from Musicolet): a place and a note, kept on this phone.
@@ -2449,7 +2466,7 @@ function tick(): void {
 }
 setInterval(() => {
   if (player.playing && !document.hidden) tick();
-}, 250);
+}, 100);
 // Coming back to the app: the screen catches up and the visualizer starts again.
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;

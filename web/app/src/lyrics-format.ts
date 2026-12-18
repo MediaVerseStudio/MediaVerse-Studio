@@ -87,14 +87,36 @@ export function plainLines(plain: string): string[] {
 }
 
 const LRC_TAG = /^\[([a-z]{1,8}):([^\]]*)\]$/i;
-const LRC_TIME = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+const LRC_OFFSET = /^\[offset:\s*([+-]?\d+)\s*\]$/i;
+const LRC_TIME = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
+const LRC_WORD_TIME = /<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g;
+
+/** Removes Enhanced LRC inline word timestamps (`<mm:ss.xx>`) while keeping non-timestamp angle brackets like `<spoken>` or `<3>`. */
+export function stripEnhancedWordTimings(text: string): string {
+  return text.replace(LRC_WORD_TIME, "").replace(/[ \t]{2,}/g, " ").trim();
+}
+
+/** Reads an `[offset:+/-ms]` header tag anywhere in an `.lrc` document (positive shifts lyrics earlier). */
+export function parseLrcOffset(raw: string): number {
+  const clean = raw.replace(/^\uFEFF/, "");
+  for (const row of plainLines(clean)) {
+    const match = LRC_OFFSET.exec(row.trim());
+    if (match) {
+      const value = Number(match[1]);
+      if (Number.isFinite(value)) return value;
+    }
+  }
+  return 0;
+}
 
 /** Parses `.lrc` (timed `[mm:ss.xx]` or plain) text into a `TrackLyrics` object. */
 export function parseLrc(raw: string, source: TrackLyrics["source"] = "lrc_file"): TrackLyrics {
+  const clean = raw.replace(/^\uFEFF/, "");
+  const offset = parseLrcOffset(clean);
   const timed: LyricLine[] = [];
   const plainOut: string[] = [];
   let sawTimestamp = false;
-  for (const row of plainLines(raw)) {
+  for (const row of plainLines(clean)) {
     const trimmed = row.trim();
     if (!trimmed) {
       if (sawTimestamp) timed.push({ ms: timed[timed.length - 1]!.ms, text: "" });
@@ -109,9 +131,9 @@ export function parseLrc(raw: string, source: TrackLyrics["source"] = "lrc_file"
       const minutes = Number(match[1]);
       const seconds = Number(match[2]);
       const frac = match[3] ? Number(match[3].padEnd(3, "0").slice(0, 3)) : 0;
-      times.push(minutes * 60_000 + seconds * 1_000 + frac);
+      times.push(Math.max(0, minutes * 60_000 + seconds * 1_000 + frac - offset));
     }
-    const text = row.replace(LRC_TIME, "").trim();
+    const text = stripEnhancedWordTimings(row.replace(LRC_TIME, ""));
     if (times.length) {
       sawTimestamp = true;
       for (const ms of times) timed.push({ ms, text });
