@@ -8,7 +8,7 @@ A free, open-source music library and player for people who still own CDs, and f
 |---|---|
 | **Windows 11** | The full program: rip, fix tags, covers and lyrics (with the Lyric AI), library, playback, playlists, casting. **Public beta: the installer is on the [Releases page](../../releases)** |
 | **Android** | Playback app with Android Auto and casting; keeps the music you choose from your Jellyfin server or your computer on the phone, in step both ways, and sends new music back. **Public beta: an `.apk` is on the Releases page** (install it directly; Google Play comes after its closed test) |
-| **Samsung TVs** (Tizen) | An app for the remote that plays from your PC, a Jellyfin server, a USB drive, or the built-in offline sample library. **Submitted for Samsung TV App Store certification (`v0.9.4`, 2022–2026 Tizen 6.5–10.0 models)**; you can also build and sign it yourself for your own TV (`docs/tv-apps.md`) |
+| **Samsung TVs** (Tizen) | An app for the remote that plays from your PC, a Jellyfin server, a USB drive, or the built-in offline sample library. **Submitted for Samsung TV App Store certification (`v0.9.4`)**; needs Tizen 7.0 or later; you can also build and sign it yourself for your own TV (`docs/tv-apps.md`) |
 | **Google TV** | Next: the Android app laid out for the TV and its remote |
 | **Linux** | Planned: an AppImage first (`docs/linux-plan.md`) |
 | **Stores** | **Samsung TV App Store** (`v0.9.4` submitted for QA review), **Google Play** (closed test active), and **Microsoft Store** (planned; `docs/beta-testing.md`) |
