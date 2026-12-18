@@ -60,10 +60,12 @@ import { count, LETTERS, letterStarts, playWindow, positionNow, queueInPlayOrder
 type Tab = "artists" | "genres" | "albums" | "songs" | "favorites" | "playlists" | "queue" | "settings";
 type Page = { kind: "tab"; tab: Tab } | { kind: "album"; album: Album } | { kind: "artist"; artist: Artist } | { kind: "genre"; genre: Genre } | { kind: "playlist"; id: string } | { kind: "smart"; id: SmartId } | { kind: "search" } | { kind: "home"; computer?: boolean } | { kind: "pick"; level: PickLevel; artist?: { id: string; name: string }; computer?: boolean };
 
-const LYRICS_STORE = "mediaverse.phone.lyrics-shown";
+// Synced lyrics are why the app exists (owner, 2026-12-17): shown unless the person hid them. A new key, so a choice made
+// while they were off by default does not keep them hidden.
+const LYRICS_STORE = "mediaverse.phone.lyrics-on";
 const ONLINE_LYRICS_STORE = "mediaverse.phone.online-lyrics";
 /** Whether Now Playing shows the lyrics instead of the cover (remembered), the song they were asked for, the answer, and the line lit now (-2: not drawn yet, -1: before the first line). */
-let lyricsShown = (() => { try { return localStorage.getItem(LYRICS_STORE) === "1"; } catch { return false; } })();
+let lyricsShown = (() => { try { return localStorage.getItem(LYRICS_STORE) !== "0"; } catch { return true; } })();
 let onlineLyrics = (() => { try { return localStorage.getItem(ONLINE_LYRICS_STORE) === "1"; } catch { return false; } })();
 let lyricsAsked: string | null = null;
 let lyricsData: TrackLyrics | null = null;
@@ -1684,7 +1686,17 @@ function toggleLyrics(): void {
   try { localStorage.setItem(LYRICS_STORE, lyricsShown ? "1" : "0"); } catch { /* only a convenience */ }
   wantLyrics();
   renderLyrics();
+  updateLyricsButton();
 }
+// Beside the flag and the heart (owner, 2026-12-17): one tap between the lyrics and the cover.
+const npLyrics = $<HTMLButtonElement>("#np-lyrics");
+function updateLyricsButton(): void {
+  setIcon(npLyrics, "lyrics", lyricsShown ? "Lyrics: on" : "Lyrics: off", 26);
+  npLyrics.classList.toggle("is-on", lyricsShown);
+  npLyrics.setAttribute("aria-pressed", String(lyricsShown));
+}
+npLyrics.addEventListener("click", toggleLyrics);
+updateLyricsButton();
 // Tapping a synced line jumps the song there.
 $("#np-lyrics-box").addEventListener("click", (event) => {
   const p = (event.target as HTMLElement).closest("p");
@@ -1733,7 +1745,6 @@ function openEqualizer(): void {
 $("#np-more").addEventListener("click", () => {
   const sleeping = player.sleep_song ? "end of this song" : (player.sleep_ms ?? 0) > 0 ? countdown(player.sleep_ms!) : "";
   sheet("Now playing", [
-    [lyricsShown ? "Lyrics: on (tap to hide)" : "Lyrics: off (tap to show)", toggleLyrics],
     [sleeping ? `Sleep timer: ${sleeping}` : "Sleep timer…", sleepMenu],
     ["Equalizer", openEqualizer],
     ["Add to playlist…", () => { if (player.id) addToPlaylist([player.id]); }],
