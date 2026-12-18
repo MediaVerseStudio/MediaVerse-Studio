@@ -2416,7 +2416,7 @@ function updateNowPlaying(songChanged: boolean): void {
     ($("#np-backart") as HTMLImageElement).src = coverUrl(track.id, 800);
     $("#np-title").textContent = track.title;
     $("#np-artist").textContent = track.artist ?? "";
-    $("#np-album").textContent = [album?.title ?? track.album, track.year].filter(Boolean).join(" · ");
+    $("#np-album").textContent = [track.year, album?.title ?? track.album].filter(Boolean).join(" · ");
     if (!onTv) $("#np-from").textContent = album ? album.title : "Now playing";
     takePalette(track.id);
     lyricsAsked = null;
