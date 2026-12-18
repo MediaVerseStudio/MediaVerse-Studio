@@ -239,6 +239,7 @@ body[data-screen="playing"] #backdrop { visibility: hidden; }
   opacity: 0; pointer-events: none; will-change: opacity, transform;
 }
 .has-lyrics .np-glow, .vis-glow .np-glow { opacity: 0.3; transition: opacity 90ms linear; }
+.low-power .np-glow { transition: none; }
 /* Settings > Songs without lyrics: "Glow from the bottom" leaves the middle to the cover and details. */
 .vis-glow .np-vis { visibility: hidden; }
 .settings-choice { align-items: center; margin: 10px 0 0; }

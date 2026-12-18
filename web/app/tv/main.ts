@@ -3452,9 +3452,13 @@ try {
 } catch {
   // storage unavailable: default off
 }
+// Low power also drops the glow's opacity transition (style.css): stepping it at the 8 fps draw rate lets the compositor
+// rest between draws instead of animating a full-width gradient at the screen's refresh rate (measured on a 2 GB Google TV).
+document.body.classList.toggle("low-power", lowPower);
 
 function setLowPower(on: boolean): void {
   lowPower = on;
+  document.body.classList.toggle("low-power", on);
   try {
     localStorage.setItem(LOW_POWER_STORE, on ? "1" : "0");
   } catch {
