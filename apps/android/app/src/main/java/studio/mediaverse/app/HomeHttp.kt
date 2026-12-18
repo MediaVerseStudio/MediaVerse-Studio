@@ -43,7 +43,7 @@ object HomeHttp {
                 }
                 val status = connection.responseCode
                 val stream = if (status >= 400) connection.errorStream else connection.inputStream
-                val text = stream?.use { s -> s.readNBytes(MAX_BODY).toString(Charsets.UTF_8) } ?: ""
+                val text = stream?.use { s -> s.readAtMost(MAX_BODY).toString(Charsets.UTF_8) } ?: ""
                 reply(status, text)
             } finally {
                 connection.disconnect()

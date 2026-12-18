@@ -116,8 +116,8 @@ object HomeSync {
                     val status = connection.responseCode
                     if (status != 206 && status != 200) return answer(null, "the server answered $status")
                     connection.inputStream.use { input ->
-                        if (status == 200) input.skipNBytes(offset) // a server that ignores ranges: read on to the piece
-                        val bytes = input.readNBytes(length)
+                        if (status == 200) input.skipExactly(offset) // a server that ignores ranges: read on to the piece
+                        val bytes = input.readAtMost(length)
                         if (bytes.size != length) return answer(null, "the server sent too little")
                         theirs.update(bytes)
                     }
@@ -342,7 +342,7 @@ object HomeSync {
                 val status = connection.responseCode
                 if (status == 401) return fail("This phone's sign-in is no longer accepted. Pair or sign in again.")
                 val stream = if (status >= 400) connection.errorStream else connection.inputStream
-                val answer = runCatching { JSONObject(stream?.use { it.readNBytes(4096).toString(Charsets.UTF_8) } ?: "") }.getOrNull()
+                val answer = runCatching { JSONObject(stream?.use { it.readAtMost(4096).toString(Charsets.UTF_8) } ?: "") }.getOrNull()
                 // (Jellyfin writes its answers' names with a capital, the computer without.)
                 if (status != 200) return fail(listOf("message", "Message").firstNotNullOfOrNull { answer?.optString(it)?.ifEmpty { null } } ?: "The answer was $status.")
                 JSONObject().put("type", "uploaded").put("id", id).put("ok", true).put("already", answer?.optBoolean("already") == true || answer?.optBoolean("Already") == true)

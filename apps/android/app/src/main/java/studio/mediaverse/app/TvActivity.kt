@@ -164,6 +164,18 @@ class TvActivity : ComponentActivity() {
         web.loadUrl("https://$ORIGIN_HOST/assets/tv/index.html")
     }
 
+    // Home or another app: WebView.onPause() marks the page hidden, so the TV page's visibilitychange handler pauses the
+    // music and releases the keep-screen-on hold (there is no media session for background play on TV).
+    override fun onPause() {
+        web.onPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        web.onResume()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) enterImmersiveTvMode()
