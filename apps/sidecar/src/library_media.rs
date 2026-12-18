@@ -1754,8 +1754,8 @@ mod tests {
         std::fs::write(&flac_path, flac).unwrap();
         // A front cover, added the way another tagger would.
         let png: &[u8] = &[
-            0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, b'I', b'H', b'D', b'R', 0,
-            0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 0x90, 0x77, 0x53, 0xDE,
+            0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, b'I', b'H', b'D', b'R',
+            0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 0x90, 0x77, 0x53, 0xDE,
         ];
         let tagged = lofty::read_from_path(&flac_path).unwrap();
         let mut tag = tagged.primary_tag().unwrap().clone();
@@ -1768,8 +1768,7 @@ mod tests {
         let path = flac_path.to_str().unwrap();
         let check = |label: &str| {
             let tagged = lofty::read_from_path(&flac_path).unwrap();
-            let vc: lofty::ogg::tag::VorbisComments =
-                tagged.primary_tag().unwrap().clone().into();
+            let vc: lofty::ogg::tag::VorbisComments = tagged.primary_tag().unwrap().clone().into();
             assert_eq!(vc.get("TITLE"), Some("T"), "{label}");
             assert_eq!(vc.get("ARTIST"), Some("A"), "{label}");
             assert_eq!(vc.get("MOOD"), Some("Calm"), "{label}");
@@ -1782,12 +1781,18 @@ mod tests {
         };
         check("before");
         for (label, body) in [
-            ("set", json!({ "paths": [path], "lyrics": { "text": "[00:01.00]New" } })),
+            (
+                "set",
+                json!({ "paths": [path], "lyrics": { "text": "[00:01.00]New" } }),
+            ),
             (
                 "keep_words",
                 json!({ "paths": [path], "lyrics": { "text": "[00:02.00]New" }, "keep_words": true }),
             ),
-            ("clear", json!({ "paths": [path], "lyrics": { "clear": true } })),
+            (
+                "clear",
+                json!({ "paths": [path], "lyrics": { "clear": true } }),
+            ),
         ] {
             let reply = update_track_media(&body, Some(&root), &data).unwrap();
             assert_eq!(reply["results"][0]["ok"], true, "{label}: {reply}");

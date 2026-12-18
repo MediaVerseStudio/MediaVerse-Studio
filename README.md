@@ -59,7 +59,7 @@ MediaVerse Studio is looking for beta testers on Windows 11, Android, Samsung TV
 | CD reading | libcdio + libcdio-paranoia in a separate CD helper process (D4, ADR 0007) |
 | Verification | AccurateRip v1 and v2 checksums with per-drive offset calibration (ADR 0004) |
 | Lossless archive | FLAC via flacenc, decoded back with claxon and checked against Xiph's reference decoder |
-| MP3 | LAME 4.0 (`-V0` default, `-b 320` optional), decoded back with nanomp3 |
+| MP3 | LAME 4.1 (`-V0` default, `-b 320` optional), decoded back with nanomp3 |
 | Disc lookup | MusicBrainz and gnudb; cover art from the Cover Art Archive (ADR 0006) |
 | Lyrics | Tags, then a `.lrc` file, then LRCLIB (D28, D29); the Lyric AI (D127 to D142) listens to songs with ONNX models (music-lyrics CTC reader, Whisper for drafts), downloaded separately (`docs/lyric-models.md`) |
 | Casting | Google Cast, DLNA and the Samsung/Tizen TV app as separate adapters (built, D76 to D80) |
@@ -115,7 +115,7 @@ npm --prefix web/app run test:electron
 ```
 
 Native parts are built separately: `tools/build-libcdio-mingw.ps1` then `tools/build-cd-helper.ps1` (needs MSYS2
-UCRT64), and LAME with `tools/build-lame-4.0.ps1`. A test copy: `tools/package-windows.ps1`; a single-file
+UCRT64), and LAME with `tools/build-lame-4.1.ps1`. A test copy: `tools/package-windows.ps1`; a single-file
 installer: `tools/make-installer.ps1` (see `docs/installer.md`). Release steps: `docs/release-checklist.md`.
 
 ---

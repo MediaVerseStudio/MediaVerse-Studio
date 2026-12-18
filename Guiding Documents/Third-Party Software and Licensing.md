@@ -10,7 +10,7 @@ Studying a project, running it as a separate program, linking its library, copyi
 |---|---|---|---|
 | libcdio, libcdio-paranoia | Static library inside the CD helper (`apps/cd-helper`) | GPL-3.0-or-later | Built from pinned source with MinGW (`tools/build-libcdio-mingw.ps1`). Six paranoia files carry only copyright lines; reviewed in D7 and approved. |
 | libiconv | Linked statically by libcdio | LGPL | Record its exact source and notice before any public binary release. |
-| LAME 4.0 | Separate encoder program (`lame.exe`) | LGPL-2.0-or-later | Built from the pinned archive (`tools/build-lame-4.0.ps1`). The main MP3 patents expired in 2017; confirm before a public release. |
+| LAME 4.1 | Separate encoder program (`lame.exe`) | LGPL-2.0-or-later | Built unmodified from the pinned archive (`tools/build-lame-4.1.ps1`). The main MP3 patents expired in 2017; confirm before a public release. |
 | flacenc, claxon | FLAC encode and decode-back check | Apache-2.0 | Pure Rust (D9). |
 | nanomp3 | MP3 decode-back check and defect scans | MIT OR Apache-2.0 | Pure Rust (D18). |
 | lofty | Library tag reading and editing (`crates/adapters/metadata-tags`); independent reader in ripper tests | MIT OR Apache-2.0 | Never used to write FLAC masters (ADR 0005). |

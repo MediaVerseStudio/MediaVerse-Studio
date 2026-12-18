@@ -35,12 +35,12 @@ pub fn find_lame() -> Option<PathBuf> {
         && let Some(dir) = exe.parent()
     {
         candidates.push(dir.join("lame.exe"));
-        // target/<profile>/mediaverse_sidecar.exe -> <repo>/third_party/build/lame-4.0/x64/Release/lame.exe
+        // target/<profile>/mediaverse_sidecar.exe -> <repo>/third_party/build/lame-4.1/x64/Release/lame.exe
         if let Some(repo) = dir.parent().and_then(Path::parent) {
             candidates.push(
                 repo.join("third_party")
                     .join("build")
-                    .join("lame-4.0")
+                    .join("lame-4.1")
                     .join("x64")
                     .join("Release")
                     .join("lame.exe"),

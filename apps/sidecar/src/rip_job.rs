@@ -455,7 +455,7 @@ impl Drives {
                 }
                 (_, None) => {
                     every_output_ok = false;
-                    warnings.push("The MP3 encoder (LAME) was not found, so no MP3 copies were made. Build it with tools\\build-lame-4.0.ps1.".to_owned());
+                    warnings.push("The MP3 encoder (LAME) was not found, so no MP3 copies were made. Build it with tools\\build-lame-4.1.ps1.".to_owned());
                 }
                 (Some(library), Some(lame)) => {
                     let output = self.output.clone();

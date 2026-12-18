@@ -44,7 +44,7 @@ Goal: eliminate car glitches/clipping, ensure consistent loudness without distor
 2. **Standardize ReplayGain & add Desktop limiter (`levelling_tags.rs`, `audio-graph.ts`):**
    - Replace upward-only `-12 LUFS` ReplayGain tagging (`max(0, -12 - loudness)`, missing `REPLAYGAIN_REFERENCE_LOUDNESS`) with standard ReplayGain 2.0 (`-18 LUFS` reference with proper attenuation of hot masters + reference tag) and add a Web Audio peak limiter (`DynamicsCompressorNode` / headroom gain) before `ctx.destination` in `audio-graph.ts`.
 3. **MP3 gapless headers & unified Desktop audio engine (`docs/playback-engine-plan.md`):**
-   - Verify LAME 4.0 writes/preserves `Info`/`Xing` encoder delay and padding headers on `-V0` and `-b 320` encodes so gapless players can trim encoder silence cleanly.
+   - Verify LAME 4.1 writes/preserves `Info`/`Xing` encoder delay and padding headers on `-V0` and `-b 320` encodes so gapless players can trim encoder silence cleanly.
    - Address the desktop split where `<audio>` + Web Audio buffers whole files in RAM (up to 600 MB) and lacks sample-exact MP3 gapless trimming while WASAPI exclusive (`native-output.ts`) disables EQ, levelling, crossfade, and visualizer. Evaluate consolidating desktop decoding, DSP, ReplayGain, gapless/crossfade, FFT telemetry, and WASAPI output into a unified Rust audio engine (requires owner approval before replacing `<audio>`).
 
 4. **Android USB DAC bit-perfect output (after the Play Store closed test; owner approved 2026-12-17):**
