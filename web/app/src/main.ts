@@ -196,9 +196,21 @@ const nowPlaying = initNowPlaying(
   (colour) => accent.setCover(colour),
   playlistStore,
 );
-document.querySelector<HTMLButtonElement>("#player-expand")!.addEventListener("click", () => nowPlaying.open());
-// The album-art wall behind every page (D32). It rests while Now Playing shows its own wall.
 const nowPlayingRoot = document.querySelector<HTMLElement>("#now-playing")!;
+const toggleNowPlaying = (): void => {
+  if (nowPlayingRoot.hidden) nowPlaying.open();
+  else nowPlayingRoot.hidden = true;
+};
+document.querySelector<HTMLButtonElement>("#player-expand")!.addEventListener("click", toggleNowPlaying);
+document.addEventListener("keydown", (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.key.toLowerCase() !== "n") return;
+  const target = event.target as HTMLElement | null;
+  if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+  if (!player.view().tracks.length && nowPlayingRoot.hidden) return;
+  event.preventDefault();
+  toggleNowPlaying();
+});
+// The album-art wall behind every page (D32). It rests while Now Playing shows its own wall.
 // Screen care and motion (D32): idle dimming, Now Playing when idle, fade to black, the motion level.
 const ambient = initAmbient(player.signal, nowPlayingRoot, () => nowPlaying.open());
 initVisualizer(player.signal, ambient.motion);

@@ -1355,6 +1355,9 @@ function heading(text: string, sub = ""): HTMLElement {
   return box;
 }
 
+/** Quick-play actions attached to album/artist tiles so pressing Play on the remote starts them immediately. */
+const quickPlay = new WeakMap<HTMLElement, () => void>();
+
 function albumTile(album: Album): HTMLElement {
   const tile = document.createElement("button");
   tile.type = "button";
@@ -1368,6 +1371,7 @@ function albumTile(album: Album): HTMLElement {
   artist.textContent = album.year ? `${album.artist} · ${album.year}` : album.artist;
   tile.append(title, artist);
   tile.addEventListener("click", () => openView({ kind: "album", album }));
+  quickPlay.set(tile, () => play(album.tracks, 0));
   return tile;
 }
 
@@ -1699,6 +1703,7 @@ function artistTile(artist: Artist, letter?: string): HTMLElement {
   }
   tile.append(stack, text);
   tile.addEventListener("click", () => openView({ kind: "artist", artist }));
+  quickPlay.set(tile, () => play(shownTracks, 0, true));
   return tile;
 }
 
@@ -3015,6 +3020,9 @@ const elapsedText = $("#np-elapsed");
 const durationText = $("#np-duration");
 const npBar = $("#np-bar");
 const miniBar = $("#mini-bar");
+$("#mini").addEventListener("click", () => {
+  if (nowPlaying()) openTab("playing");
+});
 function updateTime(): void {
   const duration = audio.duration;
   const fraction = Number.isFinite(duration) && duration > 0 ? audio.currentTime / duration : 0;
@@ -4143,8 +4151,29 @@ document.addEventListener("keydown", (event) => {
     if (event.repeat) return;
     back();
   }
-  else if (command === "playPause") playPause();
+  else if (command === "playPause") {
+    if (screen === "browse" && !nowPlaying()) {
+      const focused = current();
+      const action = focused ? quickPlay.get(focused) : undefined;
+      if (action) action();
+      else if (songs.length) play(songs, 0, true);
+    } else {
+      playPause();
+    }
+  }
   else if (command === "play") {
+    if (screen === "browse") {
+      const focused = current();
+      const action = focused ? quickPlay.get(focused) : undefined;
+      if (action) {
+        action();
+        return;
+      }
+      if (!nowPlaying() && songs.length) {
+        play(songs, 0, true);
+        return;
+      }
+    }
     if (nowPlaying() && audio.paused) resume();
   }
   else if (command === "pause") audio.pause();
