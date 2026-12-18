@@ -512,11 +512,17 @@ function switchTab(tab: Tab, slide: "left" | "right" | null = null): void {
   }, { passive: true });
 }
 
+/** Cancels an open `askName` modal via hardware Back without leaving its Promise unsettled. */
+let cancelNameAsk: (() => void) | null = null;
+
 /** The phone's Back: Now Playing closes, then menus, then pages go back one by one; at the start, leave. */
 window.mvBack = (): boolean => {
-  const shade = document.querySelector(".name-shade");
-  if (shade) {
-    shade.remove();
+  if (cancelNameAsk) {
+    cancelNameAsk();
+    return true;
+  }
+  if (profileUi.isOpen()) {
+    profileUi.close();
     return true;
   }
   if (!$("#sheet").hidden) {
@@ -874,9 +880,11 @@ function askName(title: string, initial: string): Promise<string | null> {
     shade.append(box);
     document.body.append(shade);
     const done = (value: string | null): void => {
+      cancelNameAsk = null;
       shade.remove();
       resolve(value);
     };
+    cancelNameAsk = () => done(null);
     box.addEventListener("submit", (event) => {
       event.preventDefault();
       const name = input.value.trim();
@@ -1989,7 +1997,7 @@ async function chooseProfile(name: string, askAtStart: boolean): Promise<void> {
     refreshSettings();
     return;
   }
-  if (syncing || homeSync.running()) throw new Error("Music is being synced just now: try again when it has finished.");
+  if (syncing || homeSync.running() || computerLink.sync.running()) throw new Error("Music is being synced just now: try again when it has finished.");
   const server = { base: session.base, name: session.name, id: session.serverId };
   // A sign-in made before is used again, so a profile used on this phone can be switched to away from home.
   const next = savedProfileSession<Session>(name, server.id) ?? (await openProfile(jf, server, name));
@@ -2185,7 +2193,19 @@ function flagSettings(): HTMLElement {
   list.append(text);
   list.addEventListener("click", () => {
     if (!flags.length) return toast("Nothing flagged");
-    sheet("Flagged songs (tap to remove)", [...flags].reverse().slice(0, 12).map((f): [string, () => void] => [`${f.title}${f.artist ? ` · ${f.artist}` : ""}${f.sent === null ? " (waiting)" : ""}`, () => saveFlags(removeFlag(flags, f.id))]));
+    sheet("Flagged songs (tap to remove)", [...flags].reverse().slice(0, 12).map((f): [string, () => void] => [
+      `${f.title}${f.artist ? ` · ${f.artist}` : ""}${f.sent === null ? " (waiting)" : ""}`,
+      () => {
+        if (f.sent !== null) {
+          const next = readDismissed();
+          next.add(songKey(f));
+          saveDismissed(next);
+        }
+        saveFlags(removeFlag(flags, f.id));
+        computerLink.soon();
+        refreshSettings();
+      },
+    ]));
   });
   box.append(list);
 
@@ -2480,7 +2500,10 @@ function drawVisualizer(now: number): void {
   const rate = target > glowOut ? 1 - 0.42 ** steps : 1 - 0.85 ** steps;
   glowOut += (target - glowOut) * rate;
 
-  if (palette !== targetPalette) palette = mixPalette(palette, targetPalette, 1 - 0.96 ** steps);
+  if (palette !== targetPalette) {
+    const close = palette.mid.every((v, i) => Math.abs(v - targetPalette.mid[i]) < 1.5);
+    palette = close ? targetPalette : mixPalette(palette, targetPalette, 1 - 0.96 ** steps);
+  }
   const colour = css(palette.mid);
   if (colour !== shownGlowColour) glowLayer.style.setProperty("--glow-colour", (shownGlowColour = colour));
 

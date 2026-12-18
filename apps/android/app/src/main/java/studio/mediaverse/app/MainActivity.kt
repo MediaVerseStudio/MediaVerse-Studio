@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 // Links to the web (Privacy Policy, GitHub, MusicBrainz) open in the browser, never inside the app.
                 val url = request.url
-                if (url.host == ORIGIN_HOST) return false
+                if (url.scheme == "https" && url.host == ORIGIN_HOST) return false
                 if (url.scheme == "https" || url.scheme == "http") {
                     runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
                 }
@@ -288,6 +288,9 @@ class MainActivity : ComponentActivity() {
         SpectrumTap.listener = null
         SpectrumTap.envelopeListener = null
         SpectrumTap.resetListener = null
+        ShareServer.onChange = {}
+        ShareServer.onRemote = {}
+        CastHub.onChange = {}
         CastHub.stopDiscovery()
         main.removeCallbacks(ticker)
         controllerFuture?.let { MediaController.releaseFuture(it) }
@@ -298,7 +301,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         worker.shutdown()
-        web.destroy()
+        network.shutdown()
+        if (::web.isInitialized) web.destroy()
         super.onDestroy()
     }
 
@@ -436,7 +440,12 @@ class MainActivity : ComponentActivity() {
                     send(JSONObject().put("type", "writeGranted").put("id", id).put("ok", false))
                 } else {
                     pendingWrite = id
-                    askWrite.launch(IntentSenderRequest.Builder(MediaStore.createWriteRequest(contentResolver, uris).intentSender).build())
+                    runCatching {
+                        askWrite.launch(IntentSenderRequest.Builder(MediaStore.createWriteRequest(contentResolver, uris).intentSender).build())
+                    }.onFailure {
+                        pendingWrite = null
+                        send(JSONObject().put("type", "writeGranted").put("id", id).put("ok", false))
+                    }
                 }
             }
             "deleteLocal" -> worker.execute {

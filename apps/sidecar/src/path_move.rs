@@ -144,7 +144,7 @@ pub fn rewrite_json_file(path: &Path, rewriter: &Rewriter) -> std::io::Result<us
     let changed = rewrite_json(&mut value, rewriter);
     if changed > 0 {
         backup(path)?;
-        std::fs::write(path, serde_json::to_string(&value).map_err(io)?)?;
+        atomic_write(path, serde_json::to_string(&value).map_err(io)?.as_bytes())?;
     }
     Ok(changed)
 }
@@ -157,9 +157,24 @@ pub fn rewrite_text_file(path: &Path, rewriter: &Rewriter) -> std::io::Result<us
     let (out, changed) = rewrite_lines(&text, rewriter);
     if changed > 0 {
         backup(path)?;
-        std::fs::write(path, out)?;
+        atomic_write(path, out.as_bytes())?;
     }
     Ok(changed)
+}
+
+fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    let mut tmp_name = path
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    tmp_name.push(".tmp");
+    let tmp = path.with_file_name(tmp_name);
+    {
+        let mut file = std::fs::File::create(&tmp)?;
+        std::io::Write::write_all(&mut file, data)?;
+        file.sync_all()?;
+    }
+    std::fs::rename(&tmp, path)
 }
 
 fn backup(path: &Path) -> std::io::Result<()> {
@@ -185,22 +200,39 @@ pub fn rewrite_column(
         .filter_map(Result::ok)
         .collect();
     drop(statement);
+    let updates: Vec<(i64, String)> = rows
+        .into_iter()
+        .filter_map(|(rowid, old)| rewriter.map(&old).map(|new| (rowid, new)))
+        .collect();
+    if updates.is_empty() {
+        return Ok(0);
+    }
+    // Two-phase update: move every matched row to a unique sentinel first so chained (A->B, B->C)
+    // or swapped (A<->B) moves never collide on UNIQUE columns and silently drop rows.
+    for (rowid, _) in &updates {
+        let sentinel = format!("__mv_move_tmp_{rowid}__");
+        connection.execute(
+            &format!("UPDATE {table} SET {column} = ?1 WHERE rowid = ?2"),
+            params![sentinel, rowid],
+        )?;
+    }
     let mut changed = 0;
-    for (rowid, old) in rows {
-        if let Some(new) = rewriter.map(&old) {
-            // A row that would collide with another (the new path already has a row) is dropped: the other one is current.
-            match connection.execute(
-                &format!("UPDATE {table} SET {column} = ?1 WHERE rowid = ?2"),
-                params![new, rowid],
-            ) {
-                Ok(n) => changed += n,
-                Err(_) => {
-                    let _ = connection.execute(
-                        &format!("DELETE FROM {table} WHERE rowid = ?1"),
-                        params![rowid],
-                    );
-                }
+    for (rowid, new) in updates {
+        match connection.execute(
+            &format!("UPDATE {table} SET {column} = ?1 WHERE rowid = ?2"),
+            params![new, rowid],
+        ) {
+            Ok(n) => changed += n,
+            Err(rusqlite::Error::SqliteFailure(err, _))
+                if err.code == rusqlite::ErrorCode::ConstraintViolation =>
+            {
+                // A row that still collides with an unmoved row at the destination is dropped: the destination row is current.
+                let _ = connection.execute(
+                    &format!("DELETE FROM {table} WHERE rowid = ?1"),
+                    params![rowid],
+                );
             }
+            Err(err) => return Err(err),
         }
     }
     Ok(changed)

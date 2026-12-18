@@ -204,6 +204,10 @@ fn open_flac(path: &Path) -> Result<Arc<Track>, String> {
         loop {
             match frames.read_next_or_eof(std::mem::take(&mut buffer)) {
                 Ok(Some(block)) => {
+                    if block.channels() < u32::from(channels) {
+                        worker.fail("FLAC frame has fewer channels than header.".to_owned());
+                        return;
+                    }
                     chunk.clear();
                     let length = block.duration() as usize;
                     for i in 0..length {

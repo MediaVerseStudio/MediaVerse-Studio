@@ -270,8 +270,15 @@ document.addEventListener("visibilitychange", () => {
   // Samsung's player must let go while the app is in the background; pause audio so nothing leaks to Smart Hub,
   // and yield AVPlay teardown so Home presses never block.
   if (document.hidden) {
+    playMusicGen += 1;
+    musicStarting = false;
     if (!audio.paused) audio.pause();
     holdScreenSaver(false);
+    if (keepAwakeClip && keepAwakeClip.getAttribute("src")) {
+      keepAwakeClip.pause();
+      keepAwakeClip.removeAttribute("src");
+      keepAwakeClip.load();
+    }
     if (nativeClip !== "off" && nativeClip !== "failed") {
       window.setTimeout(() => {
         if (document.hidden) stopNativeClip();
@@ -288,6 +295,8 @@ document.addEventListener("visibilitychange", () => {
 let keepAwakeTimer: number | undefined;
 /** True from asking for music until it is asked of the player (the keep-awake clip starts first). */
 let musicStarting = false;
+/** Incremented whenever playback is cancelled (e.g. pressing Home), so stale startup timers never resume audio in the background. */
+let playMusicGen = 0;
 
 function keepAwake(): void {
   // Held off whenever music plays, on any screen (owner, 2026-11-04: Now Playing is its own screen saver, and the
@@ -318,8 +327,10 @@ function keepAwake(): void {
  * across songs until a pause has lasted 3 s.
  */
 function playMusic(): void {
+  const gen = ++playMusicGen;
   const go = (): void => {
     musicStarting = false;
+    if (document.hidden || gen !== playMusicGen) return;
     void audio.play().catch(() => undefined);
   };
   const clip = keepAwakeClip;
@@ -713,6 +724,7 @@ async function openJellyfin(session: JellyfinSession): Promise<void> {
     if (!tracks.length) throw new Error(`${session.name} has no music this account can see.`);
     leaveDrive();
     leaveDemo();
+    remoteFor = null;
     jelly = session;
     computerName = session.name;
     rememberSource("jellyfin");
@@ -748,6 +760,7 @@ function openDemoLibrary(): void {
   audio.pause();
   leaveDrive();
   leaveDemo();
+  remoteFor = null;
   jelly = null;
   demo = createDemoLibrary();
   computerName = "Sample library";
@@ -776,6 +789,7 @@ async function chooseDrive(chosen: Drive): Promise<void> {
     if (mine.stopped) return;
     if (drive?.library !== library) leaveDrive(); // the early library and the finished one are the same object
     leaveDemo();
+    remoteFor = null;
     jelly = null;
     drive = { drive: chosen, library };
     rememberSource("usb");
@@ -1156,6 +1170,7 @@ async function openLibrary(paired: Connection): Promise<void> {
     connection = paired;
     leaveDrive();
     leaveDemo();
+    remoteFor = null;
     jelly = null;
     rememberSource("computer");
     setMarkSource(computerMarks(paired), `computer:${paired.computer || paired.host}`);
@@ -3001,9 +3016,13 @@ function setImage(image: HTMLImageElement, track: ServerTrack | undefined, size:
   const source = track && trackCover(track, size);
   if (!source) {
     image.hidden = true;
+    image.removeAttribute("src");
     return;
   }
-  if (image.src === source) return;
+  if (image.src === source) {
+    if (image.complete && image.naturalWidth > 0) image.hidden = false;
+    return;
+  }
   image.hidden = true;
   image.onload = () => (image.hidden = false);
   image.onerror = () => (image.hidden = true);
@@ -3932,6 +3951,7 @@ function openPerson(person: Profile): void {
     if (listener?.id === person.id) {
       listener = null;
       showListenerTab();
+      if (markSource) useMarks(forListener(markSource.store, null, markSource.key));
     }
     if (!listProfiles().length) editingPeople = false;
     closeWhoModal("#who-person");

@@ -51,10 +51,14 @@ object CastHub {
     // ---------- Finding devices ----------
 
     private var manager: NsdManager? = null
-    private var listener: NsdManager.DiscoveryListener? = null
+    @Volatile private var listener: NsdManager.DiscoveryListener? = null
+    private var dlnaThread: Thread? = null
     private val toResolve = ArrayDeque<NsdServiceInfo>()
     private var resolving = false
     private val byServiceName = ConcurrentHashMap<String, String>()
+
+    /** True while at least one Cast or DLNA device is actively playing from this phone. */
+    fun hasActiveCast(): Boolean = playing.isNotEmpty()
 
     @Synchronized
     fun startDiscovery(context: Context) {
@@ -76,7 +80,8 @@ object CastHub {
         runCatching { nsd.discoverServices("_googlecast._tcp", NsdManager.PROTOCOL_DNS_SD, discovery) }.onFailure { Log.i(TAG, "cast search: ${it.message}"); listener = null }
         // DLNA renderers (Samsung TVs without the app, speakers): an SSDP search now and every half minute.
         val app = context.applicationContext
-        Thread({
+        dlnaThread?.interrupt()
+        dlnaThread = Thread({
             while (listener === discovery) {
                 try {
                     for (r in Dlna.search(app)) {
@@ -93,7 +98,7 @@ object CastHub {
                     try { Thread.sleep(30_000) } catch (_: InterruptedException) { return@Thread }
                 }
             }
-        }, "dlna-search").apply { isDaemon = true }.start()
+        }, "dlna-search").apply { isDaemon = true; start() }
     }
 
     @Synchronized
@@ -101,6 +106,12 @@ object CastHub {
         val l = listener ?: return
         runCatching { manager?.stopServiceDiscovery(l) }
         listener = null
+        dlnaThread?.interrupt()
+        dlnaThread = null
+        synchronized(toResolve) {
+            toResolve.clear()
+            resolving = false
+        }
     }
 
     private fun resolveNext() {
@@ -146,6 +157,7 @@ object CastHub {
             now.stop(closeDevice = true)
         }
         refreshService(context)
+        if (!hasActiveCast() && !ShareServer.enabled(context)) ShareServer.stop()
         onChange()
     }
 
@@ -302,6 +314,7 @@ object CastHub {
         }
 
         /** The state the page shows (the same words a TV running the app uses), with shuffle and repeat added. */
+        @Synchronized
         private fun report(playing: Boolean, positionMs: Long, durationMs: Long) {
             val next = JSONObject().put("id", queue.current.toString()).put("playing", playing).put("position_ms", positionMs)
                 .put("duration_ms", durationMs).put("at", System.currentTimeMillis()).put("shuffle", queue.shuffle).put("repeat", queue.repeat)
@@ -349,6 +362,7 @@ object CastHub {
         }
 
         /** The device started the song it was told about: the queue moves on without a load. */
+        @Synchronized
         private fun deviceMovedOn(s: CastStatus) {
             val after = queue.afterEnd() ?: return
             queue.moveTo(after)
@@ -366,14 +380,17 @@ object CastHub {
             preloadAhead()
         }
 
+        @Synchronized
         fun next() { queue.afterNext()?.let { load(it, 0.0) } }
 
+        @Synchronized
         fun previous() {
             val position = state?.optLong("position_ms") ?: 0
             if (position > 3000 || queue.index == 0) target.seek(0.0) else load(queue.index - 1, 0.0)
         }
 
         /** The phone's shuffle button, applied to this queue. */
+        @Synchronized
         fun toggleShuffle() {
             queue.toggleShuffle()
             Log.i(TAG, "${device.name}: shuffle ${queue.shuffle}, queue ${queue.ids.take(3)}")
@@ -383,6 +400,7 @@ object CastHub {
         }
 
         /** The phone's repeat button (off, all, one), applied to this queue. */
+        @Synchronized
         fun cycleRepeat() {
             queue.cycleRepeat()
             Log.i(TAG, "${device.name}: repeat ${queue.repeat}")
@@ -421,8 +439,8 @@ object CastHub {
                     // With a song queued the device may pass through "stopped" for a moment between two songs: look again before loading.
                     stoppedPolls = if (ended) stoppedPolls + 1 else 0
                     if (ended && System.currentTimeMillis() - loadedAt > 4000 && (nextUrl == null || stoppedPolls >= 3)) {
-                        val after = queue.afterEnd()
-                        if (after != null) load(after, 0.0) else { state = null; stop(closeDevice = false); playing.remove(device.id, this); refreshService(context); onChange(); return }
+                        val after = synchronized(this) { queue.afterEnd() }
+                        if (after != null) load(after, 0.0) else { state = null; stop(closeDevice = false); playing.remove(device.id, this); refreshService(context); if (!hasActiveCast() && !ShareServer.enabled(context)) ShareServer.stop(); onChange(); return }
                         continue
                     }
                     report(s.state == "PLAYING" || s.state == "TRANSITIONING", (s.position * 1000).toLong(), (s.duration * 1000).toLong())

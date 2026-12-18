@@ -39,9 +39,13 @@ export function initMediaBridge(player: Player, accent: () => string): void {
     const info = player.state();
     const here = player.now();
     const key = track?.source_uri ?? "";
-    if (key !== coverFor || (coverText === null && !cover.hidden)) {
+    if (key !== coverFor) {
       coverFor = key;
+      coverText = cover.hidden ? null : coverData(cover);
+    } else if (coverText === null && !cover.hidden) {
       coverText = coverData(cover);
+    } else if (cover.hidden && coverText !== null) {
+      coverText = null;
     }
     const volume = player.controls.volume();
     const state = {
@@ -77,6 +81,10 @@ export function initMediaBridge(player: Player, accent: () => string): void {
   player.onChange(() => publish());
   player.onTime(() => publish());
   cover.addEventListener("load", () => {
+    coverText = null;
+    publish(true);
+  });
+  cover.addEventListener("error", () => {
     coverText = null;
     publish(true);
   });

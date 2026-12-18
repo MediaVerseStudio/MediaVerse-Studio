@@ -604,6 +604,11 @@ function createLibraryShare({ settingsFile, source, log = () => {}, onChange = (
       response.end();
       return;
     }
+    if (size === 0) {
+      response.writeHead(200, { ...headers, "Content-Length": "0" });
+      response.end();
+      return;
+    }
     const { start, end } = range ?? { start: 0, end: size - 1 };
     response.writeHead(range ? 206 : 200, {
       ...headers,

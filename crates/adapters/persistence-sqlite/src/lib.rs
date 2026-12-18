@@ -27,6 +27,8 @@ impl SqliteLibraryRepository {
     pub fn open(path: &Path) -> Result<Self, ApplicationError> {
         let connection = Connection::open(path)
             .map_err(|error| ApplicationError::Repository(error.to_string()))?;
+        let _ = connection.busy_timeout(std::time::Duration::from_secs(10));
+        let _ = connection.execute_batch("PRAGMA journal_mode = WAL;");
         initialize_schema(&connection)?;
 
         Ok(Self { connection })

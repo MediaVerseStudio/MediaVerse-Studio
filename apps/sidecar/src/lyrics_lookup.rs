@@ -587,7 +587,7 @@ pub fn core_title(title: &str) -> String {
         }
         // "Song feat. Someone" without brackets.
         for marker in [" feat. ", " ft. ", " featuring "] {
-            if let Some(at) = text.to_lowercase().find(marker)
+            if let Some(at) = text.to_ascii_lowercase().find(marker)
                 && at > 0
             {
                 text = text[..at].trim_end().to_owned();

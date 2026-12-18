@@ -55,7 +55,7 @@ function setupMediaControls({ app, BrowserWindow, globalShortcut, ipcMain, nativ
       resizable: false,
       maximizable: false,
       fullscreenable: false,
-      alwaysOnTop: true,
+      alwaysOnTop: pinned,
       skipTaskbar: true,
       show: false,
       title: "MediaVerse Studio mini player",

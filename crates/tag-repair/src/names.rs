@@ -266,7 +266,7 @@ fn disc_folder(name: &str) -> Option<u32> {
 
 /// "Wrecktrospective [Disc 2]" → ("Wrecktrospective", Some(2)); also "(CD 2)", "- Disc 2".
 fn take_disc(name: &str) -> (String, Option<u32>) {
-    let lower = name.to_lowercase();
+    let lower = name.to_ascii_lowercase();
     for (open, close) in [("[", "]"), ("(", ")")] {
         if let (Some(start), Some(end)) = (lower.rfind(open), lower.rfind(close))
             && end > start

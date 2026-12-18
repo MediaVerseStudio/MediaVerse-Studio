@@ -663,7 +663,7 @@ export function initLibraryView(libraryRoot: HTMLElement, artistRoot: HTMLElemen
     if (alsoAlbums.length) {
       // A line and a note before the compilations the artist is on (owner, 2026-11-10).
       if (albums.length) holder.append(el("hr", "lib-result-rule"));
-      holder.append(el("h3", "lib-letter-heading lib-result-heading lib-also-heading", ` also appears in:`), songTable(alsoAlbums));
+      holder.append(el("h3", "lib-letter-heading lib-result-heading lib-also-heading", `${name} also appears in:`), songTable(alsoAlbums));
     }
     const sheet = el("div", "lib-artist-sheet");
     sheet.append(heading, holder);

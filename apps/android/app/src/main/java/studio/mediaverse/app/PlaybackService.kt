@@ -326,7 +326,7 @@ class PlaybackService : MediaLibraryService() {
         SleepTimer.cancel()
         SleepTimer.player = null
         OutputEq.detach()
-        ShareServer.stop()
+        if (!CastHub.hasActiveCast()) ShareServer.stop()
         session?.run {
             Resume.save(this@PlaybackService, player)
             player.release()

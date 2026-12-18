@@ -109,7 +109,12 @@ export class Jellyfin {
     if (reply.status === -1 || reply.status === -2) throw new JellyfinProblem("The Jellyfin server did not answer.", "unreachable");
     if (reply.status === 401) throw new JellyfinProblem("Jellyfin no longer accepts this phone. Sign in again.", "signed_out");
     if (reply.status < 200 || reply.status >= 300) throw new JellyfinProblem(`Jellyfin answered with an error (${reply.status}).`, "other");
-    return (reply.body ? JSON.parse(reply.body) : null) as T;
+    if (!reply.body) return null as T;
+    try {
+      return JSON.parse(reply.body) as T;
+    } catch {
+      throw new JellyfinProblem("Unexpected response from Jellyfin.", "other");
+    }
   }
 
   /** Whether a Jellyfin server answers at this address ("192.168.1.20", or with a port). */

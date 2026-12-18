@@ -190,11 +190,16 @@ fn apply_lofty(file: &Path, edit: &TagEdit) -> Result<(), String> {
             }
         }
         if let Some(lyrics) = &edit.lyrics {
+            let synced_only = matches!(lyrics, LyricsChange::Synced(_));
             let lyrics_keys: Vec<ItemKey> = tag
                 .items()
                 .filter_map(|item| {
-                    let matches_lyrics = matches!(item.key(), ItemKey::Lyrics)
-                        || matches!(item.key(), ItemKey::Unknown(k) if matches!(k.to_ascii_uppercase().as_str(), "SYNCEDLYRICS" | "LYRICS" | "UNSYNCEDLYRICS" | "UNSYNCED LYRICS"));
+                    let matches_lyrics = if synced_only {
+                        matches!(item.key(), ItemKey::Unknown(k) if k.eq_ignore_ascii_case("SYNCEDLYRICS"))
+                    } else {
+                        matches!(item.key(), ItemKey::Lyrics)
+                            || matches!(item.key(), ItemKey::Unknown(k) if matches!(k.to_ascii_uppercase().as_str(), "SYNCEDLYRICS" | "LYRICS" | "UNSYNCEDLYRICS" | "UNSYNCED LYRICS"))
+                    };
                     matches_lyrics.then(|| item.key().clone())
                 })
                 .collect();
@@ -218,11 +223,18 @@ fn apply_lofty(file: &Path, edit: &TagEdit) -> Result<(), String> {
                     }
                 }
             };
-            if !text.trim().is_empty() && !tag.insert_text(ItemKey::Lyrics, text.clone()) {
-                tag.push_unchecked(lofty::tag::TagItem::new(
-                    ItemKey::Lyrics,
-                    lofty::tag::ItemValue::Text(text),
-                ));
+            if !text.trim().is_empty() {
+                if synced_only {
+                    tag.push_unchecked(lofty::tag::TagItem::new(
+                        ItemKey::Unknown("SYNCEDLYRICS".to_owned()),
+                        lofty::tag::ItemValue::Text(text),
+                    ));
+                } else if !tag.insert_text(ItemKey::Lyrics, text.clone()) {
+                    tag.push_unchecked(lofty::tag::TagItem::new(
+                        ItemKey::Lyrics,
+                        lofty::tag::ItemValue::Text(text),
+                    ));
+                }
             }
         }
         tag.save_to_path(&temp, WriteOptions::default())

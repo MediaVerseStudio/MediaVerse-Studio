@@ -310,10 +310,12 @@ export function initLyricsReview(deps: LyricsReviewDeps): {
       scrubbing = false;
       seekTo(Number(seekBar.value));
     });
-    // The play button's label follows pauses made elsewhere (and the window being closed ends this).
+    // The play button's label follows pauses made elsewhere (and the window or dialog being closed ends this).
     let wasShown = false;
     const refresher = window.setInterval(() => {
-      if (box.isConnected) {
+      const dlg = box.closest("dialog");
+      const open = box.isConnected && (!dlg || dlg.open);
+      if (open) {
         wasShown = true;
         refreshTransport();
       } else if (wasShown) window.clearInterval(refresher);

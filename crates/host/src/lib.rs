@@ -914,20 +914,18 @@ impl Host {
     }
 
     fn write_track_tags(&self, request: TagEditRequest) -> Result<LibrarySnapshotView, ApiError> {
-        let root = self
-            .selected_root("Choose a music collection before editing tags.")?
-            .canonicalize()
-            .map_err(|error| ApiError {
-                code: "collection_unavailable",
-                message: error.to_string(),
-            })?;
+        let original_root = self.selected_root("Choose a music collection before editing tags.")?;
+        let canonical_root = original_root.canonicalize().map_err(|error| ApiError {
+            code: "collection_unavailable",
+            message: error.to_string(),
+        })?;
         let source = PathBuf::from(&request.source_uri)
             .canonicalize()
             .map_err(|error| ApiError {
                 code: "source_unavailable",
                 message: error.to_string(),
             })?;
-        if !source.starts_with(&root) {
+        if !source.starts_with(&canonical_root) {
             return Err(ApiError {
                 code: "source_outside_collection",
                 message: "Only files in the selected music collection can be edited.".to_owned(),
@@ -952,7 +950,7 @@ impl Host {
             message: error.to_string(),
         })?;
 
-        Ok(sync_collection(&self.state, &root)?.snapshot)
+        Ok(sync_collection(&self.state, &original_root)?.snapshot)
     }
 
     fn import_track(&self, request: ImportTrackRequest) -> Result<TrackView, ApiError> {

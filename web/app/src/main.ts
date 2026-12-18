@@ -68,7 +68,14 @@ if (serverLibrary()) {
     let told = "";
     const tell = (): void => {
       const now = savedDesktopSession();
-      if (!now || told === now.token) return;
+      if (!now) {
+        if (told) {
+          told = "";
+          void window.mediaVerse?.jellyfinStreamSession?.(null)?.catch(() => undefined);
+        }
+        return;
+      }
+      if (told === now.token) return;
       told = now.token;
       void window.mediaVerse?.jellyfinStreamSession?.({ base: now.base, token: now.token, userId: now.userId, deviceId: deviceId() })?.catch(() => undefined);
     };
@@ -1157,7 +1164,15 @@ function compilationToSend(): boolean | undefined {
   return compilationBox.checked ? true : initiallyCompilation ? false : undefined;
 }
 
+let savingTags = false;
+
+tagEditor.addEventListener("close", () => {
+  leaveBatchMode();
+  trackBeingEdited = null;
+});
+
 async function saveBatch(selected: Track[]): Promise<void> {
+  player.stopIfPlaying(selected.map((t) => t.source_uri));
   const requests = batchRequests(selected, {
     artist: artistEditor.value,
     album: albumEditor.value,
@@ -1189,23 +1204,25 @@ async function saveBatch(selected: Track[]): Promise<void> {
 
 tagEditorForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!trackBeingEdited) return;
-  if (batchTracks) {
-    await saveBatch(batchTracks);
-    return;
-  }
-  const parsedTrackNumber = trackNumberEditor.value === "" ? null : Number(trackNumberEditor.value);
-  const parsedReleaseYear = releaseYearEditor.value === "" ? null : Number(releaseYearEditor.value);
-  if (parsedTrackNumber !== null && (!Number.isInteger(parsedTrackNumber) || parsedTrackNumber < 1)) {
-    status.textContent = "Track number must be a positive whole number.";
-    return;
-  }
-  if (parsedReleaseYear !== null && (!Number.isInteger(parsedReleaseYear) || parsedReleaseYear < 1)) {
-    status.textContent = "Release year must be a positive whole number.";
-    return;
-  }
-
+  if (!trackBeingEdited || savingTags) return;
+  savingTags = true;
   try {
+    if (batchTracks) {
+      await saveBatch(batchTracks);
+      return;
+    }
+    const parsedTrackNumber = trackNumberEditor.value === "" ? null : Number(trackNumberEditor.value);
+    const parsedReleaseYear = releaseYearEditor.value === "" ? null : Number(releaseYearEditor.value);
+    if (parsedTrackNumber !== null && (!Number.isInteger(parsedTrackNumber) || parsedTrackNumber < 1)) {
+      status.textContent = "Track number must be a positive whole number.";
+      return;
+    }
+    if (parsedReleaseYear !== null && (!Number.isInteger(parsedReleaseYear) || parsedReleaseYear < 1)) {
+      status.textContent = "Release year must be a positive whole number.";
+      return;
+    }
+
+    player.stopIfPlaying([trackBeingEdited.source_uri]);
     status.textContent = "Writing tag changes…";
     const snapshot = await invoke<LibrarySnapshot>("write_track_tags", {
       request: {
@@ -1228,6 +1245,8 @@ tagEditorForm.addEventListener("submit", async (event) => {
   } catch (error) {
     const apiError = error as ApiError;
     status.textContent = apiError.message ?? "The tag changes could not be saved.";
+  } finally {
+    savingTags = false;
   }
 });
 

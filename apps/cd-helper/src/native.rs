@@ -400,13 +400,16 @@ impl LibcdioDrive {
             };
             let first = cdio_get_first_track_num(self.cdio);
             let count = cdio_get_num_tracks(self.cdio);
-            if first == CDIO_INVALID_TRACK || count == 0 {
+            if first == CDIO_INVALID_TRACK || count == CDIO_INVALID_TRACK || count == 0 {
                 return None;
             }
+            let Some(end) = first.checked_add(count) else {
+                return None;
+            };
             let found = CdText {
                 album: get(CDTEXT_FIELD_TITLE, 0),
                 artist: get(CDTEXT_FIELD_PERFORMER, 0),
-                tracks: (first..first + count)
+                tracks: (first..end)
                     .map(|number| {
                         (
                             get(CDTEXT_FIELD_TITLE, number),
@@ -439,10 +442,11 @@ impl OpticalDrive for LibcdioDrive {
         unsafe {
             let first = cdio_get_first_track_num(self.cdio);
             let count = cdio_get_num_tracks(self.cdio);
-            if first == CDIO_INVALID_TRACK || count == 0 {
+            if first == CDIO_INVALID_TRACK || count == CDIO_INVALID_TRACK || count == 0 {
                 return Err(DriveError::NoDisc);
             }
-            let tracks = (first..first + count)
+            let end = first.checked_add(count).ok_or(DriveError::NoDisc)?;
+            let tracks = (first..end)
                 .map(|number| TocTrack {
                     number,
                     start_lsn: cdio_get_track_lsn(self.cdio, number).max(0) as u32,

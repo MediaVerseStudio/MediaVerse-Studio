@@ -253,6 +253,8 @@ async function serveAudio(request) {
   }
 }
 
+let mainWindow = null;
+
 function createWindow() {
   // Opens where it was last time, kept wholly on a screen that is still there (D73).
   const bounds = initialBounds(screen, app.getPath("userData"));
@@ -279,6 +281,10 @@ function createWindow() {
 
   if (bounds.maximized) window.maximize();
   window.show();
+  mainWindow = window;
+  window.once("closed", () => {
+    if (mainWindow === window) mainWindow = null;
+  });
   manageWindowState(window, screen, app.getPath("userData"));
 
   // Right-click in a text box: spelling suggestions, Add to dictionary, and the editing items (the lyrics editor).
@@ -713,7 +719,7 @@ app.whenReady().then(() => {
   registerBridge();
   createWindow();
   // Media keys, the taskbar buttons and the mini player (issue #8).
-  setupMediaControls({ app, BrowserWindow, globalShortcut, ipcMain, nativeImage, screen, getMainWindow: () => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.getURL().includes("index.html")) ?? null });
+  setupMediaControls({ app, BrowserWindow, globalShortcut, ipcMain, nativeImage, screen, getMainWindow: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null) });
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {

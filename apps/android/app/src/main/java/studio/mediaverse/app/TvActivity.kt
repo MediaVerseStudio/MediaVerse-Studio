@@ -2,6 +2,8 @@ package studio.mediaverse.app
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
@@ -14,6 +16,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -61,18 +65,25 @@ object TvNetwork {
     }
 
     fun findLocalIpv4(): LanInfo? = runCatching {
-        val ifaces = NetworkInterface.getNetworkInterfaces() ?: return null
-        while (ifaces.hasMoreElements()) {
-            val iface = ifaces.nextElement()
-            if (!iface.isUp || iface.isLoopback || iface.isVirtual) continue
+        val ifaces = NetworkInterface.getNetworkInterfaces()?.toList() ?: return null
+        val candidates = mutableListOf<Pair<Int, LanInfo>>()
+        for (iface in ifaces) {
+            if (!iface.isUp || iface.isLoopback || iface.isVirtual || iface.isPointToPoint) continue
+            val name = iface.name.lowercase()
+            val priority = when {
+                name.startsWith("eth") || name.startsWith("en") -> 0
+                name.startsWith("wlan") || name.startsWith("wl") -> 1
+                else -> 2
+            }
             for (addr in iface.interfaceAddresses) {
                 val inet = addr.address as? Inet4Address ?: continue
                 val ip = inet.hostAddress ?: continue
                 if (inet.isLoopbackAddress || inet.isLinkLocalAddress || ip.startsWith("169.254.")) continue
-                return LanInfo(ip, prefixToSubnetMask(addr.networkPrefixLength.toInt()))
+                if (!ShareServer.isHomeNetworkAddress(ip)) continue
+                candidates += priority to LanInfo(ip, prefixToSubnetMask(addr.networkPrefixLength.toInt()))
             }
         }
-        null
+        candidates.minByOrNull { it.first }?.second
     }.getOrNull()
 }
 
@@ -82,6 +93,9 @@ object TvNetwork {
  */
 class TvActivity : ComponentActivity() {
     private lateinit var web: WebView
+    private val askLocalNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && ::web.isInitialized) web.reload()
+    }
 
     private inner class TvBridge {
         @JavascriptInterface
@@ -146,7 +160,7 @@ class TvActivity : ComponentActivity() {
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
-                if (url.host == ORIGIN_HOST) return false
+                if (url.scheme == "https" && url.host == ORIGIN_HOST) return false
                 if (url.scheme == "https" || url.scheme == "http") {
                     runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
                 }
@@ -159,6 +173,12 @@ class TvActivity : ComponentActivity() {
                 dispatchJsKey(TvKeyMap.JsKey("Escape", 27))
             }
         })
+
+        if (Build.VERSION.SDK_INT >= 37 &&
+            ContextCompat.checkSelfPermission(this, LOCAL_NETWORK_PERMISSION) != PackageManager.PERMISSION_GRANTED
+        ) {
+            askLocalNetwork.launch(LOCAL_NETWORK_PERMISSION)
+        }
 
         web.requestFocus()
         web.loadUrl("https://$ORIGIN_HOST/assets/tv/index.html")
@@ -225,5 +245,6 @@ class TvActivity : ComponentActivity() {
 
     companion object {
         private const val ORIGIN_HOST = "appassets.androidplatform.net"
+        private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
     }
 }

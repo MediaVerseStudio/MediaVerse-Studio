@@ -36,6 +36,8 @@ class SidecarClient {
       this.resolveReady = resolve;
       this.rejectReady = reject;
     });
+    // Prevent an UnhandledPromiseRejection if the sidecar fails/exits before the first invoke() awaits this.ready.
+    this.ready.catch(() => {});
 
     this.child = spawn(executable, ["--data-dir", dataDir], {
       stdio: ["pipe", "pipe", "inherit"],

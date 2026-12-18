@@ -44,8 +44,15 @@ class CastConnection(private val host: String, private val port: Int) {
         val context = SSLContext.getInstance("TLS")
         context.init(null, arrayOf<TrustManager>(castTrustManager()), SecureRandom())
         val s = context.socketFactory.createSocket() as SSLSocket
-        s.connect(InetSocketAddress(host, port), 8000)
-        s.startHandshake()
+        try {
+            s.connect(InetSocketAddress(host, port), 8000)
+            s.soTimeout = 8000
+            s.startHandshake()
+            s.soTimeout = 0
+        } catch (e: Exception) {
+            runCatching { s.close() }
+            throw e
+        }
         socket = s
         sendTo("receiver-0", NS_CONNECTION, JSONObject().put("type", "CONNECT"))
         connectedTo += "receiver-0"

@@ -264,9 +264,11 @@ pub fn name_variants(name: &str) -> Vec<String> {
                 .to_owned(),
         );
         push(&mut out, source.replace('\'', ""));
-        let lower = source.to_lowercase();
-        if let Some(rest) = lower.strip_prefix("the ") {
-            push(&mut out, source[source.len() - rest.len()..].to_owned());
+        if source
+            .get(..4)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("the "))
+        {
+            push(&mut out, source[4..].to_owned());
         } else {
             push(&mut out, format!("The {source}"));
         }

@@ -129,6 +129,7 @@ object Dlna {
         if (url.protocol != "http" || !ShareServer.isHomeNetworkAddress(url.host)) throw IOException("Only devices on the home network are spoken to.")
         val c = url.openConnection() as HttpURLConnection
         try {
+            c.instanceFollowRedirects = false
             c.requestMethod = method
             c.connectTimeout = timeoutMs
             c.readTimeout = timeoutMs

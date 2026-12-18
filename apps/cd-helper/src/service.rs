@@ -116,6 +116,12 @@ fn string_arg(args: &Value, name: &str) -> Result<String, (String, String)> {
 }
 
 fn decode_hex(text: &str) -> Result<Vec<u8>, (String, String)> {
+    if !text.is_ascii() {
+        return Err(error(
+            "invalid_arguments",
+            "'pressings_hex' is not hexadecimal",
+        ));
+    }
     if text.len() % 2 != 0 {
         return Err(error(
             "invalid_arguments",

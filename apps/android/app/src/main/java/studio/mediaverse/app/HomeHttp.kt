@@ -21,6 +21,12 @@ object HomeHttp {
             // IPv6 unique local addresses (fc00::/7) are the home-network range for IPv6.
             (address.address.size == 16 && (address.address[0].toInt() and 0xFE) == 0xFC)
 
+    /** True only when `host` resolves to at least one address and every resolved address is on the home network. */
+    fun allHomeAddresses(host: String): Boolean {
+        val addrs = InetAddress.getAllByName(host)
+        return addrs.isNotEmpty() && addrs.all { isHomeAddress(it) }
+    }
+
     /** Runs the page's request: `{id, method, url, headers, body, timeout}`; answers `{type: "http", id, status, body}`. */
     fun handle(message: JSONObject): JSONObject {
         val id = message.optString("id")
@@ -28,9 +34,10 @@ object HomeHttp {
         return try {
             val url = URL(message.optString("url"))
             if (url.protocol != "http" && url.protocol != "https") return reply(-2, "Only http and https addresses are used.")
-            if (InetAddress.getAllByName(url.host).none { isHomeAddress(it) }) return reply(-2, "Only addresses on the home network can be reached.")
+            if (!allHomeAddresses(url.host)) return reply(-2, "Only addresses on the home network can be reached.")
             val connection = url.openConnection() as HttpURLConnection
             try {
+                connection.instanceFollowRedirects = false
                 val timeout = message.optInt("timeout", 15_000).coerceIn(500, 60_000)
                 connection.connectTimeout = timeout
                 connection.readTimeout = timeout

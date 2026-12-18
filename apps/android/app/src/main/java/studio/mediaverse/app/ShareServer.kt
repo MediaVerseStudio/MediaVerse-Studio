@@ -131,6 +131,7 @@ private const val ARM_MS = 5 * 60_000L
     fun startForCasting(context: Context) = start(context, forCasting = true)
 
     /** `kind` is "audio" or "cover"; null when the phone has no home network address. */
+    @Synchronized
     fun castUrl(kind: String, id: Long, extra: String = ""): String? {
         val ip = addresses().firstOrNull() ?: return null
         val token = castToken ?: ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }.also { castToken = it }
@@ -145,13 +146,14 @@ private const val ARM_MS = 5 * 60_000L
     @Synchronized
     fun stop() {
         pairing = null
+        synchronized(remoteLock) { remoteLock.notifyAll() }
         runCatching { server?.close() }
         server = null
     }
 
     /** The phone's IPv4 addresses on the home network, for the Settings page. */
     fun addresses(): List<String> = runCatching {
-        NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+        NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback && !it.isPointToPoint }
             .flatMap { it.inetAddresses.toList() }.filterIsInstance<Inet4Address>().map { it.hostAddress ?: "" }
             .filter { isHomeNetworkAddress(it) && !it.startsWith("169.254.") }
     }.getOrDefault(emptyList())
@@ -243,6 +245,7 @@ private const val ARM_MS = 5 * 60_000L
                 if (headers.size > 50) return
             }
             val length = headers["content-length"]?.toIntOrNull() ?: 0
+            if (length < 0) return send(output, 400, "Bad length.")
             if (length > 4096) return send(output, 413, "Too big.")
             val body = ByteArray(length)
             var read = 0
@@ -517,7 +520,9 @@ private const val ARM_MS = 5 * 60_000L
 
     private fun streamAudio(request: Request, output: OutputStream, track: Track, head: Boolean) {
         val resolver = app.contentResolver
-        val size = runCatching { resolver.openFileDescriptor(track.uri, "r")?.use { it.statSize } }.getOrNull() ?: return send(output, 404, "This song's file is no longer there.")
+        val statSize = runCatching { resolver.openFileDescriptor(track.uri, "r")?.use { it.statSize } }.getOrNull() ?: return send(output, 404, "This song's file is no longer there.")
+        val size = if (statSize > 0) statSize else track.size
+        if (size <= 0) return send(output, 404, "This song's file is empty.")
         val range = parseRange(request.headers["range"], size)
         val type = resolver.getType(track.uri) ?: "audio/mpeg"
         val base = mapOf("Content-Type" to type, "Accept-Ranges" to "bytes", "Cache-Control" to "no-store")
@@ -529,8 +534,7 @@ private const val ARM_MS = 5 * 60_000L
         writeHead(output, if (range != null) 206 else 200, base + mapOf("Content-Length" to (span.last - span.first + 1).toString()) + (if (range != null) mapOf("Content-Range" to "bytes ${span.first}-${span.last}/$size") else emptyMap()))
         if (head) return output.flush()
         resolver.openInputStream(track.uri)?.use { stream ->
-            var skip = span.first
-            while (skip > 0) { val n = stream.skip(skip); if (n <= 0) break; skip -= n }
+            if (span.first > 0) stream.skipExactly(span.first)
             var left = span.last - span.first + 1
             val buffer = ByteArray(64 * 1024)
             while (left > 0) {

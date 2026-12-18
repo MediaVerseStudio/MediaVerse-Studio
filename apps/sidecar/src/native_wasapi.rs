@@ -259,8 +259,17 @@ impl Stream {
                 let buffer_frames = client.GetBufferSize().map_err(|e| describe(&e))?;
                 let event =
                     CreateEventW(None, false, false, PCWSTR::null()).map_err(|e| describe(&e))?;
-                client.SetEventHandle(event).map_err(|e| describe(&e))?;
-                let render: IAudioRenderClient = client.GetService().map_err(|e| describe(&e))?;
+                if let Err(e) = client.SetEventHandle(event) {
+                    let _ = CloseHandle(event);
+                    return Err(describe(&e));
+                }
+                let render: IAudioRenderClient = match client.GetService() {
+                    Ok(r) => r,
+                    Err(e) => {
+                        let _ = CloseHandle(event);
+                        return Err(describe(&e));
+                    }
+                };
                 return Ok(Stream {
                     client,
                     render,

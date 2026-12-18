@@ -92,7 +92,7 @@ object HomeSync {
             if (pieces.isEmpty()) return answer(null, "empty")
             val url = URL(message.optString("url"))
             if (url.protocol != "http" && url.protocol != "https") return answer(null, "bad address")
-            if (InetAddress.getAllByName(url.host).none { HomeHttp.isHomeAddress(it) }) return answer(null, "not on the home network")
+            if (!HomeHttp.allHomeAddresses(url.host)) return answer(null, "not on the home network")
             val mine = java.security.MessageDigest.getInstance("SHA-256")
             val theirs = java.security.MessageDigest.getInstance("SHA-256")
             context.contentResolver.openFileDescriptor(uriOf(local), "r")?.use { pfd ->
@@ -109,6 +109,7 @@ object HomeSync {
             for ((offset, length) in pieces) {
                 val connection = url.openConnection() as HttpURLConnection
                 try {
+                    connection.instanceFollowRedirects = false
                     connection.connectTimeout = 15_000
                     connection.readTimeout = 30_000
                     message.optJSONObject("headers")?.let { h -> h.keys().forEach { connection.setRequestProperty(it, h.optString(it)) } }
@@ -215,10 +216,11 @@ object HomeSync {
         try {
             val url = URL(message.optString("url"))
             if (url.protocol != "http" && url.protocol != "https") return fail("Only http and https addresses are used.")
-            if (InetAddress.getAllByName(url.host).none { HomeHttp.isHomeAddress(it) }) return fail("Only a server on the home network can be used.")
+            if (!HomeHttp.allHomeAddresses(url.host)) return fail("Only a server on the home network can be used.")
             val connection = url.openConnection() as HttpURLConnection
             val total: Long
             try {
+                connection.instanceFollowRedirects = false
                 connection.connectTimeout = 15_000
                 connection.readTimeout = 30_000
                 message.optJSONObject("headers")?.let { h -> h.keys().forEach { connection.setRequestProperty(it, h.optString(it)) } }
@@ -308,12 +310,13 @@ object HomeSync {
         return try {
             val url = URL(message.optString("url"))
             if (url.protocol != "http" && url.protocol != "https") return fail("Only http and https addresses are used.")
-            if (InetAddress.getAllByName(url.host).none { HomeHttp.isHomeAddress(it) }) return fail("Only a computer or server on the home network can be used.")
+            if (!HomeHttp.allHomeAddresses(url.host)) return fail("Only a computer or server on the home network can be used.")
             val uri = uriOf(media)
             val total = context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: return fail("The song cannot be read.")
             if (total <= 0) return fail("The song is empty.")
             val connection = url.openConnection() as HttpURLConnection
             try {
+                connection.instanceFollowRedirects = false
                 connection.connectTimeout = 15_000
                 connection.readTimeout = 120_000
                 connection.requestMethod = "POST"
