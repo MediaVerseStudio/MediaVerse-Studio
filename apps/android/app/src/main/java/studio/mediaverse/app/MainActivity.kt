@@ -91,6 +91,16 @@ class MainActivity : ComponentActivity() {
         else send(JSONObject().put("type", "shareRefused"))
     }
 
+    /** Asked when the person presses Search for a Jellyfin server and Android 17 has not allowed the home network yet. */
+    private val askNetworkToFindJellyfin = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) findJellyfin() else send(JSONObject().put("type", "jellyfinServers").put("servers", JSONArray()).put("localNetwork", false))
+    }
+
+    private fun findJellyfin() = network.execute {
+        val servers = runCatching { JellyfinDiscovery.find() }.getOrDefault(emptyList())
+        send(JSONObject().put("type", "jellyfinServers").put("servers", JellyfinDiscovery.toJson(servers)).put("localNetwork", canUseLocalNetwork()))
+    }
+
     /** What the Settings page shows about sharing with the TV, and a pairing code while a TV pairs. */
     private fun sendShare() {
         val devices = JSONArray()
@@ -409,6 +419,12 @@ class MainActivity : ComponentActivity() {
                 send(JSONObject().put("type", "eq").put("eq", OutputEq.state()))
             }
             "http" -> network.execute { send(HomeHttp.handle(message)) }
+            // Jellyfin servers on the home network (UDP discovery); asks Android 17's permission only when `ask` is set.
+            "findJellyfin" -> when {
+                canUseLocalNetwork() -> findJellyfin()
+                message.optBoolean("ask") -> askNetworkToFindJellyfin.launch(LOCAL_NETWORK)
+                else -> send(JSONObject().put("type", "jellyfinServers").put("servers", JSONArray()).put("localNetwork", false))
+            }
             // Keeping music from the home server on the phone (D177): is the phone on Wi-Fi, fetch one song, take songs off.
             "network" -> send(HomeSync.network(this))
             "download" -> network.execute {

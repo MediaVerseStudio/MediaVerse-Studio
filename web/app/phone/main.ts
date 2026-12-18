@@ -369,6 +369,12 @@ function onMessage(message: FromApp): void {
       computerLink.onNative(message);
       serverSend.onNative(message);
       break;
+    case "jellyfinServers":
+      jfFound = message.servers;
+      jfSearching = false;
+      if (message.localNetwork !== undefined) localNetworkGranted = message.localNetwork;
+      refreshSettings();
+      break;
     case "http": {
       const resolve = waitingHttp.get(message.id);
       waitingHttp.delete(message.id);
@@ -2143,6 +2149,24 @@ function refreshSettings(): void {
   }
 }
 
+/** Jellyfin servers the home network search found (null before the first search). */
+let jfFound: Array<{ id: string; name: string; address: string }> | null = null;
+let jfSearching = false;
+let jfSearchTimer: ReturnType<typeof setTimeout> | undefined;
+/** Asks the app to look for Jellyfin servers (Jellyfin's own UDP discovery); `ask` may show Android 17's home network prompt. */
+function searchJellyfin(ask: boolean): void {
+  jfSearching = true;
+  bridge.send({ type: "findJellyfin", ask });
+  clearTimeout(jfSearchTimer);
+  jfSearchTimer = setTimeout(() => {
+    if (!jfSearching) return;
+    jfSearching = false;
+    jfFound ??= [];
+    refreshSettings();
+  }, 30_000);
+  refreshSettings();
+}
+
 let connecting: { stopped: boolean } | null = null;
 async function connectJellyfin(host: string): Promise<void> {
   connecting = { stopped: false };
@@ -2239,7 +2263,37 @@ function flagSettings(): HTMLElement {
     });
     box.append(sync, out);
   } else {
-    box.append(el("p", "hint", "Connect to Jellyfin on your home network. Enter the server's address, then approve a code in Jellyfin (Quick Connect): nothing to type on the phone."));
+    box.append(el("p", "hint", "Connect to Jellyfin on your home network. Choose your server, then approve a code in Jellyfin (Quick Connect): nothing to type on the phone."));
+    // The first look needs no prompt; on Android 17 without the home network permission, Search asks for it.
+    if (jfFound === null && !jfSearching && localNetworkGranted) setTimeout(() => searchJellyfin(false), 0);
+    if (jfSearching) box.append(el("p", "hint", "Looking for Jellyfin servers on your home network…"));
+    for (const server of jfFound ?? []) {
+      const row = el("button", "switch-row");
+      row.type = "button";
+      const rowText = el("span", "row-text");
+      rowText.append(el("span", "row-title", server.name), el("span", "row-sub", server.address.replace(/^https?:\/\//, "")));
+      row.append(rowText);
+      row.disabled = !!connecting;
+      row.addEventListener("click", () => {
+        rememberHost(server.address.replace(/^https?:\/\//, ""));
+        void connectJellyfin(server.address);
+      });
+      box.append(row);
+    }
+    if (!jfSearching) {
+      const again = el("button", "switch-row");
+      again.type = "button";
+      const againText = el("span", "row-text");
+      const none = jfFound !== null && jfFound.length === 0;
+      againText.append(
+        el("span", "row-title", jfFound === null ? "Search my home network" : "Search again"),
+        el("span", "row-sub", !localNetworkGranted ? "Android asks to allow the home network first." : none ? "No Jellyfin server answered. Check the phone is on the home Wi-Fi, or type the address below." : ""),
+      );
+      again.append(againText);
+      again.addEventListener("click", () => searchJellyfin(true));
+      box.append(again);
+    }
+    box.append(el("p", "hint", "Or type its address:"));
     const field = el("input", "tv-name");
     field.type = "text";
     field.placeholder = "Server address, for example 192.168.1.20";

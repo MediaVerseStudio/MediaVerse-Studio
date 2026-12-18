@@ -49,6 +49,8 @@ export type FromApp =
   | { type: "lyrics"; id: string; lyrics: TrackLyrics }
   /** The answer to a `http` request: the status (-1 no answer, -2 refused) and the body text. */
   | { type: "http"; id: string; status: number; body: string }
+  /** Jellyfin servers that answered the home network search (UDP discovery); `localNetwork` false when Android 17 did not allow it. */
+  | { type: "jellyfinServers"; servers: Array<{ id: string; name: string; address: string }>; localNetwork?: boolean }
   /** Keeping music from the home server on the phone (D177): the connection, a song fetched (or not), how far it got, and songs taken off. */
   | { type: "network"; wifi: boolean; metered: boolean }
   | { type: "uploaded"; id: string; ok: boolean; already?: boolean; error?: string }
@@ -101,6 +103,8 @@ export type ToApp =
   | { type: "hello" }
   | { type: "askPermission" }
   | { type: "askLocalNetwork" }
+  /** Look for Jellyfin servers on the home network; `ask` lets Android 17 ask for the home network permission. */
+  | { type: "findJellyfin"; ask?: boolean }
   | { type: "openAppSettings" }
   | { type: "playlists"; playlists: unknown[] }
   | { type: "library"; reload?: boolean }
@@ -272,6 +276,9 @@ function standIn(onMessage: (message: FromApp) => void): Bridge {
       case "hello":
         setTimeout(() => onMessage({ type: "hello", permission: true, localNetwork: true, version: "browser" }), 0);
         emit();
+        break;
+      case "findJellyfin":
+        setTimeout(() => onMessage({ type: "jellyfinServers", servers: [], localNetwork: true }), 300);
         break;
       case "askLocalNetwork":
         setTimeout(() => onMessage({ type: "tvs", tvs: [], localNetwork: true }), 0);
