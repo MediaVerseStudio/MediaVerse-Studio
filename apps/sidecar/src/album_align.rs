@@ -7,7 +7,6 @@
 
 use crate::library_cover::resolve_in_library;
 use crate::tag_repair::{ScanState, album_folders, read_file};
-use lofty::file::TaggedFileExt;
 use mediaverse_metadata_tags::{TagField, patch_track_metadata, read_tag_fields};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -60,11 +59,7 @@ pub fn outliers(
 }
 
 fn has_cover(path: &Path) -> bool {
-    lofty::read_from_path(path).ok().is_some_and(|f| {
-        f.primary_tag()
-            .or_else(|| f.first_tag())
-            .is_some_and(|t| !t.pictures().is_empty())
-    })
+    mediaverse_metadata_tags::has_embedded_picture(path)
 }
 
 fn clean(value: &Option<String>) -> Option<String> {

@@ -269,28 +269,10 @@ pub(crate) fn embedded_pictures(file: &Path) -> Vec<(u8, Vec<u8>)> {
     if let Some(id3_pics) = read_id3_pictures(file) {
         return id3_pics;
     }
-    use lofty::file::TaggedFileExt;
-    use lofty::picture::PictureType;
-    let Ok(tagged) = lofty::read_from_path(file) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for tag in tagged.tags() {
-        for pic in tag.pictures() {
-            let data = pic.data();
-            if mime_of(data).is_none() {
-                continue;
-            }
-            let kind = match pic.pic_type() {
-                PictureType::CoverFront => 3,
-                PictureType::CoverBack => 4,
-                PictureType::Artist => 8,
-                _ => 0,
-            };
-            out.push((kind, data.to_vec()));
-        }
-    }
-    out
+    mediaverse_metadata_tags::read_embedded_pictures(file)
+        .into_iter()
+        .filter(|(_, data)| mime_of(data).is_some())
+        .collect()
 }
 
 fn read_id3_pictures(file: &Path) -> Option<Vec<(u8, Vec<u8>)>> {

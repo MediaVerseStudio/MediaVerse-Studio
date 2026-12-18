@@ -2633,7 +2633,7 @@ setInterval(() => {
   if (!audio.paused) rememberPosition();
 }, 5000);
 setInterval(() => {
-  if (screen === "playing" && showLyrics && !audio.paused && lyrics?.synced) followLyrics();
+  if (!document.hidden && screen === "playing" && showLyrics && !audio.paused && lyrics?.synced) followLyrics();
 }, 100);
 window.addEventListener("pagehide", rememberPosition);
 
@@ -3324,6 +3324,21 @@ const pen = canvas.getContext("2d")!;
 const levels = new Float32Array(BANDS);
 const peaks = new Float32Array(BANDS);
 let visFrame = 0;
+let visTimer = 0;
+
+function scheduleVisualizer(delayMs = 0): void {
+  if (visFrame || visTimer) return;
+  if (delayMs > 20) {
+    visTimer = window.setTimeout(() => {
+      visTimer = 0;
+      if (screen === "playing" && !document.hidden && !visFrame) {
+        visFrame = requestAnimationFrame(drawVisualizer);
+      }
+    }, delayMs);
+  } else {
+    visFrame = requestAnimationFrame(drawVisualizer);
+  }
+}
 let style: Style = STYLES[0];
 let styleIndex = 0;
 /**
@@ -3385,7 +3400,7 @@ function startVisualizer(): void {
   if (!lowPower && !audio.paused && track && !analysePending && !alreadyHandled && (!analysis || analysis.stopped)) {
     analyseCurrent();
   }
-  if (!visFrame) visFrame = requestAnimationFrame(drawVisualizer);
+  scheduleVisualizer();
 }
 
 /**
@@ -3417,7 +3432,15 @@ function setVisualizerMode(mode: VisualizerMode): void {
 const LOW_POWER_STORE = "mediaverse.tv.lowPower";
 let lowPower = false;
 try {
-  lowPower = localStorage.getItem(LOW_POWER_STORE) === "1";
+  const saved = localStorage.getItem(LOW_POWER_STORE);
+  if (saved !== null) {
+    lowPower = saved === "1";
+  } else {
+    // Auto-enable low power on budget Google TV devices (<= 2 GB RAM) so they stay cool and skip full-file PCM decode.
+    const isAndroidTv = Boolean((window as unknown as { mvAndroidTv?: unknown }).mvAndroidTv);
+    const memGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    if (isAndroidTv && typeof memGb === "number" && memGb <= 2) lowPower = true;
+  }
 } catch {
   // storage unavailable: default off
 }
@@ -3480,7 +3503,7 @@ function drawVisualizer(now: number): void {
       : (document.body.classList.contains("controls-faded") ? VIS_IDLE_FRAME_MS : VIS_FRAME_MS);
   const elapsed = lastDrawn ? now - lastDrawn : targetFrameMs; // the first frame is always drawn
   if (elapsed < targetFrameMs) {
-    visFrame = requestAnimationFrame(drawVisualizer); // not time for the next one yet
+    scheduleVisualizer(Math.max(0, Math.round(targetFrameMs - elapsed - 4)));
     return;
   }
   lastDrawn = now;
@@ -3541,8 +3564,10 @@ function drawVisualizer(now: number): void {
     }
     drawStyle(pen, style, levels, peaks, palette, now / 1000);
   }
-  if (moving || (!audio.paused && nowPlaying())) visFrame = requestAnimationFrame(drawVisualizer);
-  else lastDrawn = 0;
+  if (moving || (!audio.paused && nowPlaying())) {
+    // Sleep between frames instead of busy-spinning rAF at 60-120 Hz on TVs; cuts CPU/GPU heat noticeably.
+    scheduleVisualizer(targetFrameMs > 36 ? Math.max(0, targetFrameMs - 10) : 0);
+  } else lastDrawn = 0;
 }
 
 $<HTMLImageElement>("#np-cover").addEventListener("load", (event) => paletteFromCover(event.target as HTMLImageElement));

@@ -86,6 +86,36 @@ pub fn read_release_codes(path: &Path) -> (Option<String>, Option<String>) {
     )
 }
 
+/// Returns whether a track has at least one embedded picture in its tags.
+pub fn has_embedded_picture(path: &Path) -> bool {
+    read_tagged(path).ok().is_some_and(|f| {
+        f.primary_tag()
+            .or_else(|| f.first_tag())
+            .is_some_and(|t| !t.pictures().is_empty())
+    })
+}
+
+/// Returns all embedded pictures from a track's tags as `(id3_picture_kind, bytes)`.
+pub fn read_embedded_pictures(path: &Path) -> Vec<(u8, Vec<u8>)> {
+    use lofty::picture::PictureType;
+    let Ok(tagged) = read_tagged(path) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for tag in tagged.tags() {
+        for pic in tag.pictures() {
+            let kind = match pic.pic_type() {
+                PictureType::CoverFront => 3,
+                PictureType::CoverBack => 4,
+                PictureType::Artist => 8,
+                _ => 0,
+            };
+            out.push((kind, pic.data().to_vec()));
+        }
+    }
+    out
+}
+
 /// The tags and the file facts, from one read of the file.
 pub fn read_track_details(path: &Path) -> Result<(TrackMetadata, FileFacts), MetadataError> {
     let tagged_file = read_tagged(path).map_err(|error| MetadataError::Read {

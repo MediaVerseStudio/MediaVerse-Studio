@@ -47,10 +47,8 @@ pub fn survey(root: &Path) -> Value {
 }
 
 fn length_ms(path: &Path) -> Option<u64> {
-    use lofty::file::AudioFile;
-    lofty::read_from_path(path)
-        .ok()
-        .map(|f| f.properties().duration().as_millis() as u64)
+    mediaverse_metadata_tags::read_duration_secs(path)
+        .map(|s| (s * 1000.0).round() as u64)
         .filter(|ms| *ms > 0)
 }
 

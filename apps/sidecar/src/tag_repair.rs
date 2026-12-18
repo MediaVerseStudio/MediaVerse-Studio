@@ -10,8 +10,6 @@
 //! files, so a later scan skips folders that have not changed and resumes after a stop.
 
 use crate::lookup::{MetadataState, SourceResult, fail, http_get};
-use lofty::file::{AudioFile, TaggedFileExt};
-use lofty::tag::{Accessor, ItemKey};
 use mediaverse_disc_metadata::musicbrainz;
 use mediaverse_disc_metadata::settings::MetadataSettings;
 use mediaverse_tag_repair::{Folder, FolderFile, Proposal, Release, Tags, parse_releases, rank};
@@ -95,19 +93,19 @@ pub(crate) fn signature(files: &[PathBuf]) -> String {
 
 /// One file's tags and exact length, read without changing anything.
 pub fn read_file(path: &Path) -> Result<FolderFile, String> {
-    let tagged = mediaverse_metadata_tags::read_tagged(path).map_err(|e| e.to_string())?;
-    let length_ms = tagged.properties().duration().as_millis() as u64;
-    let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
-    let tags = tag.map_or_else(Tags::default, |tag| Tags {
-        title: tag.title().map(|v| v.into_owned()),
-        artist: tag.artist().map(|v| v.into_owned()),
-        album: tag.album().map(|v| v.into_owned()),
-        album_artist: tag.get_string(ItemKey::AlbumArtist).map(ToOwned::to_owned),
-        genre: tag.genre().map(|v| v.into_owned()),
-        year: tag.date().map(|d| u32::from(d.year)),
-        track: tag.track(),
-        disc: tag.disk(),
-    });
+    let (meta, facts) =
+        mediaverse_metadata_tags::read_track_details(path).map_err(|e| e.to_string())?;
+    let length_ms = facts.length_ms.unwrap_or(0);
+    let tags = Tags {
+        title: meta.title,
+        artist: meta.artist,
+        album: meta.album,
+        album_artist: meta.album_artist,
+        genre: meta.genre,
+        year: meta.release_year,
+        track: meta.track_number,
+        disc: facts.disc_number,
+    };
     Ok(FolderFile {
         path: path.to_string_lossy().into_owned(),
         stem: path

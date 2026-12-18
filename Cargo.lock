@@ -606,16 +606,13 @@ name = "mediaverse_cd_helper"
 version = "0.9.4"
 dependencies = [
  "mediaverse_accuraterip",
- "mediaverse_ripper",
  "serde",
- "serde_json",
 ]
 
 [[package]]
 name = "mediaverse_disc_metadata"
 version = "0.9.4"
 dependencies = [
- "mediaverse_accuraterip",
  "serde",
  "serde_json",
 ]
