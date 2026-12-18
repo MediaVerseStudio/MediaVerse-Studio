@@ -98,12 +98,12 @@ function createJellyfinStream({ fetchImpl = fetch, resolve = (host) => dns.looku
     const key = encodeURIComponent(signedIn.token);
     const lyrics = lyricsFromJellyfin(await getJson(base, `/Audio/${id}/Lyrics`).catch(() => null));
     return {
-      url: `${base}/Audio/${id}/stream?static=true&api_key=${key}`,
+      url: `${base}/Audio/${id}/stream?static=true&ApiKey=${key}`,
       mime: MIME_BY_CONTAINER[container] ?? "audio/mpeg",
       title: String(item?.Name ?? ""),
       artist: String(item?.Artists?.[0] ?? item?.AlbumArtist ?? "") || null,
       album: String(item?.Album ?? "") || null,
-      cover: `${base}/Items/${encodeURIComponent(item?.AlbumId ?? id)}/Images/Primary?maxWidth=800&api_key=${key}`,
+      cover: `${base}/Items/${encodeURIComponent(item?.AlbumId ?? id)}/Images/Primary?maxWidth=800&ApiKey=${key}`,
       seconds: Math.round((item?.RunTimeTicks ?? 0) / 10_000_000),
       lyrics,
     };

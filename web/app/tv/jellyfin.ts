@@ -151,8 +151,10 @@ export async function fetchJellyfinLibrary(session: JellyfinSession, progress?: 
   }
 }
 
+/** An <audio> element cannot send the Authorization header, so the token rides in `ApiKey` (Jellyfin's
+ * lower-case `api_key` is deprecated and can be switched off on 10.11 and later servers). */
 export function jellyfinAudioUrl(session: JellyfinSession, id: string): string {
-  return `${session.base}/Audio/${encodeURIComponent(id)}/stream?static=true&api_key=${encodeURIComponent(session.token)}`;
+  return `${session.base}/Audio/${encodeURIComponent(id)}/stream?static=true&ApiKey=${encodeURIComponent(session.token)}`;
 }
 
 export function jellyfinCoverUrl(session: JellyfinSession, track: ServerTrack, size: number): string {

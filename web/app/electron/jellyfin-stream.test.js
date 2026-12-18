@@ -102,10 +102,10 @@ test("a cast device is given a link to the server with the song's facts", async 
   const stream = createJellyfinStream({ fetchImpl });
   stream.setSession(SESSION);
   const info = await stream.castInfo(ID);
-  assert.equal(info.url, `http://192.168.68.13:8096/Audio/${ID}/stream?static=true&api_key=secret-token`);
+  assert.equal(info.url, `http://192.168.68.13:8096/Audio/${ID}/stream?static=true&ApiKey=secret-token`);
   assert.equal(info.mime, "audio/flac");
   assert.deepEqual([info.title, info.artist, info.album, info.seconds], ["Song", "Band", "Record", 245]);
-  assert.equal(info.cover, "http://192.168.68.13:8096/Items/abcabcabcabcabcabcabcabcabcabcab/Images/Primary?maxWidth=800&api_key=secret-token");
+  assert.equal(info.cover, "http://192.168.68.13:8096/Items/abcabcabcabcabcabcabcabcabcabcab/Images/Primary?maxWidth=800&ApiKey=secret-token");
   assert.deepEqual(info.lyrics, { synced: true, lines: [{ ms: 1000, text: "la" }], plain: "la" });
   assert.ok(calls.every((c) => c.headers.Authorization.includes('Token="secret-token"')));
   await assert.rejects(() => stream.castInfo("nope"));
