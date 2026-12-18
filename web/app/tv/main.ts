@@ -4162,17 +4162,13 @@ document.addEventListener("keydown", (event) => {
     }
   }
   else if (command === "play") {
-    if (screen === "browse") {
+    // Same rule as Play/Pause: the focused tile starts only when nothing is loaded; otherwise Play resumes.
+    if (screen === "browse" && !nowPlaying()) {
       const focused = current();
       const action = focused ? quickPlay.get(focused) : undefined;
-      if (action) {
-        action();
-        return;
-      }
-      if (!nowPlaying() && songs.length) {
-        play(songs, 0, true);
-        return;
-      }
+      if (action) action();
+      else if (songs.length) play(songs, 0, true);
+      return;
     }
     if (nowPlaying() && audio.paused) resume();
   }

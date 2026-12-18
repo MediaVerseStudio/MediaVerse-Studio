@@ -1728,6 +1728,75 @@ mod tests {
     }
 
     #[test]
+    fn flac_lyrics_edit_keeps_other_fields_custom_keys_and_cover() {
+        use lofty::file::TaggedFileExt;
+        use lofty::tag::TagExt;
+        let root = std::env::temp_dir().join(format!("mv-flac-keep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let data = root.join("data");
+        let flac_path = root.join("track.flac");
+        let samples: Vec<u32> = (0..16_384u32)
+            .map(|i| i.wrapping_mul(2_654_435_761))
+            .collect();
+        let raw = mediaverse_ripper::flac::encode_verified(&samples).unwrap();
+        let flac = mediaverse_ripper::flac::with_vorbis_comments(
+            &raw,
+            &[
+                ("TITLE", "T"),
+                ("ARTIST", "A"),
+                ("MOOD", "Calm"),
+                ("REPLAYGAIN_TRACK_GAIN", "-6.50 dB"),
+                ("LYRICS", "Old words"),
+            ],
+        )
+        .unwrap();
+        std::fs::write(&flac_path, flac).unwrap();
+        // A front cover, added the way another tagger would.
+        let png: &[u8] = &[
+            0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, b'I', b'H', b'D', b'R', 0,
+            0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 0x90, 0x77, 0x53, 0xDE,
+        ];
+        let tagged = lofty::read_from_path(&flac_path).unwrap();
+        let mut tag = tagged.primary_tag().unwrap().clone();
+        let mut pic = lofty::picture::Picture::from_reader(&mut std::io::Cursor::new(png)).unwrap();
+        pic.set_pic_type(lofty::picture::PictureType::CoverFront);
+        tag.push_picture(pic);
+        tag.save_to_path(&flac_path, lofty::config::WriteOptions::default())
+            .unwrap();
+
+        let path = flac_path.to_str().unwrap();
+        let check = |label: &str| {
+            let tagged = lofty::read_from_path(&flac_path).unwrap();
+            let vc: lofty::ogg::tag::VorbisComments =
+                tagged.primary_tag().unwrap().clone().into();
+            assert_eq!(vc.get("TITLE"), Some("T"), "{label}");
+            assert_eq!(vc.get("ARTIST"), Some("A"), "{label}");
+            assert_eq!(vc.get("MOOD"), Some("Calm"), "{label}");
+            assert_eq!(vc.get("REPLAYGAIN_TRACK_GAIN"), Some("-6.50 dB"), "{label}");
+            assert_eq!(
+                tagged.primary_tag().unwrap().pictures().len(),
+                1,
+                "cover lost: {label}"
+            );
+        };
+        check("before");
+        for (label, body) in [
+            ("set", json!({ "paths": [path], "lyrics": { "text": "[00:01.00]New" } })),
+            (
+                "keep_words",
+                json!({ "paths": [path], "lyrics": { "text": "[00:02.00]New" }, "keep_words": true }),
+            ),
+            ("clear", json!({ "paths": [path], "lyrics": { "clear": true } })),
+        ] {
+            let reply = update_track_media(&body, Some(&root), &data).unwrap();
+            assert_eq!(reply["results"][0]["ok"], true, "{label}: {reply}");
+            check(label);
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn flac_lyrics_can_be_written_and_read_back_via_lofty() {
         let root = std::env::temp_dir().join(format!("mv-flac-lyrics-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);

@@ -606,7 +606,8 @@ name = "mediaverse_cd_helper"
 version = "0.9.4"
 dependencies = [
  "mediaverse_accuraterip",
- "serde",
+ "mediaverse_ripper",
+ "serde_json",
 ]
 
 [[package]]

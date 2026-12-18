@@ -135,6 +135,8 @@ object Lyrics {
                     }
                 }
                 404 -> QueryOutcome.NotFound
+                // 408 (timeout) and 429 (rate limited) are worth retrying later, so they are not cached as a miss.
+                408, 429 -> QueryOutcome.TransientError
                 else -> if (code in 400..499) QueryOutcome.NotFound else QueryOutcome.TransientError
             }
         } finally {

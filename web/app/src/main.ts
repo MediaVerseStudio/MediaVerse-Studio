@@ -198,8 +198,14 @@ const nowPlaying = initNowPlaying(
 );
 const nowPlayingRoot = document.querySelector<HTMLElement>("#now-playing")!;
 const toggleNowPlaying = (): void => {
-  if (nowPlayingRoot.hidden) nowPlaying.open();
-  else nowPlayingRoot.hidden = true;
+  if (nowPlayingRoot.hidden) {
+    nowPlaying.open();
+    return;
+  }
+  const hadFocus = nowPlayingRoot.contains(document.activeElement);
+  nowPlayingRoot.hidden = true;
+  // Keep keyboard focus somewhere visible instead of on a button inside the now-hidden page.
+  if (hadFocus) document.querySelector<HTMLButtonElement>("#player-expand")?.focus();
 };
 document.querySelector<HTMLButtonElement>("#player-expand")!.addEventListener("click", toggleNowPlaying);
 document.addEventListener("keydown", (event) => {
