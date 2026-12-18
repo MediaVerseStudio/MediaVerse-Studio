@@ -155,16 +155,12 @@ let nativeClipPath: string | null = null;
 let nativeClip: "off" | "starting" | "on" | "failed" = avplay ? "off" : "failed";
 let nativeClipLastTime = -1;
 let nativeClipGen = 0;
+// FileSystemManager.toURI (Tizen 5.0+) replaces resolve() + File.toURI(), deprecated since Tizen 5.0; both give
+// file:///home/owner/apps_rw/MVStudioTV/res/wgt/keep-awake.mp4 on the bedroom TV (Tizen 9.0, 2026-12-17).
 try {
-  const fs = (window as unknown as { tizen?: { filesystem?: { resolve(where: string, ok: (dir: { toURI(): string }) => void, fail: () => void, mode: string): void } } }).tizen?.filesystem;
-  if (avplay && fs) {
-    fs.resolve("wgt-package", (dir) => {
-      nativeClipPath = `${dir.toURI()}/${KEEP_AWAKE_SOURCE}`;
-      if (!audio.paused) keepAwake();
-    }, () => (nativeClip = "failed"), "r");
-  } else {
-    nativeClip = "failed";
-  }
+  const fs = (window as unknown as { tizen?: { filesystem?: { toURI?(path: string): string } } }).tizen?.filesystem;
+  nativeClipPath = avplay && fs?.toURI ? fs.toURI(`wgt-package/${KEEP_AWAKE_SOURCE}`) : null;
+  if (!nativeClipPath) nativeClip = "failed";
 } catch {
   nativeClip = "failed";
 }
