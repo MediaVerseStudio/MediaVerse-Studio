@@ -1668,7 +1668,7 @@ feature works from the files alone; a signed-in Jellyfin server is one more sour
 
 ## D98 (2026-11-15): Android Auto queue choices; more reliable phone covers
 
-First drive in the Defender (13-inch screen): Auto works better. Two findings: (1) no way to add to or replace the queue from the
+First drive with a 13-inch car screen: Auto works better. Two findings: (1) no way to add to or replace the queue from the
 browse lists; (2) many albums showed a grey square on Now Playing although the files carry covers.
 - Inside every artist, album and genre list the car now offers **Play all**, **Shuffle all** and **Add all to queue** (media ids
   `act:<play|shuffle|add>:<list>:<key>`). "Add" appends and hands the unchanged queue back so the song keeps playing.
