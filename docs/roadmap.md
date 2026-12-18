@@ -86,6 +86,9 @@ Goal: guide new users cleanly through setup (`docs/setup-wizard.md`), then make 
 ### Priority 5: Upstream monitoring & multiplatform CI (`docs/ci.md`)
 - Add `apps/android` (`testDebugUnitTest`, `lint`, `assembleDebug`) and `web/app` (`tv:build`, `phone:build`) to GitHub Actions CI.
 - Perform monthly/release upstream checks on Media3/ExoPlayer, Android Auto, Android System WebView, Electron/Chromium, Tizen SDK/runtimes, Rust, LAME, and `libcdio` (no Dependabot version-update or Renovate config is currently enabled).
+- **Planned dependency upgrades (tracked 2026-12-17):**
+  - Upgrade `ort` (`=2.0.0-rc.10` → `2.0.0-rc.15`, matching ONNX Runtime `1.31`) together with the downloadable ONNX Runtime DLL manifest in `crates/lyric-engine` and `crates/page-reader`.
+  - Evaluate migrating `ureq` (`2.x` → `3.6.0`) in `apps/sidecar` and `crates/disc-metadata` while keeping Windows SChannel (`native-tls`) TLS behavior intact.
 
 ---
 

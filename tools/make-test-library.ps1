@@ -24,11 +24,11 @@ param(
   # smooths single-sample clicks away (measured 2026-11-03), so its 'clicks' tracks then scan clean.
   [ValidateRange(0, 9)] [int] $Quality = 0,
   [int] $Parallel = [Math]::Max(1, [Environment]::ProcessorCount - 1),
-  [string] $Lame = (Join-Path $PSScriptRoot '..\third_party\build\lame-4.0\x64\Release\lame.exe')
+  [string] $Lame = (Join-Path $PSScriptRoot '..\third_party\build\lame-4.1\x64\Release\lame.exe')
 )
 $ErrorActionPreference = 'Stop'
 if (Test-Path $Folder) { throw "The folder '$Folder' already exists; choose a new one." }
-if (-not (Test-Path $Lame)) { throw "LAME not found at '$Lame' (build it with tools\build-lame-4.0.ps1)." }
+if (-not (Test-Path $Lame)) { throw "LAME not found at '$Lame' (build it with tools\build-lame-4.1.ps1)." }
 $Lame = (Resolve-Path $Lame).Path
 New-Item -ItemType Directory -Path $Folder | Out-Null
 $work = Join-Path $Folder '.make-test-library'

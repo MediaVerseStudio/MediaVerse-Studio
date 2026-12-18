@@ -102,9 +102,9 @@ pub fn read_file(path: &Path) -> Result<FolderFile, String> {
         title: tag.title().map(|v| v.into_owned()),
         artist: tag.artist().map(|v| v.into_owned()),
         album: tag.album().map(|v| v.into_owned()),
-        album_artist: tag.get_string(&ItemKey::AlbumArtist).map(ToOwned::to_owned),
+        album_artist: tag.get_string(ItemKey::AlbumArtist).map(ToOwned::to_owned),
         genre: tag.genre().map(|v| v.into_owned()),
-        year: tag.year(),
+        year: tag.date().map(|d| u32::from(d.year)),
         track: tag.track(),
         disc: tag.disk(),
     });

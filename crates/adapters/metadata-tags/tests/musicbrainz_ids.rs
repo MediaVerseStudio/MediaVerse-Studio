@@ -52,7 +52,7 @@ fn another_tagger_reads_the_ids_and_an_edit_keeps_them() {
         let tagged = lofty::read_from_path(path).unwrap();
         let tag = tagged.primary_tag().expect("a tag").clone();
         (
-            tag.get_string(&ItemKey::MusicBrainzRecordingId)
+            tag.get_string(ItemKey::MusicBrainzRecordingId)
                 .map(str::to_owned),
             id3_user_text(path, "Acoustid Id"),
         )

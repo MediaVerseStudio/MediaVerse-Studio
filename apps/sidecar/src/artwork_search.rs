@@ -210,11 +210,11 @@ fn fill_clues(clues: ArtClues) -> ArtClues {
             if let Ok(tagged) = lofty::read_from_path(path) {
                 if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
                     if clues.barcode.is_empty() {
-                        clues.barcode = tag.get_string(&ItemKey::Barcode).unwrap_or("").to_owned();
+                        clues.barcode = tag.get_string(ItemKey::Barcode).unwrap_or("").to_owned();
                     }
                     if clues.catalog.is_empty() {
                         clues.catalog = tag
-                            .get_string(&ItemKey::CatalogNumber)
+                            .get_string(ItemKey::CatalogNumber)
                             .unwrap_or("")
                             .to_owned();
                     }

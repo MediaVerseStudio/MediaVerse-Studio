@@ -35,7 +35,7 @@ pub struct FileFacts {
  * is not four digits, as in the owner's "Countin' Cards") otherwise hides every tag of the file (owner, 2026-11-05).
  * The lenient read skips what it cannot parse.
  */
-pub fn read_tagged(path: &Path) -> lofty::error::Result<lofty::file::TaggedFile> {
+pub fn read_tagged(path: &Path) -> Result<lofty::file::TaggedFile, lofty::error::FileParseError> {
     use lofty::config::{ParseOptions, ParsingMode};
     lofty::read_from_path(path).or_else(|first| {
         lofty::probe::Probe::open(path)
@@ -67,10 +67,10 @@ pub fn read_track_details(path: &Path) -> Result<(TrackMetadata, FileFacts), Met
     Ok((
         tag.map_or_else(TrackMetadata::default, |tag| TrackMetadata {
             album: tag.album().map(|value| value.into_owned()),
-            album_artist: tag.get_string(&ItemKey::AlbumArtist).map(ToOwned::to_owned),
+            album_artist: tag.get_string(ItemKey::AlbumArtist).map(ToOwned::to_owned),
             artist: tag.artist().map(|value| value.into_owned()),
             genre: tag.genre().map(|value| value.into_owned()),
-            release_year: tag.year(),
+            release_year: tag.date().map(|d| u32::from(d.year)),
             track_number: tag.track(),
             title: tag.title().map(|value| value.into_owned()),
             compilation: None,
@@ -113,17 +113,17 @@ pub fn write_track_metadata(path: &Path, metadata: &TrackMetadata) -> Result<(),
 /// for, so in an MP3 the year was silently dropped when the tag was saved.
 fn set_year(tag: &mut lofty::tag::Tag, year: u32) {
     let rest = tag
-        .get_string(&ItemKey::RecordingDate)
+        .get_string(ItemKey::RecordingDate)
         .filter(|d| d.len() > 4 && d.is_char_boundary(4))
         .map(|d| d[4..].to_owned())
         .unwrap_or_default();
-    tag.remove_key(&ItemKey::Year);
+    tag.remove_key(ItemKey::Year);
     tag.insert_text(ItemKey::RecordingDate, format!("{year:04}{rest}"));
 }
 
 fn remove_year(tag: &mut lofty::tag::Tag) {
-    tag.remove_key(&ItemKey::Year);
-    tag.remove_key(&ItemKey::RecordingDate);
+    tag.remove_key(ItemKey::Year);
+    tag.remove_key(ItemKey::RecordingDate);
 }
 
 /// Saves `tag` into the file at `path` as ID3v2.3 where ID3 is used (what this program writes everywhere: Windows
@@ -160,7 +160,7 @@ fn write_options() -> WriteOptions {
 /// discarded when written as v2.3, which is how years were lost) and no frame lofty would write unreadably.
 fn id3_from_general(tag: lofty::tag::Tag) -> Result<lofty::id3::v2::Id3v2Tag, String> {
     use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, TimestampFrame};
-    let date = tag.get_string(&ItemKey::RecordingDate).map(str::to_owned);
+    let date = tag.get_string(ItemKey::RecordingDate).map(str::to_owned);
     let mut id3: Id3v2Tag = tag.into();
     if let Some(date) = date {
         // iTunes writes "2004-01-01T08:00:00Z"; anything that does not parse keeps at least its year.
@@ -189,7 +189,7 @@ fn id3_from_general(tag: lofty::tag::Tag) -> Result<lofty::id3::v2::Id3v2Tag, St
 /// Copies every tag value that has an ID3v2 place, and the pictures, from one file into a new MP3 (made from it by
 /// a conversion). The MP3 must have no tag yet. Checked by reading the MP3 back.
 pub fn copy_tags(from: &Path, to: &Path) -> Result<(), MetadataError> {
-    let read_error = |path: &Path, error: lofty::error::LoftyError| MetadataError::Read {
+    let read_error = |path: &Path, error: lofty::error::FileParseError| MetadataError::Read {
         path: path.to_path_buf(),
         message: error.to_string(),
     };
@@ -308,32 +308,32 @@ fn field_value(tag: &lofty::tag::Tag, field: TagField) -> Option<String> {
         TagField::Title => tag.title().map(|v| v.into_owned()),
         TagField::Artist => tag.artist().map(|v| v.into_owned()),
         TagField::Album => tag.album().map(|v| v.into_owned()),
-        TagField::AlbumArtist => tag.get_string(&ItemKey::AlbumArtist).map(ToOwned::to_owned),
+        TagField::AlbumArtist => tag.get_string(ItemKey::AlbumArtist).map(ToOwned::to_owned),
         TagField::Genre => tag.genre().map(|v| v.into_owned()),
-        TagField::Year => tag.year().map(|v| v.to_string()),
+        TagField::Year => tag.date().map(|d| d.year.to_string()),
         TagField::Track => tag.track().map(|v| v.to_string()),
         TagField::Disc => tag.disk().map(|v| v.to_string()),
         TagField::Compilation => tag
-            .get_string(&ItemKey::FlagCompilation)
+            .get_string(ItemKey::FlagCompilation)
             .map(ToOwned::to_owned),
         TagField::MusicBrainzReleaseId => tag
-            .get_string(&ItemKey::MusicBrainzReleaseId)
+            .get_string(ItemKey::MusicBrainzReleaseId)
             .map(ToOwned::to_owned),
         TagField::MusicBrainzReleaseGroupId => tag
-            .get_string(&ItemKey::MusicBrainzReleaseGroupId)
+            .get_string(ItemKey::MusicBrainzReleaseGroupId)
             .map(ToOwned::to_owned),
-        TagField::Language => tag.get_string(&ItemKey::Language).map(ToOwned::to_owned),
+        TagField::Language => tag.get_string(ItemKey::Language).map(ToOwned::to_owned),
         TagField::ReplayGainTrackGain => tag
-            .get_string(&ItemKey::ReplayGainTrackGain)
+            .get_string(ItemKey::ReplayGainTrackGain)
             .map(ToOwned::to_owned),
         TagField::ReplayGainTrackPeak => tag
-            .get_string(&ItemKey::ReplayGainTrackPeak)
+            .get_string(ItemKey::ReplayGainTrackPeak)
             .map(ToOwned::to_owned),
         TagField::ReplayGainAlbumGain => tag
-            .get_string(&ItemKey::ReplayGainAlbumGain)
+            .get_string(ItemKey::ReplayGainAlbumGain)
             .map(ToOwned::to_owned),
         TagField::ReplayGainAlbumPeak => tag
-            .get_string(&ItemKey::ReplayGainAlbumPeak)
+            .get_string(ItemKey::ReplayGainAlbumPeak)
             .map(ToOwned::to_owned),
     };
     text.filter(|value| !value.trim().is_empty())
@@ -359,7 +359,7 @@ fn set_field(
         (TagField::AlbumArtist, Some(v)) => {
             tag.insert_text(ItemKey::AlbumArtist, v.to_owned());
         }
-        (TagField::AlbumArtist, None) => tag.remove_key(&ItemKey::AlbumArtist),
+        (TagField::AlbumArtist, None) => tag.remove_key(ItemKey::AlbumArtist),
         (TagField::Genre, Some(v)) => tag.set_genre(v.to_owned()),
         (TagField::Genre, None) => tag.remove_genre(),
         (TagField::Year, Some(v)) => set_year(tag, number(v)?),
@@ -371,37 +371,37 @@ fn set_field(
         (TagField::Compilation, Some(v)) => {
             tag.insert_text(ItemKey::FlagCompilation, v.to_owned());
         }
-        (TagField::Compilation, None) => tag.remove_key(&ItemKey::FlagCompilation),
+        (TagField::Compilation, None) => tag.remove_key(ItemKey::FlagCompilation),
         (TagField::MusicBrainzReleaseId, Some(v)) => {
             tag.insert_text(ItemKey::MusicBrainzReleaseId, v.trim().to_owned());
         }
-        (TagField::MusicBrainzReleaseId, None) => tag.remove_key(&ItemKey::MusicBrainzReleaseId),
+        (TagField::MusicBrainzReleaseId, None) => tag.remove_key(ItemKey::MusicBrainzReleaseId),
         (TagField::MusicBrainzReleaseGroupId, Some(v)) => {
             tag.insert_text(ItemKey::MusicBrainzReleaseGroupId, v.trim().to_owned());
         }
         (TagField::MusicBrainzReleaseGroupId, None) => {
-            tag.remove_key(&ItemKey::MusicBrainzReleaseGroupId)
+            tag.remove_key(ItemKey::MusicBrainzReleaseGroupId)
         }
         (TagField::Language, Some(v)) => {
             tag.insert_text(ItemKey::Language, v.trim().to_owned());
         }
-        (TagField::Language, None) => tag.remove_key(&ItemKey::Language),
+        (TagField::Language, None) => tag.remove_key(ItemKey::Language),
         (TagField::ReplayGainTrackGain, Some(v)) => {
             tag.insert_text(ItemKey::ReplayGainTrackGain, v.trim().to_owned());
         }
-        (TagField::ReplayGainTrackGain, None) => tag.remove_key(&ItemKey::ReplayGainTrackGain),
+        (TagField::ReplayGainTrackGain, None) => tag.remove_key(ItemKey::ReplayGainTrackGain),
         (TagField::ReplayGainTrackPeak, Some(v)) => {
             tag.insert_text(ItemKey::ReplayGainTrackPeak, v.trim().to_owned());
         }
-        (TagField::ReplayGainTrackPeak, None) => tag.remove_key(&ItemKey::ReplayGainTrackPeak),
+        (TagField::ReplayGainTrackPeak, None) => tag.remove_key(ItemKey::ReplayGainTrackPeak),
         (TagField::ReplayGainAlbumGain, Some(v)) => {
             tag.insert_text(ItemKey::ReplayGainAlbumGain, v.trim().to_owned());
         }
-        (TagField::ReplayGainAlbumGain, None) => tag.remove_key(&ItemKey::ReplayGainAlbumGain),
+        (TagField::ReplayGainAlbumGain, None) => tag.remove_key(ItemKey::ReplayGainAlbumGain),
         (TagField::ReplayGainAlbumPeak, Some(v)) => {
             tag.insert_text(ItemKey::ReplayGainAlbumPeak, v.trim().to_owned());
         }
-        (TagField::ReplayGainAlbumPeak, None) => tag.remove_key(&ItemKey::ReplayGainAlbumPeak),
+        (TagField::ReplayGainAlbumPeak, None) => tag.remove_key(ItemKey::ReplayGainAlbumPeak),
     }
     Ok(())
 }
@@ -458,23 +458,23 @@ fn without_empty_utf16(tag: lofty::id3::v2::Id3v2Tag) -> Result<lofty::id3::v2::
     for mut frame in tag {
         let texts_and_encoding: Option<(Vec<String>, &mut TextEncoding)> = match &mut frame {
             Frame::Comment(f) => Some((
-                vec![f.description.clone(), f.content.clone()],
+                vec![f.description.to_string(), f.content.to_string()],
                 &mut f.encoding,
             )),
             Frame::UnsynchronizedText(f) => Some((
-                vec![f.description.clone(), f.content.clone()],
+                vec![f.description.to_string(), f.content.to_string()],
                 &mut f.encoding,
             )),
             Frame::UserText(f) => Some((
-                vec![f.description.clone(), f.content.clone()],
+                vec![f.description.to_string(), f.content.to_string()],
                 &mut f.encoding,
             )),
-            Frame::UserUrl(f) => Some((vec![f.description.clone()], &mut f.encoding)),
+            Frame::UserUrl(f) => Some((vec![f.description.to_string()], &mut f.encoding)),
             Frame::Picture(f) => Some((
                 vec![f.picture.description().unwrap_or_default().to_owned()],
                 &mut f.encoding,
             )),
-            Frame::Text(f) => Some((vec![f.value.clone()], &mut f.encoding)),
+            Frame::Text(f) => Some((vec![f.value.to_string()], &mut f.encoding)),
             _ => None,
         };
         if let Some((texts, encoding)) = texts_and_encoding {
@@ -518,7 +518,7 @@ fn set_id3_field(
             .into_iter()
             .filter_map(|f| match f {
                 Frame::UserText(ut) if ut.description.eq_ignore_ascii_case(desc) => {
-                    Some(ut.description.clone())
+                    Some(ut.description.to_string())
                 }
                 _ => None,
             })
@@ -623,7 +623,7 @@ pub fn patch_track_metadata(
     path: &Path,
     changes: &[(TagField, Option<String>)],
 ) -> Result<Vec<(TagField, Option<String>)>, MetadataError> {
-    let read_error = |error: lofty::error::LoftyError| MetadataError::Read {
+    let read_error = |error: lofty::error::FileParseError| MetadataError::Read {
         path: path.to_path_buf(),
         message: error.to_string(),
     };

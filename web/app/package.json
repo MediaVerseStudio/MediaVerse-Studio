@@ -20,7 +20,7 @@
     "capture:drive-setup": "electron scripts/capture-drive-setup.cjs"
   },
   "devDependencies": {
-    "electron": "^45.5.0",
+    "electron": "^45.8.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
   }

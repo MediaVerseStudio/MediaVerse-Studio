@@ -201,7 +201,8 @@ fn apply_lofty(file: &Path, edit: &TagEdit) -> Result<(), String> {
             let preserved_plain = if !synced_only
                 && matches!(lyrics, LyricsChange::Synced(lines) if lines.is_empty())
             {
-                tag.get_string(&ItemKey::Lyrics)
+                tag.get_string(ItemKey::Lyrics)
+                    .or_else(|| tag.get_string(ItemKey::UnsyncLyrics))
                     .map(|raw| {
                         let parsed = lrc::parse(raw);
                         if !parsed.plain.trim().is_empty() {
@@ -219,20 +220,9 @@ fn apply_lofty(file: &Path, edit: &TagEdit) -> Result<(), String> {
             } else {
                 String::new()
             };
-            let lyrics_keys: Vec<ItemKey> = tag
-                .items()
-                .filter_map(|item| {
-                    let matches_lyrics = if synced_only {
-                        matches!(item.key(), ItemKey::Unknown(k) if k.eq_ignore_ascii_case("SYNCEDLYRICS"))
-                    } else {
-                        matches!(item.key(), ItemKey::Lyrics)
-                            || matches!(item.key(), ItemKey::Unknown(k) if matches!(k.to_ascii_uppercase().as_str(), "SYNCEDLYRICS" | "LYRICS" | "UNSYNCEDLYRICS" | "UNSYNCED LYRICS"))
-                    };
-                    matches_lyrics.then(|| item.key().clone())
-                })
-                .collect();
-            for key in lyrics_keys {
-                tag.remove_key(&key);
+            tag.remove_key(ItemKey::Lyrics);
+            if !synced_only {
+                tag.remove_key(ItemKey::UnsyncLyrics);
             }
             let text = match lyrics {
                 LyricsChange::Remove => String::new(),
@@ -252,12 +242,9 @@ fn apply_lofty(file: &Path, edit: &TagEdit) -> Result<(), String> {
                 }
             };
             if !text.trim().is_empty() {
-                if synced_only {
-                    tag.push_unchecked(lofty::tag::TagItem::new(
-                        ItemKey::Unknown("SYNCEDLYRICS".to_owned()),
-                        lofty::tag::ItemValue::Text(text),
-                    ));
-                } else if !tag.insert_text(ItemKey::Lyrics, text.clone()) {
+                if !tag.insert_text(ItemKey::Lyrics, text.clone())
+                    && !tag.insert_text(ItemKey::UnsyncLyrics, text.clone())
+                {
                     tag.push_unchecked(lofty::tag::TagItem::new(
                         ItemKey::Lyrics,
                         lofty::tag::ItemValue::Text(text),
@@ -979,23 +966,8 @@ fn read_lofty_raw_lyrics(file: &Path) -> Option<String> {
                 .is_none_or(|p| p.tag_type() != t.tag_type())
         }));
     for tag in ordered_tags {
-        for key in [
-            ItemKey::Unknown("SYNCEDLYRICS".to_owned()),
-            ItemKey::Lyrics,
-            ItemKey::Unknown("LYRICS".to_owned()),
-            ItemKey::Unknown("UNSYNCEDLYRICS".to_owned()),
-        ] {
-            if let Some(raw) = tag.get_string(&key)
-                && !raw.trim().is_empty()
-            {
-                return Some(raw.to_owned());
-            }
-        }
-        for item in tag.items() {
-            let is_lyrics_key = matches!(item.key(), ItemKey::Lyrics)
-                || matches!(item.key(), ItemKey::Unknown(k) if matches!(k.to_ascii_uppercase().as_str(), "SYNCEDLYRICS" | "LYRICS" | "UNSYNCEDLYRICS" | "UNSYNCED LYRICS"));
-            if is_lyrics_key
-                && let Some(raw) = item.value().text()
+        for key in [ItemKey::Lyrics, ItemKey::UnsyncLyrics] {
+            if let Some(raw) = tag.get_string(key)
                 && !raw.trim().is_empty()
             {
                 return Some(raw.to_owned());

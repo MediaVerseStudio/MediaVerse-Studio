@@ -15,8 +15,8 @@ fn year_of(path: &Path) -> Option<i32> {
     use lofty::prelude::*;
     let tagged = lofty::read_from_path(path).ok()?;
     let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
-    tag.year()
-        .and_then(|y| i32::try_from(y).ok())
+    tag.date()
+        .map(|d| i32::from(d.year))
         .filter(|y| (1850..=2100).contains(y))
 }
 

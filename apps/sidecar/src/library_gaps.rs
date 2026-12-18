@@ -513,7 +513,8 @@ fn read_mp3_pictures_and_lyrics(file: &Path) -> (Vec<(String, u8, Vec<u8>)>, boo
     let mut tag_lyrics = false;
     for tag in tagged.tags() {
         if tag
-            .get_string(&ItemKey::Lyrics)
+            .get_string(ItemKey::Lyrics)
+            .or_else(|| tag.get_string(ItemKey::UnsyncLyrics))
             .is_some_and(|s| !s.trim().is_empty())
         {
             tag_lyrics = true;

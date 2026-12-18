@@ -17,7 +17,7 @@ mediaverse_lyric_engine = { path = "../../crates/lyric-engine" }
 # Lyrics by photo: reads booklet pictures with the PP-OCRv5 models (a separate download) and lays the text out as songs.
 mediaverse_page_reader = { path = "../../crates/page-reader" }
 # Reading tags and exact lengths for tag repair; already linked through the library's tag adapter (D31).
-lofty = "0.22.4"
+lofty = "0.26.0"
 # Writing the fixes the person applies (only the fields filled, through a checked copy); our own crate.
 mediaverse_metadata_tags = { path = "../../crates/adapters/metadata-tags" }
 # Defect scan results (ADR 0008); the same bundled SQLite the library database already uses.

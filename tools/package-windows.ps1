@@ -41,7 +41,7 @@ if (-not $SkipBuild) {
 
 $sidecar = Join-Path $root "target\release\mediaverse_sidecar.exe"
 $helper = Join-Path $root "target\x86_64-pc-windows-gnu\release\mediaverse_cd_helper.exe"
-$lame = Join-Path $root "third_party\build\lame-4.0\x64\Release\lame.exe"
+$lame = Join-Path $root "third_party\build\lame-4.1\x64\Release\lame.exe"
 $electron = Join-Path $app "node_modules\electron\dist"
 foreach ($needed in @($sidecar, $electron, (Join-Path $app "dist\index.html"))) {
     if (-not (Test-Path $needed)) { throw "Missing: $needed" }
@@ -83,7 +83,7 @@ $package = Get-Content (Join-Path $app "package.json") -Raw | ConvertFrom-Json
 
 Copy-Item $sidecar (Join-Path $out "resources\mediaverse_sidecar.exe")
 Copy-Item $helper (Join-Path $out "resources\mediaverse_cd_helper.exe")
-if (Test-Path $lame) { Copy-Item $lame (Join-Path $out "resources\lame.exe") } else { Write-Warning "LAME is not built (tools\build-lame-4.0.ps1): the test build will not make MP3 copies." }
+if (Test-Path $lame) { Copy-Item $lame (Join-Path $out "resources\lame.exe") } else { Write-Warning "LAME is not built (tools\build-lame-4.1.ps1): the test build will not make MP3 copies." }
 
 $commit = & (Join-Path $PSScriptRoot "git-commit.ps1")
 # Settings > About shows the build; the licences folder (D88) goes beside the program.

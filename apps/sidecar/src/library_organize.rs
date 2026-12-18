@@ -386,7 +386,7 @@ fn read_one(source_uri: &str) -> Song {
         .ok()
         .and_then(|f| {
             f.primary_tag().or_else(|| f.first_tag()).and_then(|tag| {
-                tag.get_string(&ItemKey::FlagCompilation)
+                tag.get_string(ItemKey::FlagCompilation)
                     .map(|v| matches!(v.trim(), "1" | "true" | "yes"))
             })
         })

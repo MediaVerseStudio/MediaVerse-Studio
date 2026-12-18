@@ -48,13 +48,13 @@ fn mp3_copies_are_made_in_the_library_tagged_checked_and_the_wavs_are_cleaned_up
     assert_eq!(tag.title().as_deref(), Some("Song 2"));
     assert_eq!(tag.artist().as_deref(), Some("The Watchmen"));
     assert_eq!(tag.album().as_deref(), Some("Brand New Day"));
-    assert_eq!(tag.get_string(&ItemKey::AlbumArtist), Some("The Watchmen"));
+    assert_eq!(tag.get_string(ItemKey::AlbumArtist), Some("The Watchmen"));
     assert_eq!(tag.track(), Some(2));
     assert_eq!(tag.track_total(), Some(12));
     assert_eq!(tag.disk(), Some(1));
     assert_eq!(tag.disk_total(), Some(2));
     assert_eq!(tag.genre().as_deref(), Some("Rock"));
-    assert_eq!(tag.year(), Some(1996));
+    assert_eq!(tag.date().map(|d| d.year), Some(1996));
     assert!(matches!(tag.tag_type(), lofty::tag::TagType::Id3v2));
     assert_eq!(&bytes[3..5], &[3, 0], "ID3v2.3");
 

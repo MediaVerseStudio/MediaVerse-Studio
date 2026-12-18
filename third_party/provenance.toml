@@ -55,19 +55,18 @@ blocker = "Its vendored cdda/paranoia build intentionally rejects MSVC targets. 
 approved_for_build = false
 
 [[source]]
-name = "LAME 4.0"
+name = "LAME 4.1"
 role = "MP3 encoding from verified PCM"
-upstream_url = "https://sourceforge.net/projects/lame/files/lame/4.0/"
-revision = "4.0"
-source_archive = "lame-4.0.tar.gz"
-sha256 = "3DF5124D5AD3A98312FFD7BA6A9B36230E4F8A3E66D3CE0F425E336C32D216EB"
+upstream_url = "https://sourceforge.net/projects/lame/files/lame/4.1/"
+revision = "4.1"
+source_archive = "lame-4.1.tar.gz"
+sha256 = "9E429838B6F7D222C1C8B13ABA22ADF51A3DBB5E85EF835A1A9DC3D17967BB11"
 license = "GNU Library General Public License, Version 2 or later (archive COPYING and lame --version)"
 integration = "Validated standalone subprocess only; no DLL linkage"
-patches = ["third_party/patches/lame-4.0-disable-optional-mpg123-prelink.patch"]
-build = "Visual Studio Build Tools 18.11.1; MSVC 19.51.36260; Release|x64; PlatformToolset=v145"
-artifact = "third_party/build/lame-4.0/x64/Release/lame.exe"
-artifact_sha256 = "44B59369F12C5A03C2B0E0462E11CFCF66575FDB26874364F667413385684445"
-rebuild_note = "2026-10-31: rebuilt from the same verified archive with tools/build-lame-4.0.ps1 in the electron-spike clone; lame.exe reports LAME 64bits version 4.0 and has SHA-256 55DBDF4F02E9154125140215FCD697517F93DD8A60366352E1FBC643976505C4. MSVC builds embed timestamps and paths, so the executable hash is not expected to be reproducible; the verified source archive hash above is the fixed reference."
+patches = []
+build = "Visual Studio Build Tools 18; Release|x64; PlatformToolset=v145"
+artifact = "third_party/build/lame-4.1/x64/Release/lame.exe"
+rebuild_note = "2026-12-17: built unmodified from the verified lame-4.1.tar.gz archive with tools/build-lame-4.1.ps1 (LAME 4.1 fixed the optional mpg123 pre-link condition upstream)."
 approved_for_build = true
 
 

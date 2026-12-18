@@ -11,11 +11,11 @@
 #>
 param(
   [Parameter(Mandatory)] [string] $Folder,
-  [string] $Lame = (Join-Path $PSScriptRoot "..\third_party\build\lame-4.0\x64\Release\lame.exe")
+  [string] $Lame = (Join-Path $PSScriptRoot "..\third_party\build\lame-4.1\x64\Release\lame.exe")
 )
 $ErrorActionPreference = "Stop"
 if (Test-Path $Folder) { throw "The folder '$Folder' already exists; choose a new one." }
-if (-not (Test-Path $Lame)) { throw "LAME not found at '$Lame' (build it with tools\build-lame-4.0.ps1)." }
+if (-not (Test-Path $Lame)) { throw "LAME not found at '$Lame' (build it with tools\build-lame-4.1.ps1)." }
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $electron = Join-Path $root "web\app\node_modules\electron\dist\electron.exe"
 New-Item -ItemType Directory -Path $Folder | Out-Null
