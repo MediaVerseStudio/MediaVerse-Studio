@@ -1,23 +1,44 @@
 # Builds the Linux TEST copy (tools/linux/package.sh), installs it on a clean Ubuntu machine and checks that it starts, and
 # runs the tests on Linux. The files are kept as downloads on the run's page. See docs/linux-plan.md.
 #
-# Runs on the Linux work branch and on demand; it is not yet a required check for main or develop.
+# Runs on develop when Linux code or the version number changed (tools/linux/needs-build.sh decides), and on demand. It is not a
+# required check for main or develop.
 name: Linux test build
 
 on:
   push:
-    branches: ["feat/linux-desktop"]
+    branches: ["develop"]
   workflow_dispatch:
 
-concurrency:
-  group: linux-${{ github.ref }}
-  cancel-in-progress: true
+# No concurrency group: a later push without Linux changes must not cancel a Linux build that is waiting or running.
 
 permissions:
   contents: read
 
 jobs:
+  decide:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Did Linux code or the version change?
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then answer="yes: started by hand"; else answer="$(bash tools/linux/needs-build.sh "$BEFORE" "$GITHUB_SHA")"; fi
+          echo "$answer" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "run=${answer%%:*}" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: decide
+    if: needs.decide.outputs.run == 'yes'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -73,6 +94,8 @@ jobs:
           if-no-files-found: ignore
 
   test:
+    needs: decide
+    if: needs.decide.outputs.run == 'yes'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:

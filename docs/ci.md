@@ -2,7 +2,7 @@
 
 `.github/workflows/ci.yml` runs automated Rust and web checks on a clean Windows machine when code is pushed to `main` or `develop`, on pull requests into `main` or `develop`, and on manual `workflow_dispatch` runs. Since the repository went public on `2026-11-25`, standard GitHub Actions runners are free for public repositories (including documentation-only updates, so the required `"test"` check always reports).
 
-`.github/workflows/linux.yml` builds and smoke-tests the Linux `.deb`/`.tar.gz` test bundle and runs Rust/web tests on `ubuntu-24.04` for `feat/linux-build` and manual runs.
+`.github/workflows/linux.yml` builds and smoke-tests the Linux `.deb`/`.tar.gz` test bundle and runs Rust/web tests on `ubuntu-24.04` when a push to `develop` changes Linux code or the version number (`tools/linux/needs-build.sh` decides; owner, 2026-12-19), and for manual runs.
 
 ## What runs today (`ci.yml`)
 - **Rust:** `cargo fmt --all --check` (standard `rustfmt`, no `rustfmt.toml`) and `cargo test --workspace`.
