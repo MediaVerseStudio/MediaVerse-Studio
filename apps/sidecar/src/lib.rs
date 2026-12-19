@@ -59,6 +59,8 @@ pub mod rip_job;
 pub mod scheduler;
 pub mod settings;
 pub mod sha256;
+#[cfg(not(windows))]
+pub mod symphonia_decode;
 pub mod tag_repair;
 pub mod tag_standard;
 pub mod title_tidy;
