@@ -95,6 +95,7 @@ async function saveJpg(win, name) {
 }
 
 app.disableHardwareAcceleration();
+app.on("window-all-closed", () => {}); // the TV window closes before the PDF is made; do not quit then
 app.whenReady().then(async () => {
   try {
     // Capture extra live screenshots (Sources, Visualizer, Settings, Exit popup) & verify QA flows
@@ -165,11 +166,14 @@ app.whenReady().then(async () => {
 });
 '@
   Set-Content -Path $pdfHelper -Value $helperCode -Encoding UTF8
+  $startedAt = Get-Date
   try {
     $proc = Start-Process -FilePath $electron -ArgumentList @($pdfHelper, $uiHtml, $uiPdf, $distIndex, $assetsDir) -Wait -PassThru
     if ($proc.ExitCode -ne 0) {
       Write-Warning "Electron screenshot/PDF helper exited with code $($proc.ExitCode). Continuing with packaging..."
-    } elseif (Test-Path $uiPdf) {
+    } elseif (-not (Test-Path $uiPdf) -or (Get-Item $uiPdf).LastWriteTime -lt $startedAt) {
+      Write-Warning "The UI Description PDF was not exported: $uiPdf is missing or out of date."
+    } else {
       Write-Host "Exported UI Description PDF: $uiPdf" -ForegroundColor Green
     }
   } finally {
