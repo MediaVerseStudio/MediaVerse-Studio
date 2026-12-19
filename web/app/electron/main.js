@@ -1,5 +1,5 @@
 const { attach: attachEditMenu } = require("./edit-menu");
-const { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, powerSaveBlocker, protocol, screen, session, shell } = require("electron");
+const { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, powerSaveBlocker, protocol, screen, session, shell } = require("electron");
 const { setupMediaControls } = require("./media-setup");
 const { isAllowedExternal } = require("./external-links");
 const { seedPage } = require("./musicbrainz-seed");
@@ -34,6 +34,20 @@ app.setName("MediaVerse Studio");
 if (process.env.MEDIAVERSE_USER_DATA) {
   app.setPath("userData", process.env.MEDIAVERSE_USER_DATA);
 }
+
+// One copy at a time (single-instance.js). Asked here, once the data folder is settled and before anything else is started.
+const { holdSingleInstance } = require("./single-instance");
+let quitting = false;
+let mediaControls = null;
+const onlyCopy = holdSingleInstance(app, {
+  isQuitting: () => quitting,
+  showWindow: () => {
+    if (mainWindow) mediaControls?.showMain();
+  },
+});
+if (!onlyCopy) app.quit();
+
+const { checkForUpdate } = require("./update-check");
 const { SidecarClient, resolveSidecarPath } = require("./sidecar");
 const { toEnvelope } = require("./ipc-envelope");
 
@@ -90,6 +104,7 @@ const allowedCommands = new Set([
   "organize_last",
   "library_loudness_status",
   "loudness_gains",
+  "similar_songs",
   "get_loudness_settings",
   "levelling_tags_albums",
   "levelling_tags_preview",
@@ -402,15 +417,24 @@ function registerBridge() {
     }
     return awake !== null;
   });
+  // The app's own package.json (app.getVersion() reports Electron's when started by a test script).
+  const ownVersion = () => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8")).version || app.getVersion();
+    } catch {
+      return app.getVersion();
+    }
+  };
   ipcMain.handle("mediaverse:about", (event) => {
     if (!fromApp(event)) return null;
     let commit = null;
     try { commit = fs.readFileSync(path.join(__dirname, "..", "commit.txt"), "utf8").trim() || null; } catch { /* from source */ }
-    // The app's own package.json (app.getVersion() reports Electron's when started by a test script).
-    let version = app.getVersion();
-    try { version = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8")).version || version; } catch { /* keep */ }
-    return { version, electron: process.versions.electron, commit, licences: licencesFolder() !== null };
+    return { version: ownVersion(), electron: process.versions.electron, commit, licences: licencesFolder() !== null, packaged: app.isPackaged };
   });
+  // Whether a newer version is out (update-check.js); the page asks, and shows the answer.
+  ipcMain.handle("mediaverse:check-update", (event) =>
+    fromApp(event) ? checkForUpdate({ fetch: (url, options) => net.fetch(url, options), current: ownVersion(), platform: process.platform }) : null,
+  );
   ipcMain.handle("mediaverse:open-licences", async (event) => {
     const folder = fromApp(event) ? licencesFolder() : null;
     if (!folder) return false;
@@ -667,7 +691,6 @@ function startLibraryShare() {
 // Stability: if the sidecar stops unexpectedly (a crash), it is started again, so the program does not stay
 // broken until it is restarted by hand. Every caller reaches it through `sidecar` at call time, so the new one
 // is used at once. At most 5 restarts in 10 minutes, so a sidecar that cannot start does not loop.
-let quitting = false;
 const restarts = [];
 
 function startSidecar() {
@@ -699,6 +722,7 @@ function startSidecar() {
 }
 
 app.whenReady().then(() => {
+  if (!onlyCopy) return; // this copy is closing again: another one is open
   // The default Electron menu (File, Edit, View, Window, Help) offered nothing the app uses (D86).
   Menu.setApplicationMenu(null);
   // Spell checking in text boxes (the lyrics editor), in the language of the system and in English.
@@ -720,7 +744,7 @@ app.whenReady().then(() => {
   registerBridge();
   createWindow();
   // Media keys, the taskbar buttons and the mini player (issue #8).
-  setupMediaControls({ app, BrowserWindow, globalShortcut, ipcMain, nativeImage, screen, getMainWindow: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null) });
+  mediaControls = setupMediaControls({ app, BrowserWindow, globalShortcut, ipcMain, nativeImage, screen, getMainWindow: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null) });
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {

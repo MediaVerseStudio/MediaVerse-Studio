@@ -45,6 +45,7 @@ import { initDialect } from "./dialect-ui";
 import { renderLanguageSettings } from "./language-settings";
 import { initMediaBridge } from "./media-bridge";
 import { renderAboutSettings } from "./about-settings";
+import { initUpdateNotice } from "./update-notice";
 import { renderJellyfinSettings } from "./jellyfin-settings";
 import { renderProblemSync } from "./problem-sync-ui";
 import { renderProfilesSettings } from "./profiles-settings";
@@ -224,6 +225,10 @@ initVisualizer(player.signal, ambient.motion);
 // Media keys, the taskbar buttons and the mini player (issue #8): the page tells the program what plays and does what it is asked.
 initMediaBridge(player, () => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
 initAutoDj(player, () => tracks);
+// A song that could not be played is skipped; the line at the bottom says so.
+player.onTrouble((text) => {
+  if (statusElement) statusElement.textContent = text;
+});
 // "Play on the TV" (D76): the TV button in the player bar.
 initPlayOnTv(
   playerBar,
@@ -258,6 +263,7 @@ const refreshFromWizard = (): void => {
   });
   void showCollectionRoot();
 };
+void initUpdateNotice(document.querySelector<HTMLElement>("#update-notice")!);
 void renderAboutSettings(document.querySelector<HTMLElement>("#settings-about")!, () => {
   void openSetupWizard(refreshFromWizard, () => void gettingStarted.render(), {
     onAccentChange: (hex) => accent.setDefault(hex),

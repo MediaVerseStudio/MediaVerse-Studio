@@ -50,7 +50,9 @@ export async function copyText(text: string): Promise<boolean> {
   return window.mediaVerse?.copyText ? window.mediaVerse.copyText(text) : false;
 }
 
-export type AboutInfo ={ version: string; electron: string; commit: string | null; licences: boolean };
+export type AboutInfo ={ version: string; electron: string; commit: string | null; licences: boolean; /** An installed copy, not one run from source. */ packaged?: boolean };
+/** Whether a newer version is out (electron/update-check.js); "unknown" when the release list could not be read. */
+export type UpdateAnswer = { state: "newer" | "current" | "unknown"; version: string | null; page: string };
 
 type ElectronBridge = {
   chooseFolder(title?: string): Promise<string | null>;
@@ -64,6 +66,7 @@ type ElectronBridge = {
   keepAwake?(on: boolean): Promise<boolean>;
   /** Settings > About (D88): version and whether the licences folder is there. */
   about?(): Promise<AboutInfo>;
+  checkUpdate?(): Promise<UpdateAnswer | null>;
   /** Opens the licences folder (licence texts, notices, how to get the source) in Explorer. */
   openLicences?(): Promise<boolean>;
   copyText?(text: string): Promise<boolean>;
@@ -207,6 +210,10 @@ export async function keepAwake(on: boolean): Promise<boolean> {
 
 export async function aboutInfo(): Promise<AboutInfo | null> {
   return electronBridge?.about ? electronBridge.about() : null;
+}
+
+export async function checkUpdate(): Promise<UpdateAnswer | null> {
+  return electronBridge?.checkUpdate ? electronBridge.checkUpdate() : null;
 }
 
 export async function openLicences(): Promise<boolean> {

@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld("mediaVerse", {
   musicbrainzAddRelease: (release) => ipcRenderer.invoke("mediaverse:musicbrainz-add-release", release),
   showInFolder: (filePath) => ipcRenderer.invoke("mediaverse:show-in-folder", String(filePath)),
   about: () => ipcRenderer.invoke("mediaverse:about"),
+  /** Whether a newer version is out: `{ state, version, page }`. */
+  checkUpdate: () => ipcRenderer.invoke("mediaverse:check-update"),
   /** Holds off sleep while a long job runs. */
   keepAwake: (on) => ipcRenderer.invoke("mediaverse:keep-awake", on === true),
   openLicences: () => ipcRenderer.invoke("mediaverse:open-licences"),

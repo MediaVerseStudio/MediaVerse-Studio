@@ -142,7 +142,20 @@ function setupMediaControls({ app, BrowserWindow, globalShortcut, ipcMain, nativ
     if (mini && !mini.isDestroyed()) mini.destroy();
   });
   drawThumbs();
-  return { openMini, state: () => state, title: () => nowPlayingText(state) };
+  /** Brings the program forward when it is started again: out of the mini player, the taskbar or from behind other windows. */
+  function showMain() {
+    if (mini && !mini.isDestroyed()) {
+      mini.close(); // its "closed" handler brings the main window back
+      return;
+    }
+    const main = getMainWindow();
+    if (!main || main.isDestroyed()) return;
+    if (main.isMinimized()) main.restore();
+    main.show();
+    main.focus();
+  }
+
+  return { openMini, showMain, state: () => state, title: () => nowPlayingText(state) };
 }
 
 module.exports = { setupMediaControls };

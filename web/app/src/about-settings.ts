@@ -1,8 +1,9 @@
-// Settings > About (D88): which version this is, the licence, and the button that opens the licences folder
+// Settings > About (D88): which version this is, whether a newer one is out, the licence, and the button that opens the licences folder
 // (licence texts and notices for everything bundled, and how to get the source). All text is set with textContent.
 
 import { aboutInfo, openExternal, openLicences } from "./desktop-bridge";
 import { el } from "./dom";
+import { renderUpdateSettings } from "./update-notice";
 import { ISSUE_BOARD, SUPPORT_INTRO, SUPPORT_LINKS } from "./support-services";
 
 const CONTACT = "contact@mediaverse.studio";
@@ -66,5 +67,5 @@ export async function renderAboutSettings(root: HTMLElement, onRerunWizard?: () 
     support.append(row);
   }
 
-  root.replaceChildren(heading, el("p", "about-version", version), licence, parts, actions, board, support);
+  root.replaceChildren(heading, el("p", "about-version", version), ...(info ? [renderUpdateSettings(info.version)] : []), licence, parts, actions, board, support);
 }

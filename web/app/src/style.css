@@ -1594,6 +1594,28 @@ body[data-page="settings"] .backdrop-shade { background: linear-gradient(to bott
 .lib-crumbs .lib-crumb { color: var(--accent); }
 
 /* Settings > About (D88). */
+/* "A new version is out" (update-notice.ts): a small card above the player bar, on every page, that moves nothing. */
+.update-notice {
+  position: fixed;
+  left: 1.5rem;
+  bottom: calc(var(--player-height, 0px) + 1rem);
+  z-index: 44;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: min(24rem, calc(100vw - 3rem));
+  padding: 0.7rem 0.9rem;
+  font-size: 0.9rem;
+  color: var(--ink);
+  background: rgba(14, 11, 9, 0.96);
+  border: 1px solid var(--hairline-hover);
+  border-left: 3px solid var(--accent);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+}
+.update-notice[hidden] { display: none; }
+.update-notice > span { flex-basis: 100%; }
+
 .about-heading { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.4rem; }
 .about-emblem { height: 4.4rem; width: auto; }
 .about-wordmark { height: 2.8rem; width: auto; }
