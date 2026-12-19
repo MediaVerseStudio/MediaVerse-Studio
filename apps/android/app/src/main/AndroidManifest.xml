@@ -22,6 +22,7 @@
     <!-- Google TV / Android TV support inside the same Play Store app (D233): optional features so phones and TVs share one AAB. -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
 
     <application
         android:allowBackup="false"
