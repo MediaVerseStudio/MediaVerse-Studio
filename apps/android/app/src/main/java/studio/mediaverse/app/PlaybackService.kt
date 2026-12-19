@@ -670,7 +670,7 @@ object Browse {
                 val restored = Resume.load(context, library)
                 val current = restored?.items?.getOrNull(restored.index)
                 if (current != null) listOf(current)
-                else Playlists.smartTracks(context, library, Playlists.SmartKind.RECENT.id).orEmpty().take(1).map { playable(context, it, art = ROW_ART) }
+                else Playlists.smartTracks(context, library, Playlists.SmartKind.RECENT.id).orEmpty().take(1).map { playable(context, it) }
             }
             "artists" -> library.artists.map { artist ->
                 folder("artist:${enc(artist.key)}", artist.name, "${artist.albums.size} album${if (artist.albums.size == 1) "" else "s"}", ArtProvider.uri(artist.tracks.first().id, TILE_ART), grid(), MediaMetadata.MEDIA_TYPE_ARTIST)
@@ -779,15 +779,13 @@ object Browse {
                 if (parts.size == 4) children(context, library, "${parts[2]}:${parts[3]}")?.firstOrNull { it.mediaId == mediaId } else null
             }
             "favorites" -> folder("favorites", "Favorites", type = MediaMetadata.MEDIA_TYPE_PLAYLIST)
-            "playlists" -> folder("playlists", context.getString(R.string.tab_playlists), type = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
-            "folders" -> folder("folders", context.getString(R.string.tab_folders), type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
             "folder" -> key?.let { folder(mediaId, library.folders.nameOf(it), type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED) }
             "playlist" -> key?.let { Playlists.byId(context, it) }?.let { folder(mediaId, it.name, type = MediaMetadata.MEDIA_TYPE_PLAYLIST) }
             "smart" -> Playlists.SmartKind.entries.firstOrNull { it.id == key }?.let { folder(mediaId, it.title, type = MediaMetadata.MEDIA_TYPE_PLAYLIST) }
             RECENT -> folder(RECENT, "Recent", type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
             ROOT -> folder(mediaId, context.getString(R.string.app_name), type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
             MORE -> tab(context, MORE, key?.toIntOrNull() ?: 4)
-            "artists", "albums", "genres", "songs" -> tab(context, kind)
+            "artists", "albums", "folders", "playlists", "genres", "songs" -> tab(context, kind)
             "album" -> library.albumsByKey[key]?.let(::albumItem)
             "artist" -> library.artistsByKey[key]?.let { folder(mediaId, it.name, type = MediaMetadata.MEDIA_TYPE_ARTIST) }
             "genre" -> library.genresByKey[key]?.let { folder(mediaId, it.name, type = MediaMetadata.MEDIA_TYPE_GENRE) }
