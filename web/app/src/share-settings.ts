@@ -4,6 +4,7 @@
 // open) when the device asks. Paired devices are listed and can be removed.
 
 import type { ShareStatus } from "./desktop-bridge";
+import { onLinux, systemName } from "./system-name";
 
 /** "123456" as "123 456", easier to read across a room. */
 export function spacedCode(code: string): string {
@@ -36,10 +37,10 @@ export function initShareSettings(root: HTMLElement): void {
       <p class="field-hint">New music waits in the folder "MediaVerse Incoming" in your user folder, for you to look over
         and add to the library. Nothing already there is written over. <button id="share-incoming" class="secondary" type="button">Open the folder</button></p>
       <div id="share-firewall" class="result-warning" hidden>
-        <p>Windows Firewall is turning TVs and phones away on this network, so they cannot reach this computer.</p>
+        <p>${onLinux() ? "This computer's firewall is on and may turn TVs and phones away, so they cannot reach this computer." : "Windows Firewall is turning TVs and phones away on this network, so they cannot reach this computer."}</p>
         <button id="share-firewall-allow" type="button">Let TVs and phones reach this computer</button>
         <p class="field-hint">Adds one rule: MediaVerse Studio, the sharing port only, private (home) networks only.
-          Windows asks for permission first.</p>
+          ${systemName()} asks for permission first. <span id="share-firewall-command"></span></p>
       </div>
     </div>
     <p id="share-status" role="status"></p>`;
@@ -125,6 +126,7 @@ export function initShareSettings(root: HTMLElement): void {
   async function checkFirewall(): Promise<void> {
     const result = await share!.firewallCheck?.().catch(() => null);
     firewallBox.hidden = !result?.blocked;
+    root.querySelector("#share-firewall-command")!.textContent = result?.command ? `Or do it yourself in a terminal: ${result.command}` : "";
   }
   root.querySelector("#share-arm")?.addEventListener("click", () => run(() => share.armPairing()));
   firewallAllow.addEventListener("click", async () => {

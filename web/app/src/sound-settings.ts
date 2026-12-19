@@ -6,6 +6,7 @@ import { invoke } from "./desktop-bridge";
 import { runJob } from "./jobs";
 import { createProgress, progressCounts } from "./progress-bar";
 import { el } from "./dom";
+import { onLinux } from "./system-name";
 import { autoDjOn, setAutoDj } from "./auto-dj";
 import { describeInfo } from "./native-output";
 import { eqSetting, forgetLevels, nativeDeck, nativePrefs, saveEq, saveNativePrefs, saveSoundPrefs, soundPrefs } from "./sound";
@@ -137,7 +138,7 @@ function renderLevelWrite(root: HTMLElement): void {
       undo.hidden = !preview.written;
       strip.hidden = !preview.songs && !preview.written;
     } catch {
-      status.textContent = "Writing the levelling needs the Windows program.";
+      status.textContent = "Writing the levelling needs the desktop program.";
       write.disabled = true;
       undo.hidden = true;
       strip.hidden = true;
@@ -224,11 +225,11 @@ function renderOutput(root: HTMLElement): void {
   box.checked = prefs.exclusive;
   const text = el("span");
   text.append(
-    el("strong", undefined, "Exclusive output (WASAPI)"),
+    el("strong", undefined, onLinux() ? "Exclusive output (ALSA)" : "Exclusive output (WASAPI)"),
     el(
       "span",
       "field-hint",
-      " Plays your FLAC, MP3 and WAV songs straight to the sound card, without Windows' mixer in between. Nothing is resampled to a fixed rate, 24-bit and high sample rates stay as they are, and at full volume the card receives exactly the bits in the file. Songs join on the very sample, so gapless albums have no gap at all. For bit-perfect sound keep the volume at the top and use the speakers' or amplifier's own volume.",
+      ` Plays your FLAC, MP3 and WAV songs straight to the sound card, without ${onLinux() ? "the system's" : "Windows'"} mixer in between. Nothing is resampled to a fixed rate, 24-bit and high sample rates stay as they are, and at full volume the card receives exactly the bits in the file. Songs join on the very sample, so gapless albums have no gap at all. For bit-perfect sound keep the volume at the top and use the speakers' or amplifier's own volume.`,
     ),
   );
   row.append(box, text);
@@ -279,7 +280,7 @@ function renderOutput(root: HTMLElement): void {
     (reply) => {
       if (!reply.available) throw new Error("not available");
       const standard = reply.devices.find((d) => d.default);
-      select.replaceChildren(new Option(standard ? `Windows' own choice (${standard.name})` : "Windows' own choice", ""));
+      select.replaceChildren(new Option(onLinux() ? `First sound card${standard ? ` (${standard.name})` : ""}` : standard ? `Windows' own choice (${standard.name})` : "Windows' own choice", ""));
       for (const device of reply.devices) select.append(new Option(device.name, device.id));
       if (prefs.device && !reply.devices.some((d) => d.id === prefs.device)) select.append(new Option("The chosen sound card (not connected)", prefs.device));
       select.value = prefs.device;
@@ -290,7 +291,7 @@ function renderOutput(root: HTMLElement): void {
       box.disabled = true;
       box.checked = false;
       select.disabled = true;
-      status.textContent = "Exclusive output needs the Windows program.";
+      status.textContent = "Exclusive output needs the desktop program.";
     },
   );
 }
@@ -394,7 +395,7 @@ export function renderSoundSettings(root: HTMLElement): void {
           : "No song is measured yet. Measure your library to start levelling.";
       if (now.running) timer = window.setTimeout(() => void refresh(), 1500);
     } catch {
-      status.textContent = "Levelling is only available in the Windows program.";
+      status.textContent = "Levelling is only available in the desktop program.";
     }
   }
   function poll(): void {

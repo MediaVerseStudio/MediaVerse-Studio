@@ -42,6 +42,8 @@ pub mod lyrics_photos;
 pub mod lyrics_review;
 pub mod mb_ids;
 pub mod mp3_job;
+#[cfg(target_os = "linux")]
+pub mod native_alsa;
 pub mod native_audio;
 pub mod native_pcm;
 #[cfg(windows)]

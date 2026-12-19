@@ -5,6 +5,7 @@
 
 import { invoke, listen } from "./desktop-bridge";
 import { el } from "./dom";
+import { onLinux } from "./system-name";
 import { serverLibrary } from "./library-mode";
 
 type ConvertSurvey = { files: number; kinds: Record<string, number>; originals: string };
@@ -198,7 +199,7 @@ export function initTagTools(root: HTMLElement, onLibraryChanged: () => void): {
       const kinds = Object.entries(convert.kinds).map(([k, n]) => `${n.toLocaleString()} ${k}`).join(", ");
       convertBlock.append(
         el("p", undefined, `${convert.files.toLocaleString()} songs in your library are not MP3s (${kinds}).`),
-        el("p", "field-hint", `Each becomes an MP3 (LAME V0) beside it with the same tags and pictures, using Windows' own decoders. The original is then moved out of your library to “${convert.originals}”, keeping its folders, so nothing appears twice and nothing is lost. AAC (M4A) and WMA are already compressed: converting them loses a little quality, usually not audible at V0.`),
+        el("p", "field-hint", `Each becomes an MP3 (LAME V0) beside it with the same tags and pictures${onLinux() ? "" : ", using Windows' own decoders"}. The original is then moved out of your library to “${convert.originals}”, keeping its folders, so nothing appears twice and nothing is lost. ${onLinux() ? "WMA, Opus and HE-AAC files cannot be read on Linux and stay as they are. AAC (M4A) is" : "AAC (M4A) and WMA are"} already compressed: converting loses a little quality, usually not audible at V0.`),
       );
       const go = el("button", undefined, `Convert ${convert.files.toLocaleString()} songs to MP3`);
       go.type = "button";
