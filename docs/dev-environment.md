@@ -52,7 +52,7 @@ Then sign in: `gh auth login`, and sign in to GitHub Desktop. The repository is 
 ## 3. Rust
 
 ```powershell
-rustup default stable                                    # 1.99.1 was current on 2026-11-19; 1.100.0 is also installed for testing
+rustup default stable                                    # 1.100.1 was current on 2026-12-19; keep it matched to GitHub (docs/ci.md)
 rustup target add x86_64-pc-windows-gnu                  # for the CD helper (section 4)
 rustup component add rustfmt clippy                      # CI runs cargo fmt --all --check
 ```

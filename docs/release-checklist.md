@@ -11,7 +11,7 @@ Steps to do whenever the program's version number changes (`version` under `[wor
 2. Check that the other services' terms still match what `docs/architecture/0006-disc-metadata-lookup.md`
    records: MusicBrainz rate limit and User-Agent rules, AcoustID rate limit (3 requests per second)
    and non-commercial terms, LRCLIB pace, and gnudb notes (D200/D202).
-3. Run every test suite: `cargo fmt --all --check`, `cargo test --workspace`, in `web/app`
+3. Check that the local Rust version matches GitHub's (`docs/ci.md`, "Rust version"), then run every test suite: `cargo fmt --all --check`, `cargo test --workspace`, in `web/app`
    `npm test`, `npm run build`, `npm run tv:build`, `npm run phone:build`, and `npm run test:electron`,
    and in `apps/android` `.\gradlew.bat testDebugUnitTest` (plus Android Auto checks when Android changes).
 4. **Keys.** The project's AcoustID application key is **not a secret** (D221): it identifies the program and is meant to

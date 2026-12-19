@@ -30,6 +30,7 @@ The original `.docx` files in `Guiding Documents` are historical background only
 
 Every automated check below should be runnable regardless of which editor, CLI, or AI tool is inspecting the project:
 
+- **Rust version, before any build:** GitHub always builds with the newest stable Rust, and this project does not pin a version. Before building or testing, run `rustup check`; if `stable` has an update, run `rustup update stable`, so the local version matches GitHub's (details in [`docs/ci.md`](docs/ci.md)).
 - **Rust (`Cargo.toml` workspace):** Standard `rustfmt` with default settings (there is deliberately no `rustfmt.toml`). Run `cargo fmt --all --check` and `cargo test --workspace`. Never mix formatting-only sweeps with feature commits; put formatting-only cleanups in their own commit and add it to `.git-blame-ignore-revs`.
 - **Web / TypeScript / Electron (`web/app`):** Run `npm test` (runs `tsc --noEmit` and unit tests across `src/`, `tv/`, `phone/`), `npm run build`, `npm run tv:build`, `npm run phone:build`, and `npm run test:electron`. Do not run Rust formatters over JS/TS or the reverse.
 - **Android (`apps/android`):** Run `.\gradlew.bat testDebugUnitTest` (and `assembleRelease` / `bundleRelease` or `tools/build-android.ps1` with Android SDK configured).
