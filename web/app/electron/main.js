@@ -580,7 +580,8 @@ function registerBridge() {
   );
   ipcMain.handle("mediaverse:cast-status", guarded((id) => casterFor(id).status(String(id))));
   ipcMain.handle("mediaverse:remote-send", guarded((id, command) => libraryShare.sendRemote(String(id), command)));
-  // Windows Firewall: whether TVs on the current network are turned away, and adding the narrow rule (firewall.js).
+  firewall.setDataFolder(app.getPath("userData"));
+  // The firewall: whether TVs on the current network are turned away, and adding the narrow rule (firewall.js).
   ipcMain.handle("mediaverse:share-firewall-check", guarded(async () => firewall.check(process.execPath, (await libraryShare.status()).port)));
   ipcMain.handle("mediaverse:share-firewall-allow", guarded(async () => firewall.allow(process.execPath, (await libraryShare.status()).port)));
   // Settings > Jellyfin (D90).

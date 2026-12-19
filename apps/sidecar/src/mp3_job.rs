@@ -25,7 +25,7 @@ pub struct Mp3Outcome {
     pub warnings: Vec<String>,
 }
 
-/// Finds `lame.exe`: an explicit override, next to the sidecar, then the development build.
+/// Finds LAME (`lame.exe`, or `lame` on Linux): an explicit override, next to the sidecar, then the development build.
 pub fn find_lame() -> Option<PathBuf> {
     let mut candidates = Vec::new();
     if let Some(explicit) = std::env::var_os("MEDIAVERSE_LAME_PATH") {
@@ -34,17 +34,20 @@ pub fn find_lame() -> Option<PathBuf> {
     if let Ok(exe) = std::env::current_exe()
         && let Some(dir) = exe.parent()
     {
-        candidates.push(dir.join("lame.exe"));
+        candidates.push(dir.join(if cfg!(windows) { "lame.exe" } else { "lame" }));
         // target/<profile>/mediaverse_sidecar.exe -> <repo>/third_party/build/lame-4.1/x64/Release/lame.exe
         if let Some(repo) = dir.parent().and_then(Path::parent) {
-            candidates.push(
-                repo.join("third_party")
-                    .join("build")
+            // (on Linux <repo>/third_party/build/linux/lame/bin/lame, made by tools/linux/build-native.sh)
+            let build = repo.join("third_party").join("build");
+            candidates.push(if cfg!(windows) {
+                build
                     .join("lame-4.1")
                     .join("x64")
                     .join("Release")
-                    .join("lame.exe"),
-            );
+                    .join("lame.exe")
+            } else {
+                build.join("linux").join("lame").join("bin").join("lame")
+            });
         }
     }
     candidates.into_iter().find(|path| path.is_file())

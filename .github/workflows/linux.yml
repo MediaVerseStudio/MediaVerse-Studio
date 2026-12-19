@@ -6,7 +6,7 @@ name: Linux test build
 
 on:
   push:
-    branches: ["feat/linux-build"]
+    branches: ["feat/linux-desktop"]
   workflow_dispatch:
 
 concurrency:
@@ -45,6 +45,9 @@ jobs:
           key: cargo-linux-release-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-linux-release-
 
+      - name: System packages for building
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev autoconf automake libtool
+
       - name: Build the .deb and .tar.gz
         run: bash tools/linux/package.sh
 
@@ -57,7 +60,6 @@ jobs:
 
       - name: Install it
         run: |
-          sudo apt-get update
           sudo apt-get install -y xvfb ./dist-app/linux/*.deb
 
       - name: Start it and check
@@ -97,6 +99,12 @@ jobs:
             target
           key: cargo-linux-test-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-linux-test-
+
+      - name: LAME, libcdio and the ALSA headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev autoconf automake libtool
+          bash tools/linux/build-native.sh
 
       # --no-fail-fast: one run shows every test that does not pass on Linux yet.
       - name: Rust tests

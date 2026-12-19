@@ -6,6 +6,7 @@
 import { copyText, invoke, jellyfinBridge, type JellyfinServerInfo } from "./desktop-bridge";
 import { el } from "./dom";
 import { chooseServer, chosenServer, hiddenServers, onChosenServerChange, readSaved, setHiddenServers, SESSION_STORE } from "./jellyfin-desktop";
+import { onLinux, systemName } from "./system-name";
 import type { Session } from "../phone/jellyfin-phone.ts";
 
 const button = (text: string, className = "secondary"): HTMLButtonElement => {
@@ -135,20 +136,20 @@ export function renderJellyfinSettings(root: HTMLElement): { refresh: () => void
     const state = await bridge!.firewallCheck().catch(() => null);
     if (!state) return;
     if (!state.blocked) {
-      firewallBox.append(el("p", "field-hint", "Windows Firewall lets TVs on this network reach the Jellyfin server on this computer."));
+      firewallBox.append(el("p", "field-hint", onLinux() ? "No firewall rule is missing for the Jellyfin server on this computer." : "Windows Firewall lets TVs on this network reach the Jellyfin server on this computer."));
       return;
     }
     const allow = button("Let TVs reach Jellyfin");
     const said = el("span", "field-hint");
     allow.addEventListener("click", async () => {
       allow.disabled = true;
-      said.textContent = " Windows will ask for permission…";
+      said.textContent = ` ${systemName()} will ask for permission…`;
       const ok = await bridge!.firewallAllow().catch(() => false);
       said.textContent = ok ? " Done: TVs can reach Jellyfin now." : " Not changed (the permission prompt was declined, or the rule could not be added).";
       allow.disabled = false;
     });
     firewallBox.append(
-      el("p", undefined, `Windows Firewall is turning TVs away from the Jellyfin server on this computer (the network is ${state.categories.join(", ").toLowerCase() || "unknown"}). This adds two narrow rules, for Jellyfin's ports on private networks only; Windows asks for an administrator's permission.`),
+      el("p", undefined, onLinux() ? `This computer's firewall is on and may turn TVs away from the Jellyfin server here. This opens Jellyfin's two ports; Linux asks for an administrator's password. Or do it yourself in a terminal: ${state.command ?? ""}` : `Windows Firewall is turning TVs away from the Jellyfin server on this computer (the network is ${state.categories.join(", ").toLowerCase() || "unknown"}). This adds two narrow rules, for Jellyfin's ports on private networks only; Windows asks for an administrator's permission.`),
       allow,
       said,
     );
@@ -178,10 +179,10 @@ export function renderJellyfinSettings(root: HTMLElement): { refresh: () => void
       drawServers();
       const list = el("ol", "jellyfin-step-list");
       if (found.length === 0) {
-        const download = button("Download Jellyfin for Windows", "");
+        const download = button(`Download Jellyfin for ${systemName()}`, "");
         download.addEventListener("click", () => void bridge!.downloadPage());
         const first = el("li");
-        first.append(el("span", undefined, "Install Jellyfin on the computer that is usually on (this one is fine): "), download, el("span", undefined, " opens jellyfin.org in your browser. Choose the Windows installer (.exe), run it and accept the defaults."));
+        first.append(el("span", undefined, "Install Jellyfin on the computer that is usually on (this one is fine): "), download, el("span", undefined, onLinux() ? " opens jellyfin.org in your browser. Choose your Linux system there and follow its steps." : " opens jellyfin.org in your browser. Choose the Windows installer (.exe), run it and accept the defaults."));
         list.append(first, el("li", undefined, "When it has installed, Jellyfin opens its setup page in your browser (if not, open http://localhost:8096). Choose your language and make a user name and password for yourself."));
         list.append(await folderStep());
         list.append(el("li", undefined, "Come back here and press Search again: this page then checks that TVs can reach it."));

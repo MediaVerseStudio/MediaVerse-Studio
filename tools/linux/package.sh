@@ -2,9 +2,9 @@
 # Builds a Linux TEST copy of MediaVerse Studio in dist-app/linux:
 #   mediaverse-studio_<version>_amd64.deb        for Ubuntu 24.04 and newer
 #   mediaverse-studio-<version>-linux-x64.tar.gz the same program as a folder, for other distributions (untested)
+#   mediaverse-studio-<version>-linux-third-party-sources.tar  the source of LAME, libcdio and libcdio-paranoia as used
 #
-# Needs what tools/linux/setup-dev.sh installs. The Windows twin is tools/package-windows.ps1. Not in this build yet:
-# the CD helper, LAME, and the downloads for the Lyric AI and the photo reader.
+# Needs what tools/linux/setup-dev.sh installs. The Windows twin is tools/package-windows.ps1.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -19,8 +19,13 @@ if [ -n "$(git -C "$root" status --porcelain --untracked-files=no)" ]; then comm
 # "~" sorts before the plain version, so a later proper release replaces this test build.
 version="$base_version~test+g$commit"
 
-echo "Building the Rust sidecar (release)..."
-cargo build --release --locked -p mediaverse_sidecar --manifest-path "$root/Cargo.toml"
+bash "$root/tools/linux/build-native.sh"
+native="$root/third_party/build/linux"
+
+echo "Building the Rust programs (release)..."
+cargo build --release --locked -p mediaverse_sidecar -p mediaverse_cd_helper --manifest-path "$root/Cargo.toml"
+# Without libcdio the helper builds as a stand-in that only says so; that one must never be packaged.
+"$root/target/release/mediaverse_cd_helper" </dev/null | grep -q '"type":"ready"' || { echo "The CD helper was built without libcdio." >&2; exit 1; }
 
 echo "Building the web page..."
 (
@@ -50,6 +55,8 @@ EOF
 echo "$commit" > "$resources/commit.txt"
 
 install -m 755 "$root/target/release/mediaverse_sidecar" "$program/resources/mediaverse_sidecar"
+install -m 755 "$root/target/release/mediaverse_cd_helper" "$program/resources/mediaverse_cd_helper"
+install -m 755 "$native/lame/bin/lame" "$program/resources/lame"
 node "$root/tools/licences/make-licence-pack.cjs" "$program/licenses" "$commit" linux
 
 cat > "$program/README-TEST-BUILD.txt" <<EOF
@@ -61,7 +68,10 @@ Run ./$name in this folder. The installed .deb sets the program's sandbox up by 
 
 Settings, the library list, playlists and flags are kept in ~/.config/MediaVerse Studio.
 
-Not in this build yet: reading CDs, converting other formats to MP3, and the Lyric AI and photo reader downloads.
+This build has been tested by its automatic checks only. Not tried yet: a real CD drive, and exclusive output on a real sound
+card. WMA, Opus and HE-AAC files cannot be converted to MP3 on Linux.
+
+If a CD drive is found but may not be used: sudo usermod -aG cdrom \$USER, then sign out and in again.
 
 Licences, notices and how to get the source: the licenses folder (licenses/README.txt).
 EOF
@@ -103,6 +113,7 @@ Architecture: amd64
 Maintainer: MediaVerse Studio <contact@mediaverse.studio>
 Installed-Size: $installed_kb
 Depends: libc6 (>= 2.39), libgtk-3-0t64 | libgtk-3-0, libnss3, libasound2t64 | libasound2, libgbm1, libnotify4, libatspi2.0-0t64 | libatspi2.0-0, libxss1, libxtst6, libssl3t64 | libssl3, xdg-utils
+Recommends: pkexec | policykit-1, pulseaudio-utils, libvulkan1, libgomp1
 Section: sound
 Priority: optional
 Homepage: https://mediaverse.studio
@@ -137,8 +148,12 @@ chmod 755 "$deb/DEBIAN/postinst" "$deb/DEBIAN/postrm"
 chmod -R u+rwX,go+rX,go-w "$deb"
 dpkg-deb --root-owner-group --build "$deb" "$out/${name}_${version}_amd64.deb"
 
+# ---- the source of the C programs inside, to be shared in the same place (GPL, LGPL)
+tar -C "$root/third_party/source" -cf "$out/$name-$base_version-linux-third-party-sources.tar" \
+  lame-4.1.tar.gz $(cd "$root/third_party/source" && ls libcdio-*.tar.gz)
+
 rm -rf "$stage"
-(cd "$out" && sha256sum ./*.deb ./*.tar.gz > SHA256SUMS.txt)
+(cd "$out" && sha256sum ./*.deb ./*.tar.gz ./*.tar > SHA256SUMS.txt)
 echo
 echo "Done. In $out:"
 ls -lh "$out"

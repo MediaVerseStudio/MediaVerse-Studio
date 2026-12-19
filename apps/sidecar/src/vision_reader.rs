@@ -25,14 +25,22 @@ struct Part {
     sha256: &'static str,
 }
 
-/// The llama.cpp build the program was made for (the Vulkan build for Windows: it runs on NVIDIA, AMD and Intel graphics, and on the
+/// The llama.cpp build the program was made for (the Vulkan build: it runs on NVIDIA, AMD and Intel graphics, and on the
 /// processor alone when there is no suitable graphics card). A newer build is adopted by changing this, the address, size and hash.
 const RUNTIME_BUILD: &str = "b12613";
+#[cfg(not(target_os = "linux"))]
 const RUNTIME_ZIP: Part = Part {
     name: "llama-server.zip",
     url: "https://github.com/ggml-org/llama.cpp/releases/download/b12613/llama-b12613-bin-win-vulkan-x64.zip",
     size: 38_845_965,
     sha256: "56f1fca056efc933a39226fa767328a0082ebd42ec3c4d2e0193a37ac44abdee",
+};
+#[cfg(target_os = "linux")]
+const RUNTIME_ZIP: Part = Part {
+    name: "llama-server.tar.gz",
+    url: "https://github.com/ggml-org/llama.cpp/releases/download/b12613/llama-b12613-bin-ubuntu-vulkan-x64.tar.gz",
+    size: 36_860_521,
+    sha256: "0f9e00b9d370ae23319ed1cede97b3edbee4ba826b593f2181a2972e99e44e4e",
 };
 /// Qwen3-VL-4B-Instruct from the Qwen team's own GGUF repository (Apache-2.0), pinned to one revision: the 4-bit model and the 8-bit picture encoder.
 const MODEL_PARTS: [Part; 2] = [
@@ -79,8 +87,11 @@ fn server_exe(root: &Path) -> PathBuf {
     })
 }
 
-/// Whether this platform has a pinned runtime (Windows only for now).
-const SUPPORTED: bool = cfg!(windows);
+/// Whether this platform has a pinned runtime (64-bit Windows and Linux).
+const SUPPORTED: bool = cfg!(any(
+    windows,
+    all(target_os = "linux", target_arch = "x86_64")
+));
 
 fn missing_models(root: &Path) -> Vec<&'static Part> {
     MODEL_PARTS
@@ -310,7 +321,7 @@ fn fetch(
     Ok(())
 }
 
-/// Unpacks the runtime zip with the system's own `tar` (Windows 10 and later read zip files with it), into a temporary folder that is renamed
+/// Unpacks the runtime zip with the system's own `tar` (Windows 10 and later read zip files with it; the Linux download is a tar file), into a temporary folder that is renamed
 /// when complete.
 fn unpack_runtime(root: &Path) -> Result<(), String> {
     let zip = root.join(RUNTIME_ZIP.name);
@@ -326,6 +337,9 @@ fn unpack_runtime(root: &Path) -> Result<(), String> {
     };
     let mut command = std::process::Command::new(tar);
     command.arg("-xf").arg(&zip).arg("-C").arg(&temp);
+    if cfg!(not(windows)) {
+        command.arg("--strip-components=1"); // everything is inside one folder named after the build
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

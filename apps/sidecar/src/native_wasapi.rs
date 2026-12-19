@@ -323,6 +323,14 @@ impl Stream {
         }
     }
 
+    /// Frames written that have not been heard yet (the card holds one full buffer).
+    pub fn queued_frames(&self) -> u64 {
+        u64::from(self.buffer_frames)
+    }
+
+    /// The silence written after the last song has already pushed it out of the card.
+    pub fn let_finish(&self) {}
+
     /// Waits up to `milliseconds` for the card to ask for more sound.
     pub fn wait(&self, milliseconds: u32) -> bool {
         // SAFETY: waits on an event handle this stream owns.

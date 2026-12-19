@@ -76,7 +76,7 @@ type ElectronBridge = {
     find(): Promise<JellyfinServerInfo[]>;
     open(id: string): Promise<boolean>;
     downloadPage(): Promise<boolean>;
-    firewallCheck(): Promise<{ blocked: boolean; categories: string[] }>;
+    firewallCheck(): Promise<{ blocked: boolean; categories: string[]; command?: string }>;
     firewallAllow(): Promise<boolean>;
   };
   share?: {
@@ -88,9 +88,9 @@ type ElectronBridge = {
     armPairing(): Promise<ShareStatus>;
     setUploads?(allowed: boolean): Promise<ShareStatus>;
     openIncoming?(): Promise<boolean>;
-    /** Windows Firewall: whether TVs on the connected network are turned away. */
-    firewallCheck?(): Promise<{ blocked: boolean; categories: string[] }>;
-    /** Adds the narrow rule through Windows' administrator prompt; true when TVs can reach this computer after it. */
+    /** The firewall: whether TVs on the connected network are turned away. On Linux also the command that opens the port. */
+    firewallCheck?(): Promise<{ blocked: boolean; categories: string[]; command?: string }>;
+    /** Adds the narrow rule through the system's administrator prompt; true when TVs can reach this computer after it. */
     firewallAllow?(): Promise<boolean>;
     onChange(handler: () => void): () => void;
     /** "Play on the TV" (D76): paired TVs with the app open, and what each last said it was playing. */

@@ -42,6 +42,8 @@ pub mod lyrics_photos;
 pub mod lyrics_review;
 pub mod mb_ids;
 pub mod mp3_job;
+#[cfg(target_os = "linux")]
+pub mod native_alsa;
 pub mod native_audio;
 pub mod native_pcm;
 #[cfg(windows)]
@@ -59,6 +61,8 @@ pub mod rip_job;
 pub mod scheduler;
 pub mod settings;
 pub mod sha256;
+#[cfg(not(windows))]
+pub mod symphonia_decode;
 pub mod tag_repair;
 pub mod tag_standard;
 pub mod title_tidy;

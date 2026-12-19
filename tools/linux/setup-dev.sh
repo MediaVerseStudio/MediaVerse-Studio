@@ -8,8 +8,10 @@
 set -euo pipefail
 
 packages=(
-  # building the Rust sidecar (TLS uses the system's OpenSSL)
-  build-essential pkg-config libssl-dev git curl ca-certificates xz-utils
+  # building the Rust sidecar (TLS uses the system's OpenSSL, exclusive sound output its ALSA library)
+  build-essential pkg-config libssl-dev libasound2-dev git curl ca-certificates xz-utils
+  # building LAME and libcdio (build-native.sh)
+  autoconf automake libtool
   # running and testing the desktop program
   libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libnotify4 libatspi2.0-0t64 libxss1 libxtst6 xdg-utils xvfb
 )
