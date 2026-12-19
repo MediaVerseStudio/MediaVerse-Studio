@@ -410,7 +410,7 @@ class MainActivity : ComponentActivity() {
             "next" -> c?.seekToNextMediaItem()
             "previous" -> c?.let { if (it.currentPosition > 3000 || !it.hasPreviousMediaItem()) it.seekTo(0) else it.seekToPreviousMediaItem() }
             "seek" -> c?.seekTo(message.optLong("ms", 0).coerceAtLeast(0))
-            "jump" -> c?.let { val i = message.optInt("index", -1); if (i in 0 until it.mediaItemCount) { it.seekToDefaultPosition(i); it.play() } }
+            "jump" -> c?.let { val i = message.optInt("index", -1); if (i in 0 until it.mediaItemCount) { it.seekToDefaultPosition(i); if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } }
             "remove" -> c?.let { val i = message.optInt("index", -1); if (i in 0 until it.mediaItemCount) it.removeMediaItem(i) }
             "eq" -> send(JSONObject().put("type", "eq").put("eq", OutputEq.state()))
             "eqSet" -> {

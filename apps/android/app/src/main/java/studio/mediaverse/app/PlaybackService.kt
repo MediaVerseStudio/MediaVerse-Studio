@@ -12,6 +12,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -141,7 +142,17 @@ class PlaybackService : MediaLibraryService() {
         })
         // Register our listener BEFORE MediaLibrarySession.Builder so URI read permissions for ArtProvider are
         // always granted BEFORE Media3 broadcasts the new track's artworkUri to Android Auto and SystemUI.
+        var toast: android.widget.Toast? = null
+        val badSongs = BadSongs { text ->
+            toast?.cancel() // several skips in a row: only the last is worth reading
+            toast = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).also { it.show() }
+        }
         player.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                android.util.Log.w("MediaVerse", "could not play ${player.currentMediaItem?.mediaId}: ${error.errorCodeName}", error)
+                badSongs.failed(player, error)
+            }
+
             // A song counts as played when it got far enough before the next one began (Most played, Not played yet).
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 val old = oldPosition.mediaItem ?: return
@@ -155,6 +166,7 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                badSongs.songChanged(reason)
                 SleepTimer.songChanged()
                 applyReplayGain(mediaItem)
                 grantUpcoming(player)
