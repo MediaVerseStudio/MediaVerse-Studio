@@ -482,11 +482,21 @@ fn stamp_of(meta: &std::fs::Metadata) -> Option<(u64, u64)> {
     Some((meta.len(), u64::try_from(modified).ok()?))
 }
 
-/// Reads an MP3's embedded pictures and lyrics, using our strict ID3v2.3 reader first and falling back to
-/// `lofty` for ID3v2.4, ID3v2.2, or flagged/unsynchronised tags (matching `library_cover::embedded_pictures`
-/// so Review > Artwork never falsely reports ID3v2.4/v2.2 songs as missing embedded artwork).
-fn read_mp3_pictures_and_lyrics(file: &Path) -> (Vec<(String, u8, Vec<u8>)>, bool) {
-    if let Some(frames) = mp3_frames(file) {
+/// Audio formats whose embedded pictures and lyrics `library_media` can read and write.
+fn is_editable_audio(file: &Path) -> bool {
+    file.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+        matches!(
+            e.to_ascii_lowercase().as_str(),
+            "mp3" | "flac" | "m4a" | "mp4" | "ogg" | "opus" | "wav"
+        )
+    })
+}
+
+/// Reads a song's embedded pictures and lyrics. MP3s use our fast ID3v2.3 reader first and fall back
+/// to `lofty` for ID3v2.4/v2.2/flagged tags; other editable formats (FLAC, M4A, MP4, OGG, Opus, WAV)
+/// read tags directly via `lofty` without decoding audio properties.
+fn read_pictures_and_lyrics(file: &Path, is_mp3: bool) -> (Vec<(String, u8, Vec<u8>)>, bool) {
+    if is_mp3 && let Some(frames) = mp3_frames(file) {
         let tag_lyrics = frames.iter().any(|fr| fr.id == "USLT" || fr.id == "SYLT");
         let pics = frames
             .iter()
@@ -529,9 +539,9 @@ fn read_mp3_pictures_and_lyrics(file: &Path) -> (Vec<(String, u8, Vec<u8>)>, boo
     (pics, tag_lyrics)
 }
 
-/// What the tag of this MP3 holds, read from the file.
-fn read_facts(file: &Path, len: u64, modified: u64) -> Facts {
-    let (pictures, tag_lyrics) = read_mp3_pictures_and_lyrics(file);
+/// What the tag of this song holds, read from the file.
+fn read_facts(file: &Path, len: u64, modified: u64, is_mp3: bool) -> Facts {
+    let (pictures, tag_lyrics) = read_pictures_and_lyrics(file, is_mp3);
     let mut facts = Facts {
         len,
         modified,
@@ -588,7 +598,7 @@ fn read_facts(file: &Path, len: u64, modified: u64) -> Facts {
     facts
 }
 
-/// What the scan records about one song, and (for an MP3 that was read or checked) what its tag held, to be remembered.
+/// What the scan records about one song, and (for an editable audio file) what its tag held, to be remembered.
 fn scan_file(
     file: &Path,
     folders: &Mutex<HashMap<PathBuf, FolderCover>>,
@@ -598,11 +608,12 @@ fn scan_file(
     let is_mp3 = file
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("mp3"));
-    let facts = if is_mp3 {
+    let is_editable = is_mp3 || is_editable_audio(file);
+    let facts = if is_editable {
         match stamp(file) {
             Some((len, modified)) => Some(match known {
                 Some(old) if old.len == len && old.modified == modified => old.clone(),
-                _ => read_facts(file, len, modified),
+                _ => read_facts(file, len, modified, is_mp3),
             }),
             None => None,
         }
@@ -617,7 +628,7 @@ fn scan_file(
     let cover = if is_mp3 {
         embedded_cover
     } else {
-        folder.as_ref().is_some_and(|f| f.has)
+        embedded_cover || folder.as_ref().is_some_and(|f| f.has)
     };
     // (the `.lrc` file is only looked for when the tag has no lyrics: one question fewer for most songs)
     let lyrics = tag_lyrics || file.with_extension("lrc").is_file();
@@ -630,14 +641,14 @@ fn scan_file(
     }
     let issues = facts.as_ref().map_or_else(Vec::new, |f| f.issues.clone());
     let entry = json!({
-        "path": file.to_string_lossy(), "cover": cover, "lyrics": lyrics, "mp3": is_mp3,
+        "path": file.to_string_lossy(), "cover": cover, "lyrics": lyrics, "mp3": is_mp3, "editable": is_editable,
         "cover_size": best.map(|(w, h)| json!([w, h])), "embed_issues": issues,
         "art": facts.as_ref().map(|f| f.art.clone()),
     });
     (entry, facts)
 }
 
-const CACHE_VERSION: u64 = 5;
+const CACHE_VERSION: u64 = 6;
 
 /// A folder's picture files as stored: `[[[name, size, modified], ...], [width, height] | null, art]`.
 fn folder_to_json(folder: &FolderCover) -> Value {

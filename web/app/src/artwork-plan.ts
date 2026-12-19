@@ -66,7 +66,7 @@ function groups(files: GapFile[], tracks: GapTrack[]): Group[] {
   const found = new Map<string, Group>();
   for (const file of files) {
     const track = byPath.get(file.path);
-    if (!file.mp3 || !file.art || !track) continue;
+    if (!(file.editable ?? file.mp3) || !file.art || !track) continue;
     const folder = folderOf(file.path);
     const album = clean(track.album);
     const key = `${folder}|${album.toLowerCase()}`;

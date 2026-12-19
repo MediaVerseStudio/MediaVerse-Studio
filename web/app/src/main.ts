@@ -1,5 +1,6 @@
 import { listen, invoke, open, showInFolder, useServerLibrary } from "./desktop-bridge";
 import { libraryMode, serverLibrary, setLibraryMode } from "./library-mode";
+import { isEditableAudio, isListenableAudio } from "./media-formats";
 import { openMenu } from "./context-menu";
 import { timed } from "./startup-trace";
 import { serverLibraryHandlers, signedOutHandlers } from "./jellyfin-library";
@@ -675,7 +676,7 @@ function createTrackItem(track: Track, showSource: boolean, queue: Track[] = [tr
     heart.title = "Favorite";
     item.append(heart);
   }
-  if (/\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(track.source_uri)) {
+  if (isEditableAudio(track.source_uri)) {
     const mediaButton = document.createElement("button");
     mediaButton.type = "button";
     mediaButton.className = "secondary";
@@ -691,7 +692,7 @@ function createTrackItem(track: Track, showSource: boolean, queue: Track[] = [tr
     lyricsButton.addEventListener("click", () => reviewPanels.openLyricsEditor(toPlayable(track)));
     item.append(lyricsButton);
   }
-  if (/\.(mp3|flac|wav)$/i.test(track.source_uri)) {
+  if (isListenableAudio(track.source_uri)) {
     const scanButton = document.createElement("button");
     scanButton.type = "button";
     scanButton.className = "secondary";
@@ -761,7 +762,7 @@ const libraryView = initLibraryView(libraryPage, artistPage, {
   albumPictures: (album, songs) =>
     mediaDialog.open({
       label: `the album “${album}”`,
-      paths: songs.map((song) => song.source_uri).filter((path) => /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(path)),
+      paths: songs.map((song) => song.source_uri).filter(isEditableAudio),
       albumSearch: {
         artist: songs.find((t) => t.album_artist)?.album_artist ?? songs[0]?.artist ?? null,
         album: songs[0]?.album ?? album,
@@ -794,7 +795,7 @@ function playingSongMenu(event: MouseEvent): void {
   if (!now) return;
   event.preventDefault();
   const song = tracks.find((t) => t.source_uri === now.source_uri);
-  const editable = /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(now.source_uri);
+  const editable = isEditableAudio(now.source_uri);
   openMenu(
     event.clientX,
     event.clientY,

@@ -20,6 +20,7 @@ import { lyricTimeBox } from "./lyric-time-panel";
 import { lyricWrongBox } from "./lyric-wrong-panel";
 import { lyricPhotosBox } from "./lyric-photos-panel";
 import { infoButton, type InfoBlock } from "./info-popup";
+import { isEditableAudio, isListenableAudio } from "./media-formats";
 import { nativeCopy, prepareImage } from "./image-prep";
 import { initArtworkFill, pictureFaults, problemList, runPictureRun } from "./artwork-fill-panel";
 import type { FillProblem } from "./artwork-fill";
@@ -203,7 +204,7 @@ export function initReviewPanels(
     return b;
   };
   const openButton = (label: string) => (gap: AlbumGap): HTMLElement =>
-    gap.mp3Paths.length > 0 || (gap.albumMp3Paths?.length ?? 0) > 0 ? button(label, () => deps.openAlbumPictures(gap)) : el("span", "field-hint", "Not MP3: put a cover.jpg in the folder");
+    gap.mp3Paths.length > 0 || (gap.albumMp3Paths?.length ?? 0) > 0 ? button(label, () => deps.openAlbumPictures(gap)) : el("span", "field-hint", "Unsupported format: put a cover.jpg in the folder");
 
   // ---- Oversized images: every picture inside a song that breaks the rules, and PNG picture files in album folders ----
   let oversizedProblems: FillProblem[] = [];
@@ -567,7 +568,7 @@ export function initReviewPanels(
     const tried = lyricsTried();
     const candidates = albumsWithoutLyrics(files, deps.libraryTracks(), instrumental)
       .flatMap((gap) => gap.tracks)
-      .filter((t) => /\.mp3$/i.test(t.source_uri) && t.title && t.artist);
+      .filter((t) => isEditableAudio(t.source_uri) && t.title && t.artist);
     const when = (t: GapTrack): number => tried[t.source_uri] ?? 0;
     const recent = (t: GapTrack): boolean => Date.now() - when(t) <= RETRY_AFTER_MS;
     const songs = [
@@ -808,7 +809,7 @@ export function initReviewPanels(
     aiWrong.append(el("summary", undefined, "Also check the lyrics already in your songs (a different job: it listens to songs that have lyrics and lists those that do not fit)"));
     aiWrong.append(
       lyricWrongBox({
-        songs: () => deps.libraryTracks().filter((t) => /\.mp3$/i.test(t.source_uri)).map((t) => ({ path: t.source_uri, title: t.title, artist: t.artist, album: t.album })),
+        songs: () => deps.libraryTracks().filter((t) => isListenableAudio(t.source_uri)).map((t) => ({ path: t.source_uri, title: t.title, artist: t.artist, album: t.album })),
         play: (path) => {
           const track = byPath().get(path);
           if (track) deps.play([playable(track)], 0);
@@ -826,14 +827,14 @@ export function initReviewPanels(
     steps.append(
       lyricsBox(root),
       lyricPhotosBox({
-        songs: () => deps.libraryTracks().filter((t) => /\.mp3$/i.test(t.source_uri)).map((t) => ({ path: t.source_uri, title: t.title, artist: t.artist, album: t.album, number: t.track_number ?? null })),
+        songs: () => deps.libraryTracks().filter((t) => isEditableAudio(t.source_uri)).map((t) => ({ path: t.source_uri, title: t.title, artist: t.artist, album: t.album, number: t.track_number ?? null })),
         showReview,
         showSettings,
       }),
       lyricAiBox({
         songs: (scope) => {
           const wanted = scope === "missing" ? currentGaps().flatMap((g) => g.tracks) : deps.libraryTracks();
-          return wanted.filter((t) => /\.mp3$/i.test(t.source_uri)).map((t) => ({ path: t.source_uri, title: t.title }));
+          return wanted.filter((t) => isListenableAudio(t.source_uri)).map((t) => ({ path: t.source_uri, title: t.title }));
         },
         finished: () => {
           lyricsReview.invalidate();
@@ -844,7 +845,7 @@ export function initReviewPanels(
         showSettings,
       }),
       lyricTimeBox({
-        songs: () => deps.libraryTracks().filter((t) => /\.mp3$/i.test(t.source_uri)).map((t) => ({ path: t.source_uri, title: t.title })),
+        songs: () => deps.libraryTracks().filter((t) => isListenableAudio(t.source_uri)).map((t) => ({ path: t.source_uri, title: t.title })),
         playlists: async () => (await invoke<{ playlists: { id: string; name: string; paths: string[] }[] }>("list_playlists")).playlists ?? [],
         finished: () => {
           lyricsReview.invalidate();
@@ -877,10 +878,10 @@ export function initReviewPanels(
       });
     }
     const frame = lyricsFrameFor(root);
-    // Songs with no lyrics that can hold them (MP3), not instrumental: the rows with "no lyrics found yet" in General review.
+    // Songs with no lyrics that can hold them, not instrumental: the rows with "no lyrics found yet" in General review.
     const missing = currentGaps()
       .flatMap((g) => g.tracks)
-      .filter((t) => /\.mp3$/i.test(t.source_uri));
+      .filter((t) => isEditableAudio(t.source_uri));
     const tabs: HTMLElement[] = [];
     for (const [view, label] of [
       ["review", `General review (${(generalCount ?? missing.length).toLocaleString()})`],
