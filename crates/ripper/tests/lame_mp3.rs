@@ -1,4 +1,4 @@
-//! Runs the real LAME (the build in `third_party/build/lame-4.0`, made by `tools/build-lame-4.0.ps1`)
+//! Runs the real LAME (the build in `third_party/build/lame-4.1`, made by `tools/build-lame-4.1.ps1`)
 //! on music-like audio and applies the MP3 checks to what it produces, including damaged copies.
 //! If that LAME has not been built, the test says so and passes.
 
@@ -10,7 +10,7 @@ use std::process::Command;
 
 fn lame() -> Option<PathBuf> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../third_party/build/lame-4.0/x64/Release/lame.exe");
+        .join("../../third_party/build/lame-4.1/x64/Release/lame.exe");
     path.is_file().then_some(path)
 }
 
@@ -40,7 +40,7 @@ fn jpeg() -> Vec<u8> {
 #[test]
 fn real_lame_output_passes_every_check_and_damage_is_caught() {
     let Some(lame) = lame() else {
-        eprintln!("SKIPPED: LAME has not been built (run tools/build-lame-4.0.ps1)");
+        eprintln!("SKIPPED: LAME has not been built (run tools/build-lame-4.1.ps1)");
         return;
     };
     let dir = std::env::temp_dir().join(format!("mv-lame-{}", std::process::id()));

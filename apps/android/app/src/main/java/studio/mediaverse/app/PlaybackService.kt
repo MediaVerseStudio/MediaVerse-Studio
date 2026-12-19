@@ -219,7 +219,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** Grants read permission for the current song and up to 5 upcoming songs (in play/shuffle order) to all
-     *  connected controllers (Android Auto, SystemUI) and pre-warms their 512px covers on disk so art never
+     *  connected controllers (Android Auto, SystemUI) and pre-warms their Now Playing covers on disk so art never
      *  misses or flashes late at the end of a track. */
     private fun grantUpcoming(player: Player, onlyPackage: String? = null) {
         val count = player.mediaItemCount
@@ -254,7 +254,7 @@ class PlaybackService : MediaLibraryService() {
         val ids = items.mapNotNull { Browse.idOf(it.mediaId) }.distinct()
         if (ids.isNotEmpty()) {
             worker.submit {
-                for (id in ids) runCatching { ArtProvider.cover(this@PlaybackService, id, 512) }
+                for (id in ids) runCatching { ArtProvider.cover(this@PlaybackService, id, Browse.PLAYING_ART) }
             }
         }
     }
@@ -394,8 +394,11 @@ class PlaybackService : MediaLibraryService() {
                     LibraryResult.ofItem(Browse.folder(Browse.RECENT, "Recent", extras = extras, type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED), resultParams),
                 )
             }
+            // The car says how many root items it shows as tabs (Google's guide: assume 4 when it does not say); more than
+            // that may be dropped, so the rest go under a "More" tab.
+            val limit = params?.extras?.getInt(MediaConstants.EXTRAS_KEY_ROOT_CHILDREN_LIMIT, 4) ?: 4
             return Futures.immediateFuture(
-                LibraryResult.ofItem(Browse.folder(Browse.ROOT, getString(R.string.app_name), extras = extras, type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED), resultParams),
+                LibraryResult.ofItem(Browse.folder(Browse.rootId(limit), getString(R.string.app_name), extras = extras, type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED), resultParams),
             )
         }
 
@@ -434,7 +437,7 @@ class PlaybackService : MediaLibraryService() {
                 val found = Library.get(this@PlaybackService).search(query)
                 val from = (page.toLong() * pageSize).coerceAtMost(found.size.toLong()).toInt()
                 val to = (from.toLong() + pageSize).coerceAtMost(found.size.toLong()).toInt()
-                val slice = found.subList(from, to).map { Browse.playable(this@PlaybackService, it, "search", query) }
+                val slice = found.subList(from, to).map { Browse.playable(this@PlaybackService, it, "search", query, Browse.ROW_ART) }
                 grantArt(browser.packageName, slice)
                 LibraryResult.ofItemList(ImmutableList.copyOf(slice), params)
             }
@@ -527,8 +530,44 @@ class PlaybackService : MediaLibraryService() {
  * `play:<list>:<list key>:<song id>` (the song and the list it was chosen from), or `track:<song id>`.
  */
 object Browse {
+    /** Cover sizes for the car and the phone's media controls: the phone draws the car's screen, so these cost the phone,
+     *  never the car. Now Playing fills about 550 px of a 1080p screen and more on 1920x1200 and larger ones; album and
+     *  artist tiles reach about 400 px there; song rows show a small square. */
+    const val PLAYING_ART = 800
+    const val TILE_ART = 512
+    const val ROW_ART = 192
     const val ROOT = "root"
     const val RECENT = "recent"
+    const val MORE = "more"
+
+    /** Every library tab, in the order the car shows them when it has room for all of them. */
+    val ALL_TABS = listOf("artists", "albums", "folders", "playlists", "genres", "songs")
+
+    /** The root's ID for a car that shows [limit] root items: plain `root` when every tab fits. */
+    fun rootId(limit: Int): String = if (limit >= ALL_TABS.size) ROOT else "$ROOT:$limit"
+
+    /**
+     * The tabs at the root for a car that shows [limit] root items, and the ones moved under "More". Android Auto may drop
+     * root items past its limit (4 unless the car says otherwise), so Artists, Albums and Playlists stay on top and Folders,
+     * Genres and Songs (with Shuffle all) move one step down instead of disappearing.
+     */
+    fun rootLayout(limit: Int): Pair<List<String>, List<String>> {
+        if (limit >= ALL_TABS.size) return ALL_TABS to emptyList()
+        if (limit <= 1) return listOf(MORE) to ALL_TABS
+        val top = listOf("artists", "albums", "playlists").take(limit - 1)
+        return (top + MORE) to ALL_TABS.filterNot { it in top }
+    }
+
+    private fun tab(context: Context, id: String, limit: Int = ALL_TABS.size): MediaItem? = when (id) {
+        "artists" -> folder("artists", context.getString(R.string.tab_artists), art = iconUri(context, R.drawable.ic_auto_artists), type = MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS)
+        "albums" -> folder("albums", context.getString(R.string.tab_albums), art = iconUri(context, R.drawable.ic_auto_albums), extras = grid(), type = MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
+        "folders" -> folder("folders", context.getString(R.string.tab_folders), art = iconUri(context, R.drawable.ic_auto_folders), type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+        "playlists" -> folder("playlists", context.getString(R.string.tab_playlists), art = iconUri(context, R.drawable.ic_auto_playlists), type = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
+        "genres" -> folder("genres", context.getString(R.string.tab_genres), art = iconUri(context, R.drawable.ic_auto_genres), type = MediaMetadata.MEDIA_TYPE_FOLDER_GENRES)
+        "songs" -> folder("songs", context.getString(R.string.tab_songs), art = iconUri(context, R.drawable.ic_auto_songs), type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+        MORE -> folder("$MORE:$limit", context.getString(R.string.tab_more), art = iconUri(context, R.drawable.ic_auto_folders), type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+        else -> null
+    }
 
     private fun enc(text: String): String = Uri.encode(text)
     private fun dec(text: String): String = Uri.decode(text)
@@ -559,7 +598,7 @@ object Browse {
 
     private fun grid() = Bundle().apply { putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM) }
 
-    fun playable(context: Context, track: Track, list: String = "track", listKey: String = ""): MediaItem {
+    fun playable(context: Context, track: Track, list: String = "track", listKey: String = "", art: Int = PLAYING_ART): MediaItem {
         val id = if (list == "track") "track:${track.id}" else "play:$list:${enc(listKey)}:${track.id}"
         return MediaItem.Builder()
             .setMediaId(id)
@@ -575,7 +614,7 @@ object Browse {
                     .setTrackNumber(track.trackNumber)
                     .setDiscNumber(track.disc)
                     .setDurationMs(track.durationMs)
-                    .setArtworkUri(ArtProvider.uri(track.id, 512))
+                    .setArtworkUri(ArtProvider.uri(track.id, art))
                     .setIsBrowsable(false)
                     .setIsPlayable(true)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
@@ -585,7 +624,7 @@ object Browse {
     }
 
     private fun albumItem(album: Album): MediaItem =
-        folder("album:${enc(album.key)}", album.title, listOfNotNull(album.artist, album.year?.toString()).joinToString(" · "), ArtProvider.uri(album.tracks.first().id, 320), type = MediaMetadata.MEDIA_TYPE_ALBUM)
+        folder("album:${enc(album.key)}", album.title, listOfNotNull(album.artist, album.year?.toString()).joinToString(" · "), ArtProvider.uri(album.tracks.first().id, TILE_ART), type = MediaMetadata.MEDIA_TYPE_ALBUM)
 
     private fun folderSubtitle(entry: FolderEntry): String {
         val parts = ArrayList<String>(2)
@@ -608,13 +647,13 @@ object Browse {
                     "folder:${enc(sub.path)}",
                     sub.name,
                     folderSubtitle(sub),
-                    sub.firstTrackId?.let { ArtProvider.uri(it, 320) } ?: iconUri(context, R.drawable.ic_auto_folders),
+                    sub.firstTrackId?.let { ArtProvider.uri(it, TILE_ART) } ?: iconUri(context, R.drawable.ic_auto_folders),
                     type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
                 ),
             )
         }
         for (track in direct) {
-            out.add(playable(context, track, "folder", dir))
+            out.add(playable(context, track, "folder", dir, ROW_ART))
         }
         return out
     }
@@ -622,14 +661,11 @@ object Browse {
     fun children(context: Context, library: Library, parentId: String): List<MediaItem>? {
         val (kind, key) = parentId.split(':', limit = 2).let { it[0] to it.getOrNull(1)?.let(::dec) }
         return when (kind) {
-            ROOT -> listOf(
-                folder("artists", context.getString(R.string.tab_artists), art = iconUri(context, R.drawable.ic_auto_artists), type = MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS),
-                folder("albums", context.getString(R.string.tab_albums), art = iconUri(context, R.drawable.ic_auto_albums), extras = grid(), type = MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
-                folder("folders", context.getString(R.string.tab_folders), art = iconUri(context, R.drawable.ic_auto_folders), type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
-                folder("playlists", context.getString(R.string.tab_playlists), art = iconUri(context, R.drawable.ic_auto_playlists), type = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
-                folder("genres", context.getString(R.string.tab_genres), art = iconUri(context, R.drawable.ic_auto_genres), type = MediaMetadata.MEDIA_TYPE_FOLDER_GENRES),
-                folder("songs", context.getString(R.string.tab_songs), art = iconUri(context, R.drawable.ic_auto_songs), type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
-            )
+            ROOT -> {
+                val limit = key?.toIntOrNull() ?: ALL_TABS.size
+                rootLayout(limit).first.mapNotNull { tab(context, it, limit) }
+            }
+            MORE -> rootLayout(key?.toIntOrNull() ?: 4).second.mapNotNull { tab(context, it) }
             RECENT -> {
                 val restored = Resume.load(context, library)
                 val current = restored?.items?.getOrNull(restored.index)
@@ -637,19 +673,19 @@ object Browse {
                 else Playlists.smartTracks(context, library, Playlists.SmartKind.RECENT.id).orEmpty().take(1).map { playable(context, it) }
             }
             "artists" -> library.artists.map { artist ->
-                folder("artist:${enc(artist.key)}", artist.name, "${artist.albums.size} album${if (artist.albums.size == 1) "" else "s"}", ArtProvider.uri(artist.tracks.first().id, 320), grid(), MediaMetadata.MEDIA_TYPE_ARTIST)
+                folder("artist:${enc(artist.key)}", artist.name, "${artist.albums.size} album${if (artist.albums.size == 1) "" else "s"}", ArtProvider.uri(artist.tracks.first().id, TILE_ART), grid(), MediaMetadata.MEDIA_TYPE_ARTIST)
             }
             "albums" -> library.albums.map(::albumItem)
             "folders" -> folderChildren(context, library, library.folders.rootPath)
             "folder" -> folderChildren(context, library, key ?: library.folders.rootPath)
             "genres" -> library.genres.map { genre ->
-                folder("genre:${enc(genre.key)}", genre.name, "${genre.albums.size} album${if (genre.albums.size == 1) "" else "s"}", ArtProvider.uri(genre.tracks.first().id, 320), grid(), MediaMetadata.MEDIA_TYPE_GENRE)
+                folder("genre:${enc(genre.key)}", genre.name, "${genre.albums.size} album${if (genre.albums.size == 1) "" else "s"}", ArtProvider.uri(genre.tracks.first().id, TILE_ART), grid(), MediaMetadata.MEDIA_TYPE_GENRE)
             }
             "songs" -> if (library.songs.isEmpty()) emptyList() else listOf(
                 shuffleAll(context, library),
-            ) + library.songs.map { playable(context, it, "songs") }
+            ) + library.songs.map { playable(context, it, "songs", art = ROW_ART) }
             "favorites" -> favoriteSongs(context, library).let { songs ->
-                if (songs.isEmpty()) emptyList() else actions("favorites", "all", songs.size) + songs.map { playable(context, it, "favorites") }
+                if (songs.isEmpty()) emptyList() else actions("favorites", "all", songs.size) + songs.map { playable(context, it, "favorites", art = ROW_ART) }
             }
             "playlists" -> {
                 val favCount = favoriteSongs(context, library).size
@@ -660,20 +696,20 @@ object Browse {
                 }
                 val user = Playlists.all(context).map { p ->
                     val songs = Playlists.resolve(p, library)
-                    val art = songs.firstOrNull()?.let { ArtProvider.uri(it.id, 320) }
+                    val art = songs.firstOrNull()?.let { ArtProvider.uri(it.id, TILE_ART) }
                     folder("playlist:${enc(p.id)}", p.name, "${songs.size} songs", art, type = MediaMetadata.MEDIA_TYPE_PLAYLIST)
                 }
                 fav + smart + user
             }
             "playlist" -> key?.let { id -> Playlists.byId(context, id) }?.let { p ->
                 val songs = Playlists.resolve(p, library)
-                if (songs.isEmpty()) emptyList() else actions("playlist", key, songs.size) + songs.map { playable(context, it, "playlist", key) }
+                if (songs.isEmpty()) emptyList() else actions("playlist", key, songs.size) + songs.map { playable(context, it, "playlist", key, ROW_ART) }
             }
             "smart" -> key?.let { id -> Playlists.smartTracks(context, library, id) }?.let { songs ->
-                if (songs.isEmpty()) emptyList() else actions("smart", key, songs.size) + songs.map { playable(context, it, "smart", key) }
+                if (songs.isEmpty()) emptyList() else actions("smart", key, songs.size) + songs.map { playable(context, it, "smart", key, ROW_ART) }
             }
             "artist" -> library.artistsByKey[key]?.let { actions("artist", key!!, it.tracks.size) + it.albums.map(::albumItem) }
-            "album" -> library.albumsByKey[key]?.let { actions("album", key!!, it.tracks.size) + it.tracks.map { t -> playable(context, t, "album", key) } }
+            "album" -> library.albumsByKey[key]?.let { actions("album", key!!, it.tracks.size) + it.tracks.map { t -> playable(context, t, "album", key, ROW_ART) } }
             "genre" -> library.genresByKey[key]?.let { actions("genre", key!!, it.tracks.size) + it.albums.map(::albumItem) }
             else -> null
         }
@@ -743,13 +779,13 @@ object Browse {
                 if (parts.size == 4) children(context, library, "${parts[2]}:${parts[3]}")?.firstOrNull { it.mediaId == mediaId } else null
             }
             "favorites" -> folder("favorites", "Favorites", type = MediaMetadata.MEDIA_TYPE_PLAYLIST)
-            "playlists" -> folder("playlists", context.getString(R.string.tab_playlists), type = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
-            "folders" -> folder("folders", context.getString(R.string.tab_folders), type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
             "folder" -> key?.let { folder(mediaId, library.folders.nameOf(it), type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED) }
             "playlist" -> key?.let { Playlists.byId(context, it) }?.let { folder(mediaId, it.name, type = MediaMetadata.MEDIA_TYPE_PLAYLIST) }
             "smart" -> Playlists.SmartKind.entries.firstOrNull { it.id == key }?.let { folder(mediaId, it.title, type = MediaMetadata.MEDIA_TYPE_PLAYLIST) }
             RECENT -> folder(RECENT, "Recent", type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-            ROOT, "artists", "albums", "genres", "songs" -> children(context, library, ROOT)?.firstOrNull { it.mediaId == mediaId } ?: folder(ROOT, context.getString(R.string.app_name), type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+            ROOT -> folder(mediaId, context.getString(R.string.app_name), type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+            MORE -> tab(context, MORE, key?.toIntOrNull() ?: 4)
+            "artists", "albums", "folders", "playlists", "genres", "songs" -> tab(context, kind)
             "album" -> library.albumsByKey[key]?.let(::albumItem)
             "artist" -> library.artistsByKey[key]?.let { folder(mediaId, it.name, type = MediaMetadata.MEDIA_TYPE_ARTIST) }
             "genre" -> library.genresByKey[key]?.let { folder(mediaId, it.name, type = MediaMetadata.MEDIA_TYPE_GENRE) }

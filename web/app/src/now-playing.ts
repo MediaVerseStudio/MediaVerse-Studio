@@ -14,6 +14,7 @@ import type { PlaylistStore } from "./playlists";
 import { el } from "./dom";
 import { makeFlipTile, startTurning } from "./cover-flip";
 import { serverLibrary } from "./library-mode";
+import { isEditableAudio } from "./media-formats";
 import { NO_LYRICS, NO_LYRICS_SERVER, type ShownLine, type TrackLyrics, currentLine, plainLines, shownLines, sourceLabel } from "./lyrics-format";
 import type { PlayableTrack } from "./play-queue";
 import type { Player } from "./player";
@@ -126,7 +127,7 @@ export function initNowPlaying(
     if (!found || (!found.plain && found.lines.length === 0)) {
       lyricsNote.textContent = serverLibrary() ? NO_LYRICS_SERVER : NO_LYRICS;
       lyricsView.classList.add("is-plain");
-      if (track && /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(track.source_uri)) {
+      if (track && isEditableAudio(track.source_uri)) {
         const find = el("button", "secondary", "Find lyrics online…");
         find.type = "button";
         find.addEventListener("click", () => findLyrics(track));
@@ -137,7 +138,7 @@ export function initNowPlaying(
     }
     hasLyrics = true;
     lyricsNote.textContent = `${sourceLabel(found.source)}${found.synced ? " (time-stamped: follows the song)" : " (plain: no timing)"}`;
-    if (track && /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(track.source_uri)) {
+    if (track && isEditableAudio(track.source_uri)) {
       const edit = el("button", "secondary np-edit-lyrics", found.synced ? "Edit timing…" : "Sync lyrics…");
       edit.type = "button";
       edit.style.marginLeft = "12px";

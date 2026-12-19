@@ -1,6 +1,8 @@
 // Built-in offline sample library for first-time TV exploration and Samsung Seller Office QA testing.
 // All artists, albums, covers, lyrics, and synthesized chord progressions are 100% original to MediaVerse Studio
-// (matching tools/demo/demo-library.json), require zero network access, and add no external media files.
+// (matching tools/demo/demo-library.json) and require zero network access. On Samsung TVs the songs are real MP3 files
+// in the app (tv/public/samples, made from buildSampleWav by tools/demo/make-tv-samples.mjs): ordinary files are
+// the safest thing to play across Tizen versions (blob: addresses also played on Tizen 9; others are untried, D234).
 
 import type { TrackLyrics } from "../src/lyrics-format.ts";
 import type { ServerPlaylist } from "./api.ts";
@@ -15,7 +17,7 @@ export type DemoLibrary = {
   dispose(): void;
 };
 
-type DemoAlbumSpec = {
+export type DemoAlbumSpec = {
   key: string;
   artist: string;
   album: string;
@@ -32,7 +34,7 @@ type DemoAlbumSpec = {
   }>;
 };
 
-const DEMO_ALBUMS: DemoAlbumSpec[] = [
+export const DEMO_ALBUMS: DemoAlbumSpec[] = [
   {
     key: "demo:night-ferry",
     artist: "Copper Lantern",
@@ -180,6 +182,11 @@ const DEMO_ALBUMS: DemoAlbumSpec[] = [
 
 const SAMPLE_RATE = 22050;
 
+/** A sample song's file in the app, relative to the page. */
+export function sampleFile(albumKey: string, trackNumber: number): string {
+  return `samples/${albumKey.replace(/^demo:/, "")}-${trackNumber}.mp3`;
+}
+
 /** Synthesizes a 16-bit mono PCM WAV buffer with warm chords and a soft rhythmic pulse. */
 export function buildSampleWav(seconds: number, seed: number): Uint8Array {
   const count = Math.max(1, Math.round(seconds * SAMPLE_RATE));
@@ -268,9 +275,10 @@ function buildTimedLyrics(lines: string[], seconds: number): TrackLyrics {
   };
 }
 
-export function createDemoLibrary(): DemoLibrary {
+/** `packaged`: play the MP3 files in the app; otherwise songs are made in memory (Google TV, whose app leaves the files out). */
+export function createDemoLibrary(packaged = false): DemoLibrary {
   const tracks: ServerTrack[] = [];
-  const trackMeta = new Map<string, { seconds: number; seed: number; lyrics: TrackLyrics }>();
+  const trackMeta = new Map<string, { seconds: number; seed: number; lyrics: TrackLyrics; file: string }>();
   const covers = new Map<string, string>();
   const audioUrls = new Map<string, string>();
 
@@ -295,7 +303,7 @@ export function createDemoLibrary(): DemoLibrary {
         : spec.plainText
           ? { plain: spec.plainText, synced: false, lines: [], source: "tag" }
           : { plain: null, synced: false, lines: [], source: null };
-      trackMeta.set(id, { seconds: spec.seconds, seed: spec.seed, lyrics });
+      trackMeta.set(id, { seconds: spec.seconds, seed: spec.seed, lyrics, file: sampleFile(album.key, idx + 1) });
     });
   }
 
@@ -322,6 +330,7 @@ export function createDemoLibrary(): DemoLibrary {
       if (existing) return existing;
       const meta = trackMeta.get(trackId);
       if (!meta) return null;
+      if (packaged) return meta.file;
       const wav = buildSampleWav(meta.seconds, meta.seed);
       const blob = new Blob([wav.buffer as ArrayBuffer], { type: "audio/wav" });
       const created = URL.createObjectURL(blob);

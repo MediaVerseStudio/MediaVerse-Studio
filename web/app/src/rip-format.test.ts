@@ -8,6 +8,7 @@ import {
   describeAudio,
   describeLengthFit,
   lengthFitStrong,
+  songsInLibrary,
   busyRetryDelay,
   describeRetry,
   editionsOfOneAlbum,
@@ -244,4 +245,18 @@ test("the audio check reads in words per track, and only a different song is a w
   assert.ok(summary.lines.some((l) => l.startsWith("AcoustID: AcoustID recognised")));
   assert.ok(summary.lines.some((l) => l.includes("best guess for the album: “Sing the Sorrow” by AFI (3 of the 4 recognised tracks)")));
   assert.equal(summarizeResult({ tracks: [], warnings: [] }).lines.some((l) => l.includes("AcoustID")), false, "nothing is said when AcoustID is off");
+});
+
+test("songsInLibrary finds an album already in the library, ignoring case, punctuation and a leading The", () => {
+  const library = [
+    { album: "A Good Day for the Damned", album_artist: "Jaya the Cat", artist: "Jaya the Cat" },
+    { album: "a good day for the damned!", album_artist: null, artist: "Jaya The Cat" },
+    { album: "Basement Noise", album_artist: "Jaya the Cat", artist: "Jaya the Cat" },
+    { album: "A Good Day for the Damned", album_artist: "Someone Else", artist: "Someone Else" },
+    { album: "", album_artist: "", artist: "" },
+  ];
+  assert.equal(songsInLibrary(library, "Jaya the Cat", "A Good Day for the Damned"), 2);
+  assert.equal(songsInLibrary(library, "The Jaya the Cat", "A Good Day For The Damned"), 2);
+  assert.equal(songsInLibrary(library, "Jaya the Cat", "First Beer of a New Day"), 0);
+  assert.equal(songsInLibrary(library, "", ""), 0);
 });

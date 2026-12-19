@@ -767,7 +767,7 @@ function openDemoLibrary(): void {
   leaveDemo();
   remoteFor = null;
   jelly = null;
-  demo = createDemoLibrary();
+  demo = createDemoLibrary(!androidTv());
   computerName = "Sample library";
   setMarkSource(driveMarks("sample-library"), "demo:sample");
   setLibrary(demo.tracks);
@@ -1355,6 +1355,9 @@ function heading(text: string, sub = ""): HTMLElement {
   return box;
 }
 
+/** Quick-play actions attached to album/artist tiles so pressing Play on the remote starts them immediately. */
+const quickPlay = new WeakMap<HTMLElement, () => void>();
+
 function albumTile(album: Album): HTMLElement {
   const tile = document.createElement("button");
   tile.type = "button";
@@ -1368,6 +1371,7 @@ function albumTile(album: Album): HTMLElement {
   artist.textContent = album.year ? `${album.artist} · ${album.year}` : album.artist;
   tile.append(title, artist);
   tile.addEventListener("click", () => openView({ kind: "album", album }));
+  quickPlay.set(tile, () => play(album.tracks, 0));
   return tile;
 }
 
@@ -1699,6 +1703,7 @@ function artistTile(artist: Artist, letter?: string): HTMLElement {
   }
   tile.append(stack, text);
   tile.addEventListener("click", () => openView({ kind: "artist", artist }));
+  quickPlay.set(tile, () => play(shownTracks, 0, true));
   return tile;
 }
 
@@ -2489,6 +2494,11 @@ function openTab(kind: TabName): void {
   if (LIBRARY_KINDS.includes(kind as LibraryKind)) libraryKind = kind as LibraryKind;
   viewState = kind === "search" ? { kind, query: "" } : { kind: kind as Exclude<TabName, "library" | "search" | "playing" | "who"> };
   renderView();
+  // After a library loads nothing had the highlight, so the first OK on the remote did nothing: start on the first item.
+  if (!current()) {
+    const inView = focusables().filter((el) => view.contains(el));
+    focus(inView.find((el) => el.classList.contains("tile")) ?? inView[0]);
+  }
   // Playlists may have changed on the computer since the library was read.
   if (kind === "playlists") {
     void loadPlaylists().then(() => {
@@ -2633,7 +2643,7 @@ setInterval(() => {
   if (!audio.paused) rememberPosition();
 }, 5000);
 setInterval(() => {
-  if (screen === "playing" && showLyrics && !audio.paused && lyrics?.synced) followLyrics();
+  if (!document.hidden && screen === "playing" && showLyrics && !audio.paused && lyrics?.synced) followLyrics();
 }, 100);
 window.addEventListener("pagehide", rememberPosition);
 
@@ -3015,6 +3025,9 @@ const elapsedText = $("#np-elapsed");
 const durationText = $("#np-duration");
 const npBar = $("#np-bar");
 const miniBar = $("#mini-bar");
+$("#mini").addEventListener("click", () => {
+  if (nowPlaying()) openTab("playing");
+});
 function updateTime(): void {
   const duration = audio.duration;
   const fraction = Number.isFinite(duration) && duration > 0 ? audio.currentTime / duration : 0;
@@ -3324,6 +3337,21 @@ const pen = canvas.getContext("2d")!;
 const levels = new Float32Array(BANDS);
 const peaks = new Float32Array(BANDS);
 let visFrame = 0;
+let visTimer = 0;
+
+function scheduleVisualizer(delayMs = 0): void {
+  if (visFrame || visTimer) return;
+  if (delayMs > 20) {
+    visTimer = window.setTimeout(() => {
+      visTimer = 0;
+      if (screen === "playing" && !document.hidden && !visFrame) {
+        visFrame = requestAnimationFrame(drawVisualizer);
+      }
+    }, delayMs);
+  } else {
+    visFrame = requestAnimationFrame(drawVisualizer);
+  }
+}
 let style: Style = STYLES[0];
 let styleIndex = 0;
 /**
@@ -3385,7 +3413,7 @@ function startVisualizer(): void {
   if (!lowPower && !audio.paused && track && !analysePending && !alreadyHandled && (!analysis || analysis.stopped)) {
     analyseCurrent();
   }
-  if (!visFrame) visFrame = requestAnimationFrame(drawVisualizer);
+  scheduleVisualizer();
 }
 
 /**
@@ -3417,13 +3445,25 @@ function setVisualizerMode(mode: VisualizerMode): void {
 const LOW_POWER_STORE = "mediaverse.tv.lowPower";
 let lowPower = false;
 try {
-  lowPower = localStorage.getItem(LOW_POWER_STORE) === "1";
+  const saved = localStorage.getItem(LOW_POWER_STORE);
+  if (saved !== null) {
+    lowPower = saved === "1";
+  } else {
+    // Auto-enable low power on budget Google TV devices (<= 2 GB RAM) so they stay cool and skip full-file PCM decode.
+    const isAndroidTv = Boolean((window as unknown as { mvAndroidTv?: unknown }).mvAndroidTv);
+    const memGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    if (isAndroidTv && typeof memGb === "number" && memGb <= 2) lowPower = true;
+  }
 } catch {
   // storage unavailable: default off
 }
+// Low power also drops the glow's opacity transition (style.css): stepping it at the 8 fps draw rate lets the compositor
+// rest between draws instead of animating a full-width gradient at the screen's refresh rate (measured on a 2 GB Google TV).
+document.body.classList.toggle("low-power", lowPower);
 
 function setLowPower(on: boolean): void {
   lowPower = on;
+  document.body.classList.toggle("low-power", on);
   try {
     localStorage.setItem(LOW_POWER_STORE, on ? "1" : "0");
   } catch {
@@ -3480,7 +3520,7 @@ function drawVisualizer(now: number): void {
       : (document.body.classList.contains("controls-faded") ? VIS_IDLE_FRAME_MS : VIS_FRAME_MS);
   const elapsed = lastDrawn ? now - lastDrawn : targetFrameMs; // the first frame is always drawn
   if (elapsed < targetFrameMs) {
-    visFrame = requestAnimationFrame(drawVisualizer); // not time for the next one yet
+    scheduleVisualizer(Math.max(0, Math.round(targetFrameMs - elapsed - 4)));
     return;
   }
   lastDrawn = now;
@@ -3541,8 +3581,10 @@ function drawVisualizer(now: number): void {
     }
     drawStyle(pen, style, levels, peaks, palette, now / 1000);
   }
-  if (moving || (!audio.paused && nowPlaying())) visFrame = requestAnimationFrame(drawVisualizer);
-  else lastDrawn = 0;
+  if (moving || (!audio.paused && nowPlaying())) {
+    // Sleep between frames instead of busy-spinning rAF at 60-120 Hz on TVs; cuts CPU/GPU heat noticeably.
+    scheduleVisualizer(targetFrameMs > 36 ? Math.max(0, targetFrameMs - 10) : 0);
+  } else lastDrawn = 0;
 }
 
 $<HTMLImageElement>("#np-cover").addEventListener("load", (event) => paletteFromCover(event.target as HTMLImageElement));
@@ -4118,8 +4160,25 @@ document.addEventListener("keydown", (event) => {
     if (event.repeat) return;
     back();
   }
-  else if (command === "playPause") playPause();
+  else if (command === "playPause") {
+    if (screen === "browse" && !nowPlaying()) {
+      const focused = current();
+      const action = focused ? quickPlay.get(focused) : undefined;
+      if (action) action();
+      else if (songs.length) play(songs, 0, true);
+    } else {
+      playPause();
+    }
+  }
   else if (command === "play") {
+    // Same rule as Play/Pause: the focused tile starts only when nothing is loaded; otherwise Play resumes.
+    if (screen === "browse" && !nowPlaying()) {
+      const focused = current();
+      const action = focused ? quickPlay.get(focused) : undefined;
+      if (action) action();
+      else if (songs.length) play(songs, 0, true);
+      return;
+    }
     if (nowPlaying() && audio.paused) resume();
   }
   else if (command === "pause") audio.pause();

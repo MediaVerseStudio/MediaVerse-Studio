@@ -13,7 +13,7 @@ Nothing in this file is a secret. **Secrets, certificates and keys are listed in
 | Build and test the Rust program (sidecar, host, engines, installer stub) | Visual Studio Build Tools (MSVC), Rust stable |
 | Build and test the web app, run the desktop app, run its tests | Node.js, then `npm install` in `web/app` (Electron, TypeScript, Vite) |
 | Build the CD helper (libcdio, MinGW) | MSYS2 UCRT64 with GCC, Rust `x86_64-pc-windows-gnu` target |
-| Build `lame.exe` | Visual Studio Build Tools (MSVC), the pinned LAME 4.0 archive |
+| Build `lame.exe` | Visual Studio Build Tools (MSVC), the pinned LAME 4.1 archive |
 | Make the Windows Setup program and the source bundle | PowerShell 7, Windows' own `tar.exe`, `rcedit` (downloaded by a script) |
 | Build and install the Android app | JDK 17+ (25 is used), Android SDK, Gradle (comes with the project's wrapper) |
 | Build and install the Samsung TV app | Tizen Studio, a Samsung developer certificate profile |
@@ -84,14 +84,14 @@ Sources are **not** in git (`third_party/source/` is ignored). Download only the
 - `libcdio-50b9fad33cb64d788413c50a02872b02e0c0bf02.tar.gz`
 - `libcdio-paranoia-89b42f2b0225ce20ac325a3c14b298bb5af6f79c.tar.gz`
 - `mingw-w64-libiconv-1.19.1-1.src.tar.zst` (the source for the GPL notice; the MSYS2 package source)
-- `lame-4.0.tar.gz` (SHA-256 `3DF5124D5AD3A98312FFD7BA6A9B36230E4F8A3E66D3CE0F425E336C32D216EB`)
+- `lame-4.1.tar.gz` (SHA-256 `9E429838B6F7D222C1C8B13ABA22ADF51A3DBB5E85EF835A1A9DC3D17967BB11`)
 
 Then, from the repository root:
 
 ```powershell
 .\tools\build-libcdio-mingw.ps1        # static libraries into third_party\build\libcdio-native
 .\tools\build-cd-helper.ps1            # mediaverse_cd_helper.exe (target x86_64-pc-windows-gnu, MSYS2 GCC as the linker)
-.\tools\build-lame-4.0.ps1 -ArchivePath "C:\path\to\lame-4.0.tar.gz"   # lame.exe into third_party\build\lame-4.0 (MSVC)
+.\tools\build-lame-4.1.ps1 -ArchivePath "C:\path\to\lame-4.1.tar.gz"   # lame.exe into third_party\build\lame-4.1 (MSVC)
 .\tools\fetch-rcedit.ps1               # rcedit 2.0.0, used by the installer script (downloaded and checked)
 .\tools\fetch-flac-reference.ps1       # the reference FLAC encoder, for the golden tests
 ```

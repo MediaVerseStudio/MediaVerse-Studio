@@ -182,16 +182,14 @@ latest TV app (bedroom launched, living room installed). The PC app runs the lat
 7. Smaller: the desktop's DLNA/Cast remote has no seek control; the TV's playlists are read-only (making
    playlists from the remote later); the phone's Playlists tab makes eight tabs (check the bar on the Pixel).
 
-**Recurring check (owner's request, 2026-11-10): LAME releases.** We ship LAME 4.0 (pinned in
+**Recurring check (owner's request, 2026-11-10): LAME releases.** We ship LAME 4.1 (pinned in
 `third_party/provenance.toml`). The owner noticed LAME 4.1 beta 1 exists. Every so often (at the start of a
 session that touches the encoder, or about monthly while active), look at the release lists, home page first:
 https://lame.sourceforge.io/index.php and the GitHub mirror https://github.com/enzo1982/lame/releases. Report to
 the owner whether a **stable** release newer than 4.0 exists and what it changes (encoder quality, bug fixes,
 licence). Do not switch to a beta. Adopting a new version is a dependency change: follow
 `Guiding Documents/Third-Party Software and Licensing.md` (verified archive hash, provenance entry, rebuild with
-`tools/build-lame-4.0.ps1`, re-run the MP3 tests) and ask the owner first. Last checked: 2026-11-10. Latest stable is
-4.0 (the one we ship); 4.1 beta 1 is a pre-release (security hardening on by default, run-time SIMD speedups, fixes
-for mono interleaved encoding, ATH masking and float WAV/AIFF loudness). Nothing to adopt yet; wait for a stable 4.1.
+`tools/build-lame-4.1.ps1`, re-run the MP3 tests) and ask the owner first. Last checked: 2026-12-18. LAME 4.1 stable came out on 2026-12-09 (SourceForge `lame/4.1/`); develop moved to it on 2026-12-17 (built unmodified: 4.1 fixed the optional mpg123 pre-link upstream, so the 4.0 patch is no longer applied).
 
 **Owner's to-dos:** (no GitHub Sponsors, decided 2026-11-25); Google Play Console and Samsung Seller
 Office when ready (`docs/casting-plan.md` and D79-D81 for the account notes).
@@ -267,7 +265,7 @@ summary table at the top).
 
 ## Tests
 
-- Rust: `cargo test --workspace`. Set `MEDIAVERSE_LAME_PATH` to `third_party/build/lame-4.0/x64/Release/lame.exe`
+- Rust: `cargo test --workspace`. Set `MEDIAVERSE_LAME_PATH` to `third_party/build/lame-4.1/x64/Release/lame.exe`
   to include the LAME tests. The CD helper's own tests need `--target x86_64-pc-windows-gnu` (see
   `tools/build-cd-helper.ps1`).
 - Web: `npm test` and `npm run test:electron` in `web/app`.

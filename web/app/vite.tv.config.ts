@@ -1,5 +1,5 @@
-// Builds the TV app (tv/) into dist-tv/, ready for `tizen package` (tools/package-tv.ps1). Chromium M120 is
-// the web engine of 2025 Samsung TVs (Tizen 9.0); 2024 models have M108, the build target here.
+// Builds the TV app (tv/) into dist-tv/, ready for `tizen package` (tools/package-tv.ps1). The app needs Tizen 7.0
+// or later (config.xml required_version), whose web engine is Chromium M94: that is the build target.
 import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 
@@ -28,7 +28,7 @@ export default defineConfig({
   build: {
     outDir: "../dist-tv",
     emptyOutDir: true,
-    target: "chrome108",
+    target: "chrome94",
     modulePreload: false,
     assetsInlineLimit: 0,
     // One chunk with no imports or exports, so it also runs as a plain (non-module) script.

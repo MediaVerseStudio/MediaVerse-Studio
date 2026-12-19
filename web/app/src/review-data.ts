@@ -6,7 +6,8 @@ import type { SongArt } from "./artwork-plan";
 /** A picture inside a song that breaks the embedding rules (over 1000 pixels, PNG, or 500 KB or more). */
 export type EmbedIssue = { kind: "front_cover" | "back_cover" | "artist_photo" | "other"; width: number; height: number; kb: number; png: boolean; label?: boolean };
 /** `cover_size`: the best front cover there is for the song (in it or in its folder), [width, height]. */
-export type GapFile = { path: string; art?: SongArt | null; cover: boolean; lyrics: boolean; mp3: boolean; cover_size?: [number, number] | null; embed_issues?: EmbedIssue[] };
+export type GapFile = { path: string; art?: SongArt | null; cover: boolean; lyrics: boolean; mp3: boolean; editable?: boolean; cover_size?: [number, number] | null; embed_issues?: EmbedIssue[] };
+const canEdit = (file: GapFile): boolean => file.editable ?? file.mp3;
 export type GapTrack = { title: string; artist: string | null; album: string | null; source_uri: string; album_artist?: string | null; release_year?: number | null; track_number?: number | null; length_ms?: number | null };
 
 /** `tracks`/`mp3Paths`: the songs with the gap; `albumMp3Paths`: every MP3 in the album's folder (a picture is
@@ -68,14 +69,14 @@ function albumGroups(files: GapFile[], tracks: GapTrack[], listed: (file: GapFil
     const folder = folderOf(file.path);
     const gap = folders.get(folder) ?? { folder, album: track.album ?? "Unknown album", artist: track.artist ?? "Unknown artist", tracks: [], mp3Paths: [] };
     gap.tracks.push(track);
-    if (file.mp3) gap.mp3Paths.push(file.path);
+    if (canEdit(file)) gap.mp3Paths.push(file.path);
     folders.set(folder, gap);
   }
   for (const file of files) {
     const gap = folders.get(folderOf(file.path));
     if (!gap) continue;
     gap.total = (gap.total ?? 0) + 1;
-    if (file.mp3) (gap.albumMp3Paths ??= []).push(file.path);
+    if (canEdit(file)) (gap.albumMp3Paths ??= []).push(file.path);
     const track = byPath.get(file.path);
     if (track?.album_artist && !gap.albumArtist) gap.albumArtist = track.album_artist;
     if (track?.release_year && !gap.year) gap.year = track.release_year;
@@ -123,7 +124,7 @@ export function albumsWithoutLyrics(files: GapFile[], tracks: GapTrack[], instru
     const folder = folderOf(file.path);
     const gap = folders.get(folder) ?? { folder, album: track.album ?? "Unknown album", artist: track.artist ?? "Unknown artist", tracks: [], mp3Paths: [] };
     gap.tracks.push(track);
-    if (file.mp3) gap.mp3Paths.push(file.path);
+    if (canEdit(file)) gap.mp3Paths.push(file.path);
     folders.set(folder, gap);
   }
   return [...folders.values()].sort((a, b) => a.artist.localeCompare(b.artist) || a.album.localeCompare(b.album));

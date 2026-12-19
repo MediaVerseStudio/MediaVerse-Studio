@@ -62,8 +62,8 @@ function nativeComponents() {
   const paranoia = sources.find((n) => /^libcdio-paranoia-[0-9a-f]{40}\.tar\.gz$/.test(n));
   if (cdio) fromArchive(cdio, `${topFolder(cdio)}/COPYING`, "libcdio-COPYING.txt"); else problems.push("libcdio archive not found");
   if (paranoia) fromArchive(paranoia, `${topFolder(paranoia)}/COPYING`, "libcdio-paranoia-COPYING.txt"); else problems.push("libcdio-paranoia archive not found");
-  fromArchive("lame-4.0.tar.gz", "lame-4.0/COPYING", "LAME-COPYING.txt");
-  fromArchive("lame-4.0.tar.gz", "lame-4.0/LICENSE", "LAME-LICENSE.txt");
+  fromArchive("lame-4.1.tar.gz", "lame-4.1/COPYING", "LAME-COPYING.txt");
+  fromArchive("lame-4.1.tar.gz", "lame-4.1/LICENSE", "LAME-LICENSE.txt");
   copyText(path.join(msys, "ucrt64", "share", "licenses", "libiconv", "COPYING.LIB"), "libiconv-COPYING.LIB.txt");
   copyText(path.join(msys, "ucrt64", "share", "licenses", "crt", "COPYING.MinGW-w64-runtime.txt"), "MinGW-w64-runtime.txt");
   copyText(path.join(msys, "ucrt64", "share", "licenses", "winpthreads", "COPYING"), "winpthreads-COPYING.txt");
@@ -182,8 +182,7 @@ What this program contains, and under which licence
                              libiconv (LGPL-2.1-or-later)                      texts\\libcdio-paranoia-COPYING.txt,
                              MinGW-w64 runtime and winpthreads (permissive),    texts\\libiconv-COPYING.LIB.txt,
                              GCC runtime (GPL with Runtime Library Exception)   texts\\MinGW-w64-runtime.txt, ...
-  resources\\lame.exe         LAME 4.0 (LGPL-2.0-or-later), unmodified apart    texts\\LAME-COPYING.txt
-                             from one build fix (in the source bundle)
+  resources\\lame.exe         LAME 4.1 (LGPL-2.0-or-later), unmodified          texts\\LAME-COPYING.txt
   mediaverse_sidecar.exe     Rust libraries (MIT, Apache-2.0 and similar)       Rust-libraries.txt
   MediaVerse Studio.exe      Electron, Chromium, Node.js (MIT, BSD and others)  LICENSE and LICENSES.chromium.html
                                                                                 in the program folder

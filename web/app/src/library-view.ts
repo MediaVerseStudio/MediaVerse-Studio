@@ -4,6 +4,7 @@
 
 import { el } from "./dom";
 import { serverLibrary } from "./library-mode";
+import { isEditableAudio, isListenableAudio } from "./media-formats";
 import { icon, setIconButton } from "./icons";
 import { openMenu, type MenuItem } from "./context-menu";
 import {
@@ -726,7 +727,7 @@ export function initLibraryView(libraryRoot: HTMLElement, artistRoot: HTMLElemen
     if (!chosen.length) return;
     const one = chosen.length === 1 ? chosen[0] : null;
     const allFavorite = chosen.every((s) => deps.isFavorite(s.source_uri));
-    const scannable = chosen.filter((s) => /\.(mp3|flac|wav)$/i.test(s.source_uri));
+    const scannable = chosen.filter((s) => isListenableAudio(s.source_uri));
     const items: MenuItem[] = [
       { label: "Play", action: () => (one ? deps.play(album, Math.max(album.indexOf(one), 0)) : deps.play(chosen, 0)) },
       { label: "Play next", action: () => deps.enqueue(chosen, "next") },
@@ -738,8 +739,8 @@ export function initLibraryView(libraryRoot: HTMLElement, artistRoot: HTMLElemen
         ? []
         : ([
             { label: chosen.length > 1 ? `Edit tags of ${chosen.length} songs…` : "Edit tags…", action: () => deps.editTags(chosen) },
-            { label: "Artwork…", action: () => deps.pictures(chosen), disabled: !(one && /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(one.source_uri)) },
-            { label: "Lyrics…", action: () => one && deps.lyrics(one), disabled: !(one && /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(one.source_uri)) },
+            { label: "Artwork…", action: () => deps.pictures(chosen), disabled: !(one && isEditableAudio(one.source_uri)) },
+            { label: "Lyrics…", action: () => one && deps.lyrics(one), disabled: !(one && isEditableAudio(one.source_uri)) },
             { label: "Scan for defects…", action: () => deps.scan(scannable), disabled: scannable.length === 0 },
             "separator",
           ] as MenuItem[])),

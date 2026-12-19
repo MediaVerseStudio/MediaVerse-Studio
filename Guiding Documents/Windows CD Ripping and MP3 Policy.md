@@ -30,11 +30,11 @@ Offer a lossless WAV or FLAC extraction/archive path if the product supports it.
 
 ## LAME defaults and options
 
-The MP3 encoder is LAME 4.0, built from a pinned, verified source archive (`tools/build-lame-4.0.ps1`, approved in `third_party/provenance.toml`) and run as a separate program. Every MP3 is decoded again with nanomp3 and compared with the verified source (D18).
+The MP3 encoder is LAME 4.1, built from a pinned, verified source archive (`tools/build-lame-4.1.ps1`, approved in `third_party/provenance.toml`) and run as a separate program. Every MP3 is decoded again with nanomp3 and compared with the verified source (D18).
 
 - Default: **Variable Bit Rate, LAME `-V0`**.
 - Optional: **Constant Bit Rate, 320 kbps, LAME `-b 320`** (also known as `--preset insane`).
-- **Gapless MP3 headers:** Ensure LAME/Xing (`Info`/`Xing`) encoder delay and padding headers are written and preserved cleanly on both VBR `-V0` and CBR 320 kbps encodes (avoiding `-t`/header-stripping flags when supported by LAME 4.0) so gapless players can trim leading/trailing encoder silence accurately without leaving ~25 ms gaps.
+- **Gapless MP3 headers:** Ensure LAME/Xing (`Info`/`Xing`) encoder delay and padding headers are written and preserved cleanly on both VBR `-V0` and CBR 320 kbps encodes (avoiding `-t`/header-stripping flags when supported by LAME 4.1) so gapless players can trim leading/trailing encoder silence accurately without leaving ~25 ms gaps.
 - Show these as user-understandable options and pass explicit, validated arguments to the encoder. Do not allow arbitrary UI text to become shell arguments.
 - Record the selected mode and encoder version in the rip job result. Do not imply that V0 produces a fixed bitrate; VBR bitrate varies with the content.
 - Preserve the lossless extraction if the user requests it, independent of which MP3 setting is selected.

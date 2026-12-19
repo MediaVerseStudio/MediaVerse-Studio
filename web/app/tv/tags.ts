@@ -89,7 +89,7 @@ function setField(tags: FileTags, field: keyof FileTags, value: string): void {
   } else if (field === "genre") {
     tags.genre = value.replace(/^\((\d+)\)$/, "").trim() || undefined; // bare ID3v1 genre numbers are dropped
   } else if (field === "lyrics") {
-    const synced = /^\[\d{1,3}:\d{2}/m;
+    const synced = /^\s*\[\d{1,3}:\d{1,2}/m;
     if (!tags.lyrics || (synced.test(value) && !synced.test(tags.lyrics))) tags.lyrics = value;
   } else if (field !== "picture") {
     (tags as Record<string, unknown>)[field] = value;

@@ -110,13 +110,18 @@ type Kit = {
   height: number;
   ribbonFills: CanvasGradient[];
   ribbonEdges: string[];
-  auroraColors: Rgb[];
+  auroraGradients: CanvasGradient[];
   auroraStrokes: string[];
   haloFills: string[];
   haloStrokes: string[];
   horizonStrokes: string[];
 };
 let kit: Kit | null = null;
+// Reusable scratch arrays avoid per-frame Float32Array allocations and GC pauses on TV WebKit/WebView.
+let ribbonXs = new Float32Array(27);
+let ribbonYs = new Float32Array(27);
+const haloPx = new Float32Array(48);
+const haloPy = new Float32Array(48);
 
 function kitFor(pen: CanvasRenderingContext2D, palette: Palette): Kit {
   const { width, height } = pen.canvas;
@@ -127,7 +132,7 @@ function kitFor(pen: CanvasRenderingContext2D, palette: Palette): Kit {
 
   const ribbonFills: CanvasGradient[] = [];
   const ribbonEdges: string[] = [];
-  const auroraColors: Rgb[] = [];
+  const auroraGradients: CanvasGradient[] = [];
   const auroraStrokes: string[] = [];
   for (let l = 0; l < 5; l++) {
     const frac = l / 4;
@@ -140,7 +145,12 @@ function kitFor(pen: CanvasRenderingContext2D, palette: Palette): Kit {
     grad.addColorStop(1, css(col, 0));
     ribbonFills.push(grad);
     ribbonEdges.push(css(mixRgb(col, white, 0.35), 0.8 - frac * 0.08));
-    auroraColors.push(col);
+    // Unit-radius radial gradient scaled per loop: eliminates 5 GPU gradient allocations every frame.
+    const aGrad = pen.createRadialGradient(0, 0, 0.2, 0, 0, 1);
+    aGrad.addColorStop(0, css(col, 0.03));
+    aGrad.addColorStop(0.75, css(col, 0.34));
+    aGrad.addColorStop(1, css(col, 0));
+    auroraGradients.push(aGrad);
     auroraStrokes.push(css(mixRgb(col, white, 0.38), 0.54));
   }
 
@@ -159,7 +169,7 @@ function kitFor(pen: CanvasRenderingContext2D, palette: Palette): Kit {
     horizonStrokes.push(css(col, 0.86 - frac * 0.34));
   }
 
-  kit = { palette, width, height, ribbonFills, ribbonEdges, auroraColors, auroraStrokes, haloFills, haloStrokes, horizonStrokes };
+  kit = { palette, width, height, ribbonFills, ribbonEdges, auroraGradients, auroraStrokes, haloFills, haloStrokes, horizonStrokes };
   return kit;
 }
 
@@ -182,8 +192,12 @@ export function drawStyle(pen: CanvasRenderingContext2D, style: Style, levels: F
   if (style === "ribbons") {
     // Prism Ribbons: 5 layered translucent wave ribbons with luminous leading edges.
     const steps = Math.min(26, Math.max(12, bands));
-    const xs = new Float32Array(steps + 1);
-    const ys = new Float32Array(steps + 1);
+    if (ribbonXs.length < steps + 1) {
+      ribbonXs = new Float32Array(steps + 1);
+      ribbonYs = new Float32Array(steps + 1);
+    }
+    const xs = ribbonXs;
+    const ys = ribbonYs;
     for (let l = 0; l < 5; l++) {
       const frac = l / 4;
       const baseY = height * (0.58 + frac * 0.22);
@@ -234,21 +248,23 @@ export function drawStyle(pen: CanvasRenderingContext2D, style: Style, levels: F
     pen.globalCompositeOperation = "lighter";
     for (let l = 0; l < 5; l++) {
       const frac = l / 4;
-      const col = parts.auroraColors[l];
       const rx = width * (0.24 + frac * 0.09 + bass * 0.07);
       const ry = height * (0.22 + (1 - frac) * 0.1 + mid * 0.08);
       const angle = time * (0.18 + l * 0.06) * (l % 2 === 0 ? 1 : -1) + l * 0.7;
       pen.save();
       pen.translate(cx + Math.cos(time * 0.4 + l) * width * 0.05, cy + Math.sin(time * 0.35 + l) * height * 0.04);
       pen.rotate(angle);
-      const grad = pen.createRadialGradient(0, 0, Math.min(rx, ry) * 0.2, 0, 0, Math.max(rx, ry));
-      grad.addColorStop(0, css(col, 0.02));
-      grad.addColorStop(0.75, css(col, 0.22 + bass * 0.14));
-      grad.addColorStop(1, css(col, 0));
+      pen.save();
+      pen.scale(rx, ry);
+      pen.globalAlpha = Math.min(1, 0.65 + bass * 0.45);
+      pen.beginPath();
+      pen.arc(0, 0, 1, 0, Math.PI * 2);
+      pen.fillStyle = parts.auroraGradients[l];
+      pen.fill();
+      pen.restore();
+      pen.globalAlpha = 1;
       pen.beginPath();
       pen.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-      pen.fillStyle = grad;
-      pen.fill();
       pen.strokeStyle = parts.auroraStrokes[l];
       pen.lineWidth = Math.max(2, height * 0.005);
       pen.stroke();
@@ -261,8 +277,8 @@ export function drawStyle(pen: CanvasRenderingContext2D, style: Style, levels: F
     const cy = height * 0.5;
     const baseR = Math.min(width, height) * 0.24;
     const pts = 48;
-    const px = new Float32Array(pts);
-    const py = new Float32Array(pts);
+    const px = haloPx;
+    const py = haloPy;
     pen.save();
     pen.globalCompositeOperation = "lighter";
     for (let r = 0; r < 3; r++) {

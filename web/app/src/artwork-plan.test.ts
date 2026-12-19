@@ -131,3 +131,12 @@ test("filling writes each song once, reports the ones that fail and carries on",
   assert.deepEqual(other.pictures.map((p) => [p.kind, p.data_base64]), [["front_cover", "small-raw-front"], ["back_cover", "raw-back"]]);
   assert.ok(requests.every((r) => r.batch === "fill-1"));
 });
+
+test("M4A songs get a front cover but never a rear cover or artist photo, which they cannot label", () => {
+  const pictures = { "m/LP": folder({ front: pic("f"), back: pic("b"), artist: pic("p") }) };
+  const m4a = (path: string, art: Art = {}): GapFile => ({ ...song(path, art), mp3: false, editable: true });
+  const found = plan([m4a("m/LP/1.m4a"), song("m/LP/2.mp3")], pictures);
+  assert.deepEqual(found.albums[0].kinds.map((k) => [k.kind, k.paths]), [["front", ["m/LP/1.m4a", "m/LP/2.mp3"]], ["back", ["m/LP/2.mp3"]], ["artist", ["m/LP/2.mp3"]]]);
+  const done = plan([m4a("m/LP/1.m4a", { front: pic("f") })], pictures);
+  assert.deepEqual([done.albums, done.none.back, done.none.artist], [[], [], []]);
+});

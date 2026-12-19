@@ -378,19 +378,9 @@ pub fn read_songs_with(
 }
 
 fn read_one(source_uri: &str) -> Song {
-    use lofty::file::TaggedFileExt;
-    use lofty::tag::ItemKey;
     let path = Path::new(source_uri);
     let (meta, facts) = mediaverse_metadata_tags::read_track_details(path).unwrap_or_default();
-    let flagged = mediaverse_metadata_tags::read_tagged(path)
-        .ok()
-        .and_then(|f| {
-            f.primary_tag().or_else(|| f.first_tag()).and_then(|tag| {
-                tag.get_string(&ItemKey::FlagCompilation)
-                    .map(|v| matches!(v.trim(), "1" | "true" | "yes"))
-            })
-        })
-        .unwrap_or(false);
+    let flagged = mediaverse_metadata_tags::is_compilation(path);
     Song {
         size: std::fs::metadata(path).map(|m| m.len()).unwrap_or(0),
         path: source_uri.to_owned(),

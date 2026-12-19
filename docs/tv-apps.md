@@ -47,7 +47,22 @@ Checked against Samsung's developer documentation; community reports marked as s
 
 **Platform (official):** 2025 Samsung TVs run Tizen 9.0 with a Chromium M120 web engine
 ([web engine specifications](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)).
-Our page targets current Chromium, so M120 should be close; anything newer than M120 must be avoided or polyfilled.
+Our page targets current Chromium, so M120 should be close; anything newer than M120 must be avoided or polyfilled.
+
+**Tizen 10 review (2026-12-18, before the TVs update from Tizen 9 to 10):** 2026 models run Tizen 10.0 with Chromium
+M130 (third-party summaries of Samsung's web engine page; not yet seen on our TVs). Every Tizen and Samsung API the app
+uses is still listed and none is deprecated: Application, Filesystem (only the Tizen 5.0+ calls: `listStorages`,
+`listDirectory`, `openFile`, `toURI`, `isDirectory`), TVInputDevice, AppCommon, AVPlay and Network. The only Tizen 10
+deprecation is Iotcon, which we do not use; Tizen 10 removes APIs deprecated in Tizen 8.0, none of which we call. The
+Power API is not in Samsung's TV list, so its use stays optional (guarded). No browser feature that Chromium changed
+or removed between M120 and M130 is used (mutation events, WebSQL, CSS `zoom`, `document.domain`, `unload`).
+Local Network Access (Chromium 141+, which would gate requests to the home computer and Jellyfin) is after M130.
+
+**Oldest TVs:** the build targets Chromium M108 and its CSS uses `inset` (M87), `aspect-ratio` (M88) and one `:has()`
+(M105, layout nicety only), so the page needs Tizen 7.0 (M94) or later. `config.xml` said `required_version="6.0"`,
+which let Tizen 6.x TVs install a page they cannot show properly; the owner chose (2026-12-18) to raise it to 7.0.
+The requirement is Tizen 7.0 and later, whatever the TV's age. When the next build goes to Samsung Seller Office, tick
+only the model groups that run Tizen 7.0 or later.
 
 **Audio (official):** Samsung's [media specifications](https://developer.samsung.com/smarttv/develop/specifications/media-specifications.html)
 list MP3 and FLAC music files with no limitations; WMA is dropped from 2025 models. Sample rate and bit depth

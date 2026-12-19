@@ -448,16 +448,16 @@ pub fn warnings_of(result: &Value) -> Vec<String> {
 
 // ---- MP3 copies (real LAME; skipped if it has not been built) ----
 
-/// The LAME built by tools/build-lame-4.0.ps1, if it exists.
+/// The LAME built by tools/build-lame-4.1.ps1, if it exists.
 pub fn dev_lame() -> Option<PathBuf> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../third_party/build/lame-4.0/x64/Release/lame.exe");
+        .join("../../third_party/build/lame-4.1/x64/Release/lame.exe");
     path.is_file().then_some(path)
 }
 
 pub fn lame_or_skip() -> bool {
     if dev_lame().is_none() {
-        eprintln!("SKIPPED: LAME has not been built (run tools/build-lame-4.0.ps1)");
+        eprintln!("SKIPPED: LAME has not been built (run tools/build-lame-4.1.ps1)");
         return false;
     }
     true

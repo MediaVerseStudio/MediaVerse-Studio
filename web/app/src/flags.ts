@@ -5,6 +5,7 @@ import { invoke } from "./desktop-bridge";
 import { describeError, toApiError } from "./drive-format";
 import { el } from "./dom";
 import { isServerSong } from "./library-mode";
+import { isEditableAudio, isListenableAudio } from "./media-formats";
 import { FLAG_REASONS, type Flag, FlagIndex, type FlagReason, describeFlag, flagRequest, sortFlags } from "./flag-format";
 import type { PlayableTrack } from "./play-queue";
 
@@ -166,8 +167,8 @@ export function initReviewPage(root: HTMLElement, store: FlagStore, actions: Rev
         buttons.append(b);
       };
       button(flag.position_ms !== null ? "▶ Listen where it was noticed" : "▶ Play", () => actions.play(track, Math.max(0, (flag.position_ms ?? 0) / 1000 - 3)), false);
-      if (!isServerSong(flag.path)) button("Scan for defects…", () => actions.scan(track));
-      if (/\.mp3$/i.test(flag.path)) {
+      if (isListenableAudio(flag.path)) button("Scan for defects…", () => actions.scan(track));
+      if (isEditableAudio(flag.path)) {
         button("Lyrics…", () => actions.lyrics(track));
         button("Artwork…", () => actions.artwork(track));
       }

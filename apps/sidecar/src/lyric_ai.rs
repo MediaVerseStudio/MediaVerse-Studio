@@ -855,6 +855,13 @@ pub(crate) fn decode_for_listening(file: &Path) -> Result<(Vec<f32>, Vec<f32>), 
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("mp3"));
+    let is_flac = file
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("flac"));
+    if is_flac {
+        return decode_flac_for_listening(file);
+    }
     if !is_mp3 {
         let packed = crate::library_defects::decode_file(file)?;
         return Ok(channels(&packed));
@@ -891,6 +898,37 @@ pub(crate) fn decode_for_listening(file: &Path) -> Result<(Vec<f32>, Vec<f32>), 
         None => return Err("the MP3 holds no readable audio".to_owned()),
     };
     Ok(to_44100(left, right, decoded.sample_rate as u32))
+}
+
+/// A FLAC of any sample rate and bit depth, mono or stereo (the first two channels of more), at 44.1 kHz.
+fn decode_flac_for_listening(file: &Path) -> Result<(Vec<f32>, Vec<f32>), String> {
+    let size = std::fs::metadata(file)
+        .map_err(|e| format!("could not read the file: {e}"))?
+        .len();
+    if size > 400 * 1024 * 1024 {
+        return Err("the file is too large to scan".to_owned());
+    }
+    let mut reader =
+        claxon::FlacReader::open(file).map_err(|e| format!("could not read the FLAC: {e}"))?;
+    let info = reader.streaminfo();
+    let channels = info.channels as usize;
+    let scale = (1u64 << (info.bits_per_sample - 1)) as f32;
+    let (mut left, mut right) = (Vec::new(), Vec::new());
+    for (index, sample) in reader.samples().enumerate() {
+        let value = sample.map_err(|e| format!("could not decode the FLAC: {e}"))? as f32 / scale;
+        match index % channels {
+            0 => left.push(value),
+            1 => right.push(value),
+            _ => {}
+        }
+    }
+    if left.is_empty() {
+        return Err("the FLAC holds no readable audio".to_owned());
+    }
+    if channels == 1 {
+        right.clone_from(&left);
+    }
+    Ok(to_44100(left, right, info.sample_rate))
 }
 
 /// Both channels at 44.1 kHz (unchanged when they already are).
@@ -1237,6 +1275,33 @@ pub fn summary_of(result: &Value, applied: bool) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_24_bit_48_khz_flac_can_be_listened_to() {
+        use flacenc::component::BitRepr;
+        use flacenc::error::Verify;
+        let tone: Vec<i32> = (0..48_000)
+            .flat_map(|i| {
+                let v = ((f64::from(i) * 0.05).sin() * 4_000_000.0) as i32;
+                [v, -v]
+            })
+            .collect();
+        let config = flacenc::config::Encoder::default().into_verified().unwrap();
+        let source = flacenc::source::MemSource::from_samples(&tone, 2, 24, 48_000);
+        let stream =
+            flacenc::encode_with_fixed_block_size(&config, source, config.block_size).unwrap();
+        let mut sink = flacenc::bitsink::ByteSink::new();
+        stream.write(&mut sink).unwrap();
+        let file = std::env::temp_dir().join(format!("mv-hires-{}.flac", std::process::id()));
+        std::fs::write(&file, sink.as_slice()).unwrap();
+        let heard = decode_for_listening(&file);
+        let _ = std::fs::remove_file(&file);
+        let (left, right) = heard.unwrap();
+        assert!(left.len().abs_diff(44_100) < 100, "{}", left.len());
+        assert_eq!(left.len(), right.len());
+        let peak = left.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        assert!((0.4..0.55).contains(&peak), "{peak}");
+    }
 
     fn timed(start: Option<f64>) -> LineTime {
         LineTime {

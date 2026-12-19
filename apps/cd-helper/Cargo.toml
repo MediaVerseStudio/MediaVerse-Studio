@@ -5,8 +5,9 @@ edition.workspace = true
 license.workspace = true
 build = "build.rs"
 
-[dependencies]
+# The real helper only builds for x86_64-pc-windows-gnu (libcdio); other targets get a stub main(), so its
+# dependencies are listed for that target only (keeps cargo's unused-dependency lint accurate on MSVC builds).
+[target.'cfg(all(windows, target_env = "gnu"))'.dependencies]
 mediaverse_accuraterip = { path = "../../crates/accuraterip" }
 mediaverse_ripper = { path = "../../crates/ripper" }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json.workspace = true

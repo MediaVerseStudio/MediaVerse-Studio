@@ -58,6 +58,9 @@ function folderOf(path: string): string {
   return cut < 0 ? "" : path.slice(0, cut);
 }
 
+/** M4A and MP4 files have one unlabelled kind of picture (read as the cover), so rear covers and artist photos are never put in them. */
+const holds = (file: GapFile, kind: ArtKind): boolean => kind === "front" || !/\.(m4a|mp4)$/i.test(file.path);
+
 type Group = { key: string; folder: string; album: string; files: GapFile[]; tracks: GapTrack[]; artist: string; compilation: boolean };
 
 /** Albums: the songs of one folder with the same album name. */
@@ -66,7 +69,7 @@ function groups(files: GapFile[], tracks: GapTrack[]): Group[] {
   const found = new Map<string, Group>();
   for (const file of files) {
     const track = byPath.get(file.path);
-    if (!file.mp3 || !file.art || !track) continue;
+    if (!(file.editable ?? file.mp3) || !file.art || !track) continue;
     const folder = folderOf(file.path);
     const album = clean(track.album);
     const key = `${folder}|${album.toLowerCase()}`;
@@ -136,8 +139,10 @@ export function planArtwork(files: GapFile[], tracks: GapTrack[], folders: Recor
       plan.have[kind] += group.files.filter((f) => f.art?.[kind]).length;
       // A compilation's songs are by different artists: there is no one artist photo to give them.
       if (kind === "artist" && (group.compilation || !group.artist)) continue;
-      const inside = variants(group.files, kind, "songs");
-      const lacking = group.files.filter((f) => !f.art?.[kind]).length;
+      const able = group.files.filter((f) => holds(f, kind));
+      if (able.length === 0) continue;
+      const inside = variants(able, kind, "songs");
+      const lacking = able.filter((f) => !f.art?.[kind]).length;
       if (inside.length === 1 && lacking === 0 && !needsRewrite(inside[0])) continue;
 
       const file = folders[group.folder]?.[kind] ?? null;
@@ -173,9 +178,9 @@ export function planArtwork(files: GapFile[], tracks: GapTrack[], folders: Recor
         continue;
       }
       const target = chosen ?? options[0];
-      let paths = group.files.filter((f) => f.art?.[kind]?.hash !== target.hash || f.art[kind]!.relabel).map((f) => f.path);
+      let paths = able.filter((f) => f.art?.[kind]?.hash !== target.hash || f.art[kind]!.relabel).map((f) => f.path);
       // A picture that has to be made smaller changes, so every song gets the new one and they stay alike.
-      if (!target.ok) paths = group.files.map((f) => f.path);
+      if (!target.ok) paths = able.map((f) => f.path);
       if (paths.length === 0) continue;
       kinds.push({ kind, target, paths, keepFullSize: !target.ok && target.from !== "folder" && (!file || side(file) < side(target)) });
     }

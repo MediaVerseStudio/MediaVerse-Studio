@@ -11,7 +11,7 @@ and reviews is [`third_party/provenance.toml`](third_party/provenance.toml).
 | libcdio | GPL-3.0-or-later | Static library in `mediaverse_cd_helper.exe` | Corresponding source, build script, licence text |
 | libcdio-paranoia | GPL-3.0-or-later | Static library in `mediaverse_cd_helper.exe` | As above (licence review: decision log D7) |
 | libiconv | LGPL | Static library in `mediaverse_cd_helper.exe` | Source, licence text, relinking information |
-| LAME 4.0 | LGPL-2.0-or-later | `lame.exe` | Source archive and hash, local patch, build script, licence text |
+| LAME 4.1 | LGPL-2.0-or-later | `lame.exe` | Source archive and hash, build script, licence text |
 | Electron (Chromium, Node.js) | MIT, plus the bundled projects' licences | The program's runtime | Electron's `LICENSES.chromium.html` and `LICENSE` |
 | Rust crates (flacenc, claxon, nanomp3, lofty, rusqlite with SQLite, ureq, native-tls, md-5, rusty-chromaprint with rubato and rustfft, and their dependencies) | MIT, Apache-2.0, Unlicense, Unicode-3.0, public domain | Compiled into the sidecar | Generated licence inventory |
 

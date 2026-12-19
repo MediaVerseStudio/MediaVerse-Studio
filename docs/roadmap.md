@@ -9,7 +9,7 @@ This document holds the active engineering priorities and ordered roadmap as of 
 |---|---|
 | **Release & repo** | Version **`0.9.4` (beta)** (2026-12-09); public GitHub repository (`MediaVerseStudio/MediaVerse-Studio`, opened `2026-11-25`, `D200`), license `GPL-3.0-or-later`. `main` = tested releases, `develop` = integration/testing branch. Samsung TV App Store `v0.9.4` submitted (`App ID 3202612052690`); Google Play closed test active. |
 | **Library policy** | **MP3-focused playback library** (LAME `-V0` default / `-b 320` CBR option) with optional lossless FLAC masters kept in a separate, un-scanned archive (`D227`). User-imported FLAC/M4A/WAV/OGG/Opus remain supported. |
-| **What works today** | Windows desktop: CD ripping (`libcdio-paranoia` + AccurateRip + CTDB/MusicBrainz/gnudb/AcoustID), Fix tags with undo, Review hub, audio defect scan + silent-song re-rip list, Lyric AI (`w2v-bert` + Whisper + OCR), playback with EQ/crossfade/WASAPI switch, casting (TV app, DLNA, Google Cast), Jellyfin hub/library mode, and single-file setup installer. Android: Media3 player, Android Auto browse tree, per-output EQ, Cast/DLNA, TV share server, Wi-Fi/Jellyfin sync. Samsung TV: Tizen 6+/9 web player with AVPlay OLED protection, spectrum/glow visuals, lyrics, and Jellyfin/PC/USB sources. |
+| **What works today** | Windows desktop: CD ripping (`libcdio-paranoia` + AccurateRip + CTDB/MusicBrainz/gnudb/AcoustID), Fix tags with undo, Review hub, audio defect scan + silent-song re-rip list, Lyric AI (`w2v-bert` + Whisper + OCR), playback with EQ/crossfade/WASAPI switch, casting (TV app, DLNA, Google Cast), Jellyfin hub/library mode, and single-file setup installer. Android: Media3 player, Android Auto browse tree, per-output EQ, Cast/DLNA, TV share server, Wi-Fi/Jellyfin sync. Samsung TV: Tizen 7.0+ web player (tested on Tizen 9) with AVPlay OLED protection, spectrum/glow visuals, lyrics, and Jellyfin/PC/USB sources. |
 | **Automated tests** | `web/app`: `npm test` (569 unit tests + `tsc --noEmit`), `npm run test:electron` (70 pass, 1 Windows symlink skip). Rust: `cargo fmt --all --check` and `cargo test --workspace` (Windows + Linux test workflow). **Gap:** CI does not yet build/test `apps/android` or `web/app` `tv:build`/`phone:build`, and `CarBrowseTest.kt` has a stale 2-button assertion. |
 
 ---
@@ -44,7 +44,7 @@ Goal: eliminate car glitches/clipping, ensure consistent loudness without distor
 2. **Standardize ReplayGain & add Desktop limiter (`levelling_tags.rs`, `audio-graph.ts`):**
    - Replace upward-only `-12 LUFS` ReplayGain tagging (`max(0, -12 - loudness)`, missing `REPLAYGAIN_REFERENCE_LOUDNESS`) with standard ReplayGain 2.0 (`-18 LUFS` reference with proper attenuation of hot masters + reference tag) and add a Web Audio peak limiter (`DynamicsCompressorNode` / headroom gain) before `ctx.destination` in `audio-graph.ts`.
 3. **MP3 gapless headers & unified Desktop audio engine (`docs/playback-engine-plan.md`):**
-   - Verify LAME 4.0 writes/preserves `Info`/`Xing` encoder delay and padding headers on `-V0` and `-b 320` encodes so gapless players can trim encoder silence cleanly.
+   - Verify LAME 4.1 writes/preserves `Info`/`Xing` encoder delay and padding headers on `-V0` and `-b 320` encodes so gapless players can trim encoder silence cleanly.
    - Address the desktop split where `<audio>` + Web Audio buffers whole files in RAM (up to 600 MB) and lacks sample-exact MP3 gapless trimming while WASAPI exclusive (`native-output.ts`) disables EQ, levelling, crossfade, and visualizer. Evaluate consolidating desktop decoding, DSP, ReplayGain, gapless/crossfade, FFT telemetry, and WASAPI output into a unified Rust audio engine (requires owner approval before replacing `<audio>`).
 
 4. **Android USB DAC bit-perfect output (after the Play Store closed test; owner approved 2026-12-17):**
@@ -86,6 +86,9 @@ Goal: guide new users cleanly through setup (`docs/setup-wizard.md`), then make 
 ### Priority 5: Upstream monitoring & multiplatform CI (`docs/ci.md`)
 - Add `apps/android` (`testDebugUnitTest`, `lint`, `assembleDebug`) and `web/app` (`tv:build`, `phone:build`) to GitHub Actions CI.
 - Perform monthly/release upstream checks on Media3/ExoPlayer, Android Auto, Android System WebView, Electron/Chromium, Tizen SDK/runtimes, Rust, LAME, and `libcdio` (no Dependabot version-update or Renovate config is currently enabled).
+- **Planned dependency upgrades (tracked 2026-12-17):**
+  - Upgrade `ort` (`=2.0.0-rc.10` → `2.0.0-rc.15`, matching ONNX Runtime `1.31`) together with the downloadable ONNX Runtime DLL manifest in `crates/lyric-engine` and `crates/page-reader`.
+  - Evaluate migrating `ureq` (`2.x` → `3.6.0`) in `apps/sidecar` and `crates/disc-metadata` while keeping Windows SChannel (`native-tls`) TLS behavior intact.
 
 ---
 

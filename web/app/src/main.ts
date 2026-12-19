@@ -1,5 +1,6 @@
 import { listen, invoke, open, showInFolder, useServerLibrary } from "./desktop-bridge";
 import { libraryMode, serverLibrary, setLibraryMode } from "./library-mode";
+import { isEditableAudio, isListenableAudio } from "./media-formats";
 import { openMenu } from "./context-menu";
 import { timed } from "./startup-trace";
 import { serverLibraryHandlers, signedOutHandlers } from "./jellyfin-library";
@@ -196,9 +197,27 @@ const nowPlaying = initNowPlaying(
   (colour) => accent.setCover(colour),
   playlistStore,
 );
-document.querySelector<HTMLButtonElement>("#player-expand")!.addEventListener("click", () => nowPlaying.open());
-// The album-art wall behind every page (D32). It rests while Now Playing shows its own wall.
 const nowPlayingRoot = document.querySelector<HTMLElement>("#now-playing")!;
+const toggleNowPlaying = (): void => {
+  if (nowPlayingRoot.hidden) {
+    nowPlaying.open();
+    return;
+  }
+  const hadFocus = nowPlayingRoot.contains(document.activeElement);
+  nowPlayingRoot.hidden = true;
+  // Keep keyboard focus somewhere visible instead of on a button inside the now-hidden page.
+  if (hadFocus) document.querySelector<HTMLButtonElement>("#player-expand")?.focus();
+};
+document.querySelector<HTMLButtonElement>("#player-expand")!.addEventListener("click", toggleNowPlaying);
+document.addEventListener("keydown", (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.key.toLowerCase() !== "n") return;
+  const target = event.target as HTMLElement | null;
+  if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+  if (!player.view().tracks.length && nowPlayingRoot.hidden) return;
+  event.preventDefault();
+  toggleNowPlaying();
+});
+// The album-art wall behind every page (D32). It rests while Now Playing shows its own wall.
 // Screen care and motion (D32): idle dimming, Now Playing when idle, fade to black, the motion level.
 const ambient = initAmbient(player.signal, nowPlayingRoot, () => nowPlaying.open());
 initVisualizer(player.signal, ambient.motion);
@@ -536,7 +555,7 @@ pinStore.onChange(() => renderPages());
 void pinStore.reload().catch(() => {});
 const driveSetup = initDriveSetup(drivesPage);
 const ripPageElement = document.querySelector<HTMLElement>("#rip-page")!;
-const ripPage = initRipPage(ripPageElement);
+const ripPage = initRipPage(ripPageElement, { libraryTracks: () => tracks });
 const settingsPage = document.querySelector<HTMLElement>("#settings-page")!;
 settingsPage.addEventListener("listen-seconds-changed", () => void refreshListenSeconds());
 const settingsView = initSettingsPage(settingsPage);
@@ -657,7 +676,7 @@ function createTrackItem(track: Track, showSource: boolean, queue: Track[] = [tr
     heart.title = "Favorite";
     item.append(heart);
   }
-  if (/\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(track.source_uri)) {
+  if (isEditableAudio(track.source_uri)) {
     const mediaButton = document.createElement("button");
     mediaButton.type = "button";
     mediaButton.className = "secondary";
@@ -673,7 +692,7 @@ function createTrackItem(track: Track, showSource: boolean, queue: Track[] = [tr
     lyricsButton.addEventListener("click", () => reviewPanels.openLyricsEditor(toPlayable(track)));
     item.append(lyricsButton);
   }
-  if (/\.(mp3|flac|wav)$/i.test(track.source_uri)) {
+  if (isListenableAudio(track.source_uri)) {
     const scanButton = document.createElement("button");
     scanButton.type = "button";
     scanButton.className = "secondary";
@@ -743,7 +762,7 @@ const libraryView = initLibraryView(libraryPage, artistPage, {
   albumPictures: (album, songs) =>
     mediaDialog.open({
       label: `the album “${album}”`,
-      paths: songs.map((song) => song.source_uri).filter((path) => /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(path)),
+      paths: songs.map((song) => song.source_uri).filter(isEditableAudio),
       albumSearch: {
         artist: songs.find((t) => t.album_artist)?.album_artist ?? songs[0]?.artist ?? null,
         album: songs[0]?.album ?? album,
@@ -776,7 +795,7 @@ function playingSongMenu(event: MouseEvent): void {
   if (!now) return;
   event.preventDefault();
   const song = tracks.find((t) => t.source_uri === now.source_uri);
-  const editable = /\.(mp3|flac|m4a|mp4|ogg|opus|wav)$/i.test(now.source_uri);
+  const editable = isEditableAudio(now.source_uri);
   openMenu(
     event.clientX,
     event.clientY,
