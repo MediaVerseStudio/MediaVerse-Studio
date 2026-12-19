@@ -5,6 +5,7 @@
 import { invoke } from "./desktop-bridge";
 import type { LibrarySong } from "./library-format";
 import type { Player } from "./player";
+import type { PlayableTrack } from "./play-queue";
 import { pickForAutoDj } from "./smart-playlists";
 
 const KEY = "mediaverse.auto-dj.v1";
@@ -44,6 +45,9 @@ export function initAutoDj(player: Player, library: () => LibrarySong[]): void {
   const recent: string[] = [];
   let extendedAt = "";
   let request = 0;
+  /** The songs added here, and the queue as it was last seen: taking one of them out must not bring in more. */
+  const added = new WeakSet<PlayableTrack>();
+  let seen: PlayableTrack[] = [];
   const carryOn = (): void => {
     if (!autoDjOn()) return;
     const view = player.view();
@@ -53,6 +57,10 @@ export function initAutoDj(player: Player, library: () => LibrarySong[]): void {
       recent.push(current.source_uri);
       if (recent.length > REMEMBER) recent.shift();
     }
+    const left = seen.filter((t) => !view.tracks.includes(t));
+    const takenOut = left.length === 1 && view.tracks.length === seen.length - 1 && added.has(left[0]!);
+    seen = view.tracks;
+    if (takenOut && view.current === view.tracks.length - 1) extendedAt = current.source_uri;
     if (view.current < view.tracks.length - 1) {
       extendedAt = "";
       return;
@@ -74,8 +82,9 @@ export function initAutoDj(player: Player, library: () => LibrarySong[]): void {
         return;
       }
       const avoid = new Set([...recent, ...later.tracks.map((t) => t.source_uri)]);
-      const picks = pickForAutoDj(now, songs, avoid, HOW_MANY, Math.random, alike);
-      if (picks.length) player.enqueue(picks.map((s) => ({ title: s.title, artist: s.artist, album: s.album, source_uri: s.source_uri })), "end");
+      const picks = pickForAutoDj(now, songs, avoid, HOW_MANY, Math.random, alike).map((s) => ({ title: s.title, artist: s.artist, album: s.album, source_uri: s.source_uri }));
+      for (const pick of picks) added.add(pick);
+      if (picks.length) player.enqueue(picks, "end");
       else extendedAt = "";
     });
   };

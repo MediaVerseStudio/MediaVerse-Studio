@@ -152,6 +152,17 @@ async function main() {
   // There is a little chance in the choice, so five of the six is enough.
   check(queue.length === 7 && queue.slice(1).filter((u) => u.includes("Bright")).length >= 5, "Auto-DJ went on with songs that sound alike");
 
+  // The added songs are taken out again, one by one: that must not bring in others.
+  await run("document.querySelector('#player-cover, #player-title')?.click()");
+  await wait(800);
+  for (let n = 0; n < 6; n += 1) {
+    await run("[...document.querySelectorAll('.np-queue-remove')].at(-1)?.click()");
+    await wait(250);
+  }
+  await wait(1500);
+  const kept = await run("JSON.parse(localStorage.getItem('mediaverse.player.v1')).items.length");
+  check(kept === 1, `songs taken out of the queue stay out (${kept} left)`);
+
   // The notice for a new version, as it looks, and the live release list.
   console.log("     release list:", JSON.stringify(await run("window.mediaVerse.checkUpdate()")));
   await run(`localStorage.setItem('mediaverse.update-check.v1', JSON.stringify({ on: true, at: Date.now(), asked: (${JSON.stringify(require("../package.json").version)}), found: '9.9.9', page: 'https://mediaverse.studio/download.html' })); location.reload(); 0`);

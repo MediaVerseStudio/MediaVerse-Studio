@@ -409,6 +409,22 @@ impl Journal {
         Ok(Self { dir, lines })
     }
 
+    /// How long the journal is now, for `forget_from`.
+    fn length(&self) -> Result<u64, String> {
+        self.lines
+            .metadata()
+            .map(|m| m.len())
+            .map_err(|e| format!("could not read the undo journal: {e}"))
+    }
+
+    /// Takes the lines written since `length` out again: the change they were for was not made. (The journal itself is open for adding only.)
+    fn forget_from(&self, length: u64) {
+        let _ = std::fs::OpenOptions::new()
+            .write(true)
+            .open(self.dir.join("journal.tsv"))
+            .and_then(|f| f.set_len(length));
+    }
+
     fn line(&mut self, fields: &[&str]) -> Result<(), String> {
         writeln!(self.lines, "{}", fields.join("\t"))
             .map_err(|e| format!("could not write the undo journal: {e}"))
@@ -858,7 +874,8 @@ pub fn update_track_media(
             (_, Err(error)) => Err(error),
             (Some(edit), Ok(file)) => (|| {
                 let mut lyrics_to_add = false;
-                let before = if journal.is_some() {
+                let mut noted = None;
+                if let Some(journal) = journal.as_mut() {
                     if let Some(LyricsChange::Set { synced, .. }) = &edit.lyrics {
                         let is_mp3 = file
                             .extension()
@@ -903,16 +920,13 @@ pub fn update_track_media(
                         }
                         lyrics_to_add = true;
                     }
-                    Some(crate::library_cover::embedded_pictures(&file))
-                } else {
-                    None
-                };
-                apply_to_file(&file, edit)?;
-                if let Some(journal) = journal.as_mut() {
+                    // The old pictures are kept and noted before the file is touched: if that cannot be done (a full disk), nothing is changed.
+                    let before = crate::library_cover::embedded_pictures(&file);
+                    let start = journal.length()?;
+                    // An M4A song only takes a front cover, so there is nothing else to put back.
                     let front_only = file.extension().and_then(|e| e.to_str()).is_some_and(|e| {
                         e.eq_ignore_ascii_case("m4a") || e.eq_ignore_ascii_case("mp4")
                     });
-                    let before = before.as_deref().unwrap_or(&[]);
                     for change in &edit.pictures {
                         let kind = match change {
                             PictureChange::Set(picture) | PictureChange::Restore(picture) => {
@@ -937,8 +951,15 @@ pub fn update_track_media(
                     if lyrics_to_add {
                         journal.line(&["lyrics_added", &file.display().to_string()])?;
                     }
+                    noted = Some((start, before));
                 }
-                Ok(())
+                let done = apply_to_file(&file, edit);
+                if let (Err(_), Some((start, before)), Some(journal)) = (&done, noted, &journal)
+                    && crate::library_cover::embedded_pictures(&file) == before
+                {
+                    journal.forget_from(start); // the song is as it was
+                }
+                done
             })(),
             (None, Ok(_)) => Ok(()),
         };
@@ -1538,6 +1559,59 @@ mod tests {
             "undone once"
         );
         assert!(undo_picture_batch("../x", Some(&root), &data).is_err());
+    }
+
+    #[test]
+    fn the_old_picture_is_kept_before_the_song_is_changed_and_a_failed_change_leaves_no_undo_entry()
+    {
+        let (root, files) = library("undo-order");
+        let data = root.join("data");
+        let path = files[0].to_str().unwrap();
+        let old_cover = jpeg(3);
+        let cover = |data: &[u8], batch: Option<&str>| {
+            let mut args = json!({ "paths": [path], "pictures": [{ "kind": "front_cover", "data_base64": base64(data) }] });
+            if let Some(batch) = batch {
+                args["batch"] = json!(batch);
+            }
+            args
+        };
+        update_track_media(&cover(&old_cover, None), Some(&root), &data).unwrap();
+        let before = std::fs::read(&files[0]).unwrap();
+
+        // The old picture cannot be kept (a folder is in its place, as a full disk would do): the song stays as it was.
+        let mut probe = Journal::open(&data, "probe").unwrap();
+        probe
+            .embedded(&files[0], PictureKind::FrontCover, Some(&old_cover))
+            .unwrap();
+        let noted = std::fs::read_to_string(probe.dir.join("journal.tsv")).unwrap();
+        let name = noted.trim_end().rsplit('\t').next().unwrap();
+        std::fs::create_dir_all(data.join("picture-batches").join("blocked").join(name)).unwrap();
+        let reply =
+            update_track_media(&cover(&jpeg(5), Some("blocked")), Some(&root), &data).unwrap();
+        assert_eq!(reply["results"][0]["ok"], false, "{reply}");
+        assert_eq!(std::fs::read(&files[0]).unwrap(), before);
+
+        // A song that cannot be changed (a damaged tag) is not in the journal; the one after it is.
+        let damaged = root.join("damaged.mp3");
+        std::fs::write(&damaged, b"ID3\x09\x00\x00\x7f\x7f\x7f\x7fxx").unwrap();
+        let mut args = cover(&jpeg(5), Some("mixed"));
+        args["paths"] = json!([damaged.to_str().unwrap(), path]);
+        let reply = update_track_media(&args, Some(&root), &data).unwrap();
+        assert_eq!(reply["results"][0]["ok"], false, "{reply}");
+        assert_eq!(reply["results"][1]["ok"], true, "{reply}");
+        let noted = std::fs::read_to_string(
+            data.join("picture-batches")
+                .join("mixed")
+                .join("journal.tsv"),
+        )
+        .unwrap();
+        assert_eq!(noted.lines().count(), 1, "{noted}");
+        assert!(noted.contains(path), "{noted}");
+        undo_picture_batch("mixed", Some(&root), &data).unwrap();
+        assert_eq!(
+            crate::library_cover::embedded_pictures(&files[0]),
+            vec![(3, old_cover)]
+        );
     }
 
     #[test]
