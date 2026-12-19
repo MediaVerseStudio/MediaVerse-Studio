@@ -17,6 +17,8 @@ class BadSongs(private val tell: (String) -> Unit) {
     private var firstIndex = 0
     private var firstPosition = 0L
     private var soundRetried = false
+    private var retriedId: String? = null
+    private var retriedPosition = 0L
     private var skipping = false
 
     /** A song ended by itself, or the person chose one: earlier failures no longer count. */
@@ -24,6 +26,8 @@ class BadSongs(private val tell: (String) -> Unit) {
         failures = 0
         firstId = null
         soundRetried = false
+        retriedId = null
+        retriedPosition = 0L
     }
 
     /** The player moved to another song ([reason] is Media3's). Only a skip of ours, which is a seek, leaves the count as it is. */
@@ -38,11 +42,16 @@ class BadSongs(private val tell: (String) -> Unit) {
         if (!player.playWhenReady) return
         val item = player.currentMediaItem ?: return
         val position = player.currentPosition.coerceAtLeast(0)
-        if (position >= HEARD_MS) reset()
+        // A sound-output retry re-prepares in place without seeking, so position stays >= HEARD_MS if it immediately fails again.
+        // Only treat the song as having played cleanly if we were not retrying this song or playback advanced past the retry point.
+        val progressed = !soundRetried || retriedId != item.mediaId || position >= retriedPosition + HEARD_MS
+        if (position >= HEARD_MS && progressed) reset()
         if (isSoundOutput(error) && !soundRetried) {
             // More likely the sound output than the song (headphones or the car going away at a bad moment): opened once more, where it was. If that fails too it
             // may still be the song (a sample rate the phone refuses), so it is skipped like any other; with the output really gone that soon stops, back here.
             soundRetried = true
+            retriedId = item.mediaId
+            retriedPosition = position
             player.prepare()
             return
         }

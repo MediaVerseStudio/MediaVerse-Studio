@@ -911,6 +911,13 @@ fn decode_flac_for_listening(file: &Path) -> Result<(Vec<f32>, Vec<f32>), String
     let mut reader =
         claxon::FlacReader::open(file).map_err(|e| format!("could not read the FLAC: {e}"))?;
     let info = reader.streaminfo();
+    if info.channels == 0
+        || info.bits_per_sample == 0
+        || info.bits_per_sample > 32
+        || !(8_000..=384_000).contains(&info.sample_rate)
+    {
+        return Err("the FLAC has an unsupported audio format".to_owned());
+    }
     let channels = info.channels as usize;
     let scale = (1u64 << (info.bits_per_sample - 1)) as f32;
     let (mut left, mut right) = (Vec::new(), Vec::new());

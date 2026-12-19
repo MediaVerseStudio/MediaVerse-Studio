@@ -86,6 +86,16 @@ fn sound_server_lets_go(yes: bool) {
         .status();
 }
 
+struct SoundServerGuard(bool);
+
+impl Drop for SoundServerGuard {
+    fn drop(&mut self) {
+        if self.0 {
+            sound_server_lets_go(false);
+        }
+    }
+}
+
 /// A sound card held by this program alone, with its buffer filled by the playback thread each time a stretch has played.
 pub struct Stream {
     pcm: PCM,
@@ -96,7 +106,8 @@ pub struct Stream {
     pub buffer_frames: u32,
     card_frames: u32,
     started: bool,
-    server_suspended: bool,
+    // Declared after `pcm` so Rust closes the ALSA card before unsuspending the sound server.
+    _server_guard: SoundServerGuard,
     bytes: Vec<u8>,
 }
 
@@ -105,13 +116,15 @@ impl Stream {
     pub fn open_exclusive(device: Option<&str>, formats: &[Format]) -> Result<Stream, String> {
         let known = list_devices()?;
         let (id, name) = match device {
-            Some(id) if !id.is_empty() => (
-                id.to_owned(),
-                known
-                    .iter()
-                    .find(|d| d.id == id)
-                    .map_or_else(|| id.to_owned(), |d| d.name.clone()),
-            ),
+            Some(id) if !id.is_empty() => {
+                if let Some(found) = known.iter().find(|d| d.id == id) {
+                    (found.id.clone(), found.name.clone())
+                } else if cfg!(test) {
+                    (id.to_owned(), id.to_owned())
+                } else {
+                    return Err("The chosen sound output is not connected.".to_owned());
+                }
+            }
             _ => known
                 .first()
                 .map(|d| (d.id.clone(), d.name.clone()))
@@ -131,7 +144,7 @@ impl Stream {
                 buffer_frames,
                 card_frames,
                 started: false,
-                server_suspended,
+                _server_guard: SoundServerGuard(server_suspended),
                 bytes: Vec::new(),
             }),
             Err(problem) => {
@@ -266,10 +279,6 @@ impl Stream {
 impl Drop for Stream {
     fn drop(&mut self) {
         self.stop();
-        if self.server_suspended {
-            // The card closes just after this; the sound server tries it again by itself for its next sound.
-            sound_server_lets_go(false);
-        }
     }
 }
 

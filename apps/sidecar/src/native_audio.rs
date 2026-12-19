@@ -593,6 +593,9 @@ mod engine {
 
         /// The last song has played out. A following song that could not share the open card starts now on a fresh one.
         fn finish_song(&mut self) {
+            if let Some(stream) = self.stream.as_ref() {
+                stream.let_finish();
+            }
             let next = self
                 .renderer
                 .as_mut()
@@ -607,7 +610,6 @@ mod engine {
                 return;
             }
             if let Some(stream) = self.stream.as_mut() {
-                stream.let_finish();
                 stream.stop();
             }
             self.state = State::Ended;

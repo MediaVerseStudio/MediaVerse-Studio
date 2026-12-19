@@ -11,7 +11,7 @@ fn gcd(a: u64, b: u64) -> u64 {
 
 /// Resamples `input` from `from` to `to` Hz (windowed sinc, Hann window, filter width 6, roll-off 0.99: torchaudio's `resample` defaults).
 pub fn resample(input: &[f32], from: u32, to: u32) -> Vec<f32> {
-    if from == to || input.is_empty() {
+    if from == to || from == 0 || to == 0 || input.is_empty() {
         return input.to_vec();
     }
     let g = gcd(u64::from(from), u64::from(to));
@@ -19,7 +19,38 @@ pub fn resample(input: &[f32], from: u32, to: u32) -> Vec<f32> {
     let (lowpass_width, rolloff) = (6.0f64, 0.99f64);
     let base = orig.min(new) as f64 * rolloff;
     let width = (lowpass_width * orig as f64 / base).ceil() as usize;
-    let taps = 2 * width + orig;
+    let taps = width.saturating_mul(2).saturating_add(orig);
+    // For coprime or unusual sample rates (e.g. a 44,099 Hz FLAC), the full polyphase table would be gigabytes.
+    // Evaluate the same windowed-sinc kernel on the fly instead when the table would exceed ~4 MiB.
+    if new.checked_mul(taps).is_none_or(|cells| cells > 1_000_000) {
+        let out_len = (u128::from(to) * input.len() as u128).div_ceil(u128::from(from)) as usize;
+        let cutoff = (f64::from(to) / f64::from(from)).min(1.0) * rolloff;
+        let half_span = lowpass_width / cutoff;
+        let mut out = vec![0f32; out_len];
+        for (m, slot) in out.iter_mut().enumerate() {
+            let center = m as f64 * f64::from(from) / f64::from(to);
+            let first = (center - half_span).ceil().max(0.0) as usize;
+            let last = ((center + half_span).floor() as isize).min(input.len() as isize - 1);
+            if last < first as isize {
+                continue;
+            }
+            let mut sum = 0.0f64;
+            for (at, &sample) in input.iter().enumerate().take(last as usize + 1).skip(first) {
+                let t = (at as f64 - center) * cutoff;
+                if t.abs() >= lowpass_width {
+                    continue;
+                }
+                let window = (t * std::f64::consts::PI / lowpass_width / 2.0)
+                    .cos()
+                    .powi(2);
+                let x = t * std::f64::consts::PI;
+                let sinc = if x == 0.0 { 1.0 } else { x.sin() / x };
+                sum += sinc * window * cutoff * f64::from(sample);
+            }
+            *slot = sum as f32;
+        }
+        return out;
+    }
     // kernels[phase][tap]
     let mut kernels = vec![0f32; new * taps];
     for phase in 0..new {
@@ -244,6 +275,20 @@ mod tests {
             resample(&x, 48_000, 44_100).len(),
             (147 * 44_100usize).div_ceil(160)
         );
+    }
+
+    #[test]
+    fn resampling_coprime_rates_stays_small_and_accurate() {
+        let x = tone(4_410, 44_099.0, 440.0);
+        let y = resample(&x, 44_099, 44_100);
+        assert_eq!(y.len(), 4_411);
+        let z = tone(y.len(), 44_100.0, 440.0);
+        let error: f32 = y[100..4_300]
+            .iter()
+            .zip(&z[100..4_300])
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f32::max);
+        assert!(error < 0.01, "{error}");
     }
 
     #[test]

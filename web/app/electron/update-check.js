@@ -5,7 +5,7 @@
 const RELEASES = "https://api.github.com/repos/MediaVerseStudio/MediaVerse-Studio/releases?per_page=30";
 const TIMEOUT_MS = 15_000;
 /** The file a release must hold to be a release for this system (Windows, Linux and Android builds do not always come out together). */
-const BUILDS = { win32: /\.exe$/i, linux: /linux.*\.(deb|tar\.gz|AppImage)$/i };
+const BUILDS = { win32: /\.exe$/i, linux: /(\.(deb|AppImage)|linux.*\.tar\.gz)$/i };
 const PAGES = { win32: "https://mediaverse.studio/download.html", linux: "https://mediaverse.studio/linux.html" };
 
 /** "v0.9.5" or "v0.9.5-linux-beta1" as [0, 9, 5]; null when it is not a version. */

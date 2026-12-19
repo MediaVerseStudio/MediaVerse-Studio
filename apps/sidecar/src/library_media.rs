@@ -857,8 +857,8 @@ pub fn update_track_media(
         let done = match (&edit, file) {
             (_, Err(error)) => Err(error),
             (Some(edit), Ok(file)) => (|| {
-                if let Some(journal) = journal.as_mut() {
-                    let mut lyrics_to_add = false;
+                let mut lyrics_to_add = false;
+                let before = if journal.is_some() {
                     if let Some(LyricsChange::Set { synced, .. }) = &edit.lyrics {
                         let is_mp3 = file
                             .extension()
@@ -903,7 +903,16 @@ pub fn update_track_media(
                         }
                         lyrics_to_add = true;
                     }
-                    let before = crate::library_cover::embedded_pictures(&file);
+                    Some(crate::library_cover::embedded_pictures(&file))
+                } else {
+                    None
+                };
+                apply_to_file(&file, edit)?;
+                if let Some(journal) = journal.as_mut() {
+                    let front_only = file.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+                        e.eq_ignore_ascii_case("m4a") || e.eq_ignore_ascii_case("mp4")
+                    });
+                    let before = before.as_deref().unwrap_or(&[]);
                     for change in &edit.pictures {
                         let kind = match change {
                             PictureChange::Set(picture) | PictureChange::Restore(picture) => {
@@ -911,6 +920,9 @@ pub fn update_track_media(
                             }
                             PictureChange::Remove(kind) => *kind,
                         };
+                        if front_only && kind != PictureKind::FrontCover {
+                            continue;
+                        }
                         let old = before
                             .iter()
                             .find(|(k, _)| *k == kind.id3_type())
@@ -926,7 +938,7 @@ pub fn update_track_media(
                         journal.line(&["lyrics_added", &file.display().to_string()])?;
                     }
                 }
-                apply_to_file(&file, edit)
+                Ok(())
             })(),
             (None, Ok(_)) => Ok(()),
         };

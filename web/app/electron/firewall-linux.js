@@ -41,6 +41,13 @@ function commandsFor(kind, ports, networks) {
   return ports.flatMap(({ port, protocol }) => from.map((network) => ["ufw", "allow", "proto", protocol, "from", network, "to", "any", "port", String(Number(port))]));
 }
 
+/** Refuses any token with shell metacharacters before joining multiple commands under one pkexec prompt. */
+function safeWord(word) {
+  const text = String(word);
+  if (!/^[A-Za-z0-9_./:=-]+$/.test(text)) throw new Error(`unexpected firewall argument: ${text}`);
+  return text;
+}
+
 /**
  * `remembered` is a file that lists the rules added through this program: ufw tells its rules to the administrator only, so
  * there is no other way to know that the ports are open already.
@@ -48,7 +55,8 @@ function commandsFor(kind, ports, networks) {
 function createLinuxFirewall({ remembered, runProgram = run, readFile = (file) => fs.readFileSync(file, "utf8"), writeFile = fs.writeFileSync, networks = homeNetworks }) {
   const rulesAdded = () => {
     try {
-      return JSON.parse(readFile(remembered));
+      const parsed = JSON.parse(readFile(remembered));
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
@@ -81,14 +89,16 @@ function createLinuxFirewall({ remembered, runProgram = run, readFile = (file) =
     const kind = await activeKind();
     if (!kind) return true;
     const commands = commandsFor(kind, ports, networks());
-    for (const words of commands) {
-      const done = await runProgram("pkexec", words, 120_000);
-      if (done.code !== 0) return false;
-      if (kind === "ufw") {
-        const added = new Set(rulesAdded());
-        added.add(words.join(" "));
-        writeFile(remembered, JSON.stringify([...added]));
-      }
+    if (commands.length === 0) return true;
+    // Run every command in a single pkexec prompt so the person is asked for their password once and cancelling leaves nothing half-applied.
+    const done = commands.length === 1
+      ? await runProgram("pkexec", commands[0], 120_000)
+      : await runProgram("pkexec", ["/bin/sh", "-ec", commands.map((words) => words.map(safeWord).join(" ")).join(" && ")], 120_000);
+    if (done.code !== 0) return false;
+    if (kind === "ufw") {
+      const added = new Set(rulesAdded());
+      for (const words of commands) added.add(words.join(" "));
+      writeFile(remembered, JSON.stringify([...added]));
     }
     return !(await check(ports)).blocked;
   }

@@ -43,6 +43,7 @@ async function soundsLike(uri: string): Promise<string[]> {
 export function initAutoDj(player: Player, library: () => LibrarySong[]): void {
   const recent: string[] = [];
   let extendedAt = "";
+  let request = 0;
   const carryOn = (): void => {
     if (!autoDjOn()) return;
     const view = player.view();
@@ -52,19 +53,30 @@ export function initAutoDj(player: Player, library: () => LibrarySong[]): void {
       recent.push(current.source_uri);
       if (recent.length > REMEMBER) recent.shift();
     }
+    if (view.current < view.tracks.length - 1) {
+      extendedAt = "";
+      return;
+    }
     const repeating = document.querySelector("#player-repeat")?.classList.contains("is-on") === true;
-    if (repeating || view.current < view.tracks.length - 1 || extendedAt === current.source_uri) return;
+    if (repeating || extendedAt === current.source_uri) return;
     const songs = library();
     const now = songs.find((s) => s.source_uri === current.source_uri);
     if (!now) return;
     extendedAt = current.source_uri;
+    const mine = ++request;
     void soundsLike(now.source_uri).then((alike) => {
-      // Something else may have been chosen, or added, while the sound was looked up.
+      if (mine !== request) return;
+      // Something else may have been chosen, or added, or Repeat toggled on while the sound was looked up.
       const later = player.view();
-      if (!autoDjOn() || later.current < later.tracks.length - 1 || later.tracks[later.current]?.source_uri !== now.source_uri) return;
+      const repeatNow = document.querySelector("#player-repeat")?.classList.contains("is-on") === true;
+      if (!autoDjOn() || repeatNow || later.current < later.tracks.length - 1 || later.tracks[later.current]?.source_uri !== now.source_uri) {
+        extendedAt = "";
+        return;
+      }
       const avoid = new Set([...recent, ...later.tracks.map((t) => t.source_uri)]);
       const picks = pickForAutoDj(now, songs, avoid, HOW_MANY, Math.random, alike);
       if (picks.length) player.enqueue(picks.map((s) => ({ title: s.title, artist: s.artist, album: s.album, source_uri: s.source_uri })), "end");
+      else extendedAt = "";
     });
   };
   player.onChange(carryOn);

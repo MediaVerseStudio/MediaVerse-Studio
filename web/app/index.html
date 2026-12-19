@@ -32,7 +32,6 @@
         <div class="brand-meta">
           <p class="eyebrow">PERSONAL MUSIC LIBRARY</p>
           <h1 class="brand-title"><span class="brand-wordmark-text">MediaVerse <span class="brand-studio">Studio</span></span></h1>
-          <p id="status" role="status">Loading your library…</p>
         </div>
         <nav aria-label="Primary navigation">
           <button class="nav-button" data-page="home" type="button">Home</button>
@@ -42,8 +41,6 @@
           <button class="nav-button" data-page="settings" type="button">Settings</button>
         </nav>
       </header>
-      <!-- "A new version is out" (update-notice.ts). -->
-      <div id="update-notice" class="update-notice" role="status" hidden></div>
 
       <!-- Filled by library-view.ts (D52). -->
       <section id="library-page" class="page lib-page" aria-labelledby="library-title"></section>
@@ -343,6 +340,9 @@
         <button id="player-mini" type="button" aria-pressed="false" hidden></button>
       </span>
     </footer>
+    <!-- Fixed toasts sit directly under <body> so .app-header's backdrop-filter and <main>'s stacking context never clip or hide them. -->
+    <div id="update-notice" class="update-notice" role="status" hidden></div>
+    <p id="status" role="status">Loading your library…</p>
     <dialog id="flag-dialog">
       <h2 id="flag-title">Flag for review</h2>
       <p class="field-hint">What did you notice? The place in the song where you pressed Flag is remembered.</p>

@@ -93,6 +93,7 @@ class PlaybackService : MediaLibraryService() {
     private var sessionActivityIntent: PendingIntent? = null
     private val worker = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
     private val saver = android.os.Handler(android.os.Looper.getMainLooper())
+    private val messages = android.os.Handler(android.os.Looper.getMainLooper())
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -144,7 +145,6 @@ class PlaybackService : MediaLibraryService() {
         // always granted BEFORE Media3 broadcasts the new track's artworkUri to Android Auto and SystemUI.
         // Several skips in a row: only the last message is shown, once it has been quiet for a moment. Android drops messages that come too fast, and the one
         // saying that the music stopped would be the one lost.
-        val messages = android.os.Handler(android.os.Looper.getMainLooper())
         val badSongs = BadSongs { text ->
             messages.removeCallbacksAndMessages(null)
             messages.postDelayed({ android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() }, 800)
@@ -336,6 +336,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         SpectrumTap.active = false
         saver.removeCallbacksAndMessages(null)
+        messages.removeCallbacksAndMessages(null)
         refresh = null
         SleepTimer.cancel()
         SleepTimer.player = null

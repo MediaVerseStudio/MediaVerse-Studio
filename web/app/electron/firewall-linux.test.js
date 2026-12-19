@@ -67,3 +67,13 @@ test("firewalld is asked whether the port is open", async () => {
   assert.equal((await closed.firewall.check(SHARE)).blocked, true);
   assert.deepEqual(commandsFor("firewalld", SHARE, []), [["firewall-cmd", "--permanent", "--add-port=47800/tcp"], ["firewall-cmd", "--add-port=47800/tcp"]]);
 });
+
+test("multiple firewall commands use a single pkexec prompt and damaged rules.json is tolerated", async () => {
+  const twoPorts = [{ port: 8096, protocol: "tcp" }, { port: 7359, protocol: "udp" }];
+  const { firewall, ran } = computer({ files: { "/etc/ufw/ufw.conf": "ENABLED=yes\n", "rules.json": "{}" } });
+  assert.equal((await firewall.check(twoPorts)).blocked, true);
+  assert.equal(await firewall.allow(twoPorts), true);
+  const prompts = ran.filter((line) => line.startsWith("pkexec "));
+  assert.equal(prompts.length, 1);
+  assert.equal((await firewall.check(twoPorts)).blocked, false);
+});

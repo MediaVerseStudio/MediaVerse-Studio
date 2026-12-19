@@ -149,8 +149,24 @@ chmod -R u+rwX,go+rX,go-w "$deb"
 dpkg-deb --root-owner-group --build "$deb" "$out/${name}_${version}_amd64.deb"
 
 # ---- the source of the C programs inside, to be shared in the same place (GPL, LGPL)
+provenance_archive() {
+  awk -v want="$1" '
+    { sub(/\r$/, "") }
+    /^\[\[source\]\]/ { in_block = 0; archive = ""; approved = 0; next }
+    /^name = / { in_block = ($0 == "name = \"" want "\"") }
+    in_block && /^source_archive = / { sub(/^source_archive = "/, ""); sub(/"$/, ""); archive = $0 }
+    in_block && /^approved_for_build = true$/ { approved = 1 }
+    in_block && approved && archive != "" { print archive; exit }
+  ' "$root/third_party/provenance.toml"
+}
+lame_archive="$(provenance_archive "LAME 4.1")"
+cdio_archive="$(provenance_archive "libcdio")"
+paranoia_archive="$(provenance_archive "libcdio-paranoia")"
+for archive in "$lame_archive" "$cdio_archive" "$paranoia_archive"; do
+  [ -n "$archive" ] && [ -f "$root/third_party/source/$archive" ] || { echo "Missing pinned source archive '$archive' in third_party/source." >&2; exit 1; }
+done
 tar -C "$root/third_party/source" -cf "$out/$name-$base_version-linux-third-party-sources.tar" \
-  lame-4.1.tar.gz $(cd "$root/third_party/source" && ls libcdio-*.tar.gz)
+  "$lame_archive" "$cdio_archive" "$paranoia_archive"
 
 rm -rf "$stage"
 (cd "$out" && sha256sum ./*.deb ./*.tar.gz ./*.tar > SHA256SUMS.txt)

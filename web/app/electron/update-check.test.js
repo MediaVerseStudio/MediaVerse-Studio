@@ -15,9 +15,10 @@ test("versions are read from release names", () => {
 });
 
 test("the newest release with a build for this system is found, by number and not by order", () => {
-  const list = [linux("0.9.5"), windows("0.9.9"), windows("0.10.0"), windows("0.9.5")];
+  const debOnly = release("v0.9.6", ["mediaverse-studio_0.9.6_amd64.deb"]);
+  const list = [linux("0.9.5"), windows("0.9.9"), windows("0.10.0"), windows("0.9.5"), debOnly];
   assert.equal(newestFor(list, "win32"), "0.10.0");
-  assert.equal(newestFor(list, "linux"), "0.9.5");
+  assert.equal(newestFor(list, "linux"), "0.9.6");
   assert.equal(newestFor(list, "darwin"), null);
 });
 

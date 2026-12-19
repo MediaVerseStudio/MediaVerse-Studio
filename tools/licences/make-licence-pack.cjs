@@ -55,15 +55,27 @@ copyText(path.join(root, "LICENSE"), "MediaVerse-Studio-GPL-3.0.txt");
 copyText(path.join(root, "THIRD_PARTY_NOTICES.md"), "THIRD_PARTY_NOTICES.md");
 copyText(path.join(root, "TRADEMARKS.md"), "TRADEMARKS.md");
 
-// ---- Native components
+// ---- Native components (read exact pinned archive names from third_party/provenance.toml)
+function provenanceArchive(name) {
+  const toml = fs.readFileSync(path.join(root, "third_party", "provenance.toml"), "utf8");
+  for (const block of toml.split(/^\[\[source\]\]\r?$/m).slice(1)) {
+    if (!new RegExp(`^name = "${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"\\r?$`, "m").test(block)) continue;
+    if (!/^approved_for_build = true\r?$/m.test(block)) continue;
+    const match = /^source_archive = "([^"]+)"\r?$/m.exec(block);
+    if (match) return match[1];
+  }
+  return null;
+}
 function nativeComponents() {
-  const sources = fs.readdirSync(path.join(root, "third_party", "source"));
-  const cdio = sources.find((n) => /^libcdio-[0-9a-f]{40}\.tar\.gz$/.test(n));
-  const paranoia = sources.find((n) => /^libcdio-paranoia-[0-9a-f]{40}\.tar\.gz$/.test(n));
-  if (cdio) fromArchive(cdio, `${topFolder(cdio)}/COPYING`, "libcdio-COPYING.txt"); else problems.push("libcdio archive not found");
-  if (paranoia) fromArchive(paranoia, `${topFolder(paranoia)}/COPYING`, "libcdio-paranoia-COPYING.txt"); else problems.push("libcdio-paranoia archive not found");
-  fromArchive("lame-4.1.tar.gz", "lame-4.1/COPYING", "LAME-COPYING.txt");
-  fromArchive("lame-4.1.tar.gz", "lame-4.1/LICENSE", "LAME-LICENSE.txt");
+  const sourceDir = path.join(root, "third_party", "source");
+  const has = (name) => Boolean(name && fs.existsSync(path.join(sourceDir, name)));
+  const cdio = provenanceArchive("libcdio");
+  const paranoia = provenanceArchive("libcdio-paranoia");
+  const lame = provenanceArchive("LAME 4.1") || "lame-4.1.tar.gz";
+  if (has(cdio)) fromArchive(cdio, `${topFolder(cdio)}/COPYING`, "libcdio-COPYING.txt"); else problems.push("libcdio archive not found");
+  if (has(paranoia)) fromArchive(paranoia, `${topFolder(paranoia)}/COPYING`, "libcdio-paranoia-COPYING.txt"); else problems.push("libcdio-paranoia archive not found");
+  fromArchive(lame, `${topFolder(lame)}/COPYING`, "LAME-COPYING.txt");
+  fromArchive(lame, `${topFolder(lame)}/LICENSE`, "LAME-LICENSE.txt");
   if (linux) return;
   copyText(path.join(msys, "ucrt64", "share", "licenses", "libiconv", "COPYING.LIB"), "libiconv-COPYING.LIB.txt");
   copyText(path.join(msys, "ucrt64", "share", "licenses", "crt", "COPYING.MinGW-w64-runtime.txt"), "MinGW-w64-runtime.txt");

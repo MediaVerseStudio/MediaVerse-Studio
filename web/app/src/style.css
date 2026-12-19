@@ -720,7 +720,7 @@ main { padding-top: 0; gap: 1.2rem; }
 .app-header { position: sticky; top: 0; z-index: 25; background: #140e0a; padding: 0.6rem 0; gap: 1rem; border-bottom: 1px solid #3a251a; }
 .app-header .eyebrow { display: none; }
 .app-header h1 { font-size: 1.35rem; margin: 0; }
-.app-header #status { margin: 0.1rem 0 0; font-size: 0.8rem; opacity: 0.75; max-width: 28rem; }
+#status { margin: 0.1rem 0 0; font-size: 0.8rem; opacity: 0.75; max-width: 28rem; }
 .app-header .brand-logo { height: 3.4rem; width: 5.2rem; }
 .subnav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0 1rem; border-bottom: 1px solid var(--line); padding-bottom: 0.5rem; }
 .subnav-button { background: transparent; border: 1px solid var(--line-strong); color: var(--ink); }
@@ -2021,7 +2021,7 @@ main {
 }
 
 /* Move #status out of the header into a sleek auto-fading bottom-right toast. */
-.app-header #status {
+#status {
   position: fixed;
   right: 1.5rem;
   bottom: calc(var(--player-height, 0px) + 1rem);
@@ -2041,7 +2041,7 @@ main {
   pointer-events: none;
   transition: opacity 240ms ease, transform 240ms ease;
 }
-.app-header #status.is-visible {
+#status.is-visible {
   opacity: 1;
   transform: translateY(0);
 }

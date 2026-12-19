@@ -124,6 +124,34 @@ class BadSongsTest {
     }
 
     @Test
+    fun soundOutputTroublePastFiveSecondsDoesNotRetryForever() {
+        val fake = fake(10).apply { position = 30_000 }
+        fake.fail(PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED)
+        assertEquals(0, fake.index)
+        assertFalse(fake.idle)
+        assertTrue(told.isEmpty())
+        // Failing again at the same position must NOT reset soundRetried and loop forever.
+        repeat(BadSongs.STOP_AFTER) { fake.fail(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED) }
+        assertEquals(0, fake.index)
+        assertEquals(30_000L, fake.position)
+        assertFalse(fake.playing)
+    }
+
+    @Test
+    fun soundOutputRetryThatPlaysOnAllowsAnotherRetryLater() {
+        val fake = fake(10).apply { position = 10_000 }
+        fake.fail(PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED)
+        assertEquals(0, fake.index)
+        assertFalse(fake.idle)
+        // Playback recovered and progressed past HEARD_MS; a later output glitch gets one retry again.
+        fake.position = 20_000
+        fake.fail(PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED)
+        assertEquals(0, fake.index)
+        assertFalse(fake.idle)
+        assertTrue(told.isEmpty())
+    }
+
+    @Test
     fun aSongThePersonChoseStartsTheCountAgain() {
         val fake = fake(40)
         repeat(5) {

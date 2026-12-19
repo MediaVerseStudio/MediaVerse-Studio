@@ -208,6 +208,8 @@ export function initPlayer(root: HTMLElement): Player {
   let attachment = 0;
   /** The attachment already found unplayable (the element can say so twice: an "error" event and a refused play()). */
   let failedAttachment = 0;
+  /** Whether the current song is meant to be playing (tracks intent while async loudness setup runs before play()). */
+  let wantPlay = false;
   /** Where in the song the element was asked to start, in seconds. */
   let startedFrom = 0;
   /** True while two songs overlap in a crossfade. */
@@ -283,6 +285,7 @@ export function initPlayer(root: HTMLElement): Player {
     const asked = performance.now();
     audio.addEventListener("playing", () => latencies.push((performance.now() - asked) / 1000), { once: true });
     inHandOver = true;
+    restoreSeconds = 0;
     show(promised);
     inHandOver = false;
     window.clearTimeout(fadeTimer);
@@ -315,6 +318,7 @@ export function initPlayer(root: HTMLElement): Player {
    */
   function attach(track: PlayableTrack, autoplay: boolean): void {
     const mine = ++attachment;
+    wantPlay = autoplay;
     if (nativeWanted(track)) {
       void attachNative(track, autoplay, mine);
       return;
@@ -412,6 +416,7 @@ export function initPlayer(root: HTMLElement): Player {
 
   /** Plays what is loaded; a song that failed is opened again (the drive may be back). */
   function startPlaying(): void {
+    wantPlay = true;
     const track = queue.current();
     if (!usingNative && track && (audio.error || failedAttachment === attachment)) {
       cache.forget([track.source_uri]);
@@ -433,6 +438,7 @@ export function initPlayer(root: HTMLElement): Player {
 
   function attachElement(track: PlayableTrack, autoplay: boolean, mine: number): void {
     const uri = track.source_uri;
+    wantPlay = autoplay;
     startedFrom = restoreSeconds;
     let started = false;
     const start = (url: string): void => {
@@ -494,11 +500,17 @@ export function initPlayer(root: HTMLElement): Player {
       return;
     }
     const track = queue.previous();
-    if (track) show(track);
+    if (track) {
+      restoreSeconds = 0;
+      show(track);
+    }
   });
   nextButton.addEventListener("click", () => {
     const track = queue.next();
-    if (track) show(track);
+    if (track) {
+      restoreSeconds = 0;
+      show(track);
+    }
   });
   shuffleButton.addEventListener("click", () => {
     queue.setShuffle(!queue.shuffle);
@@ -517,12 +529,15 @@ export function initPlayer(root: HTMLElement): Player {
     element.addEventListener("ended", () => {
       if (element !== out()) return; // the song that was handed over from has finished its last moment
       const track = queue.next(true);
-      if (track) show(track);
+      if (track) {
+        restoreSeconds = 0;
+        show(track);
+      }
     });
     element.addEventListener("error", () => {
       if (element !== out()) return;
       if (element instanceof HTMLMediaElement && !element.error) return; // it was about a song since replaced
-      songFailed(attachment, !element.paused);
+      songFailed(attachment, wantPlay || !element.paused);
     });
     element.addEventListener("loadedmetadata", () => {
       if (element !== out() || element === deck) return; // the deck is given its place when the song is opened
@@ -534,6 +549,7 @@ export function initPlayer(root: HTMLElement): Player {
       const now = out();
       if (stopAt !== null && now.currentTime >= stopAt) {
         stopAt = null;
+        wantPlay = false;
         now.pause();
       }
       for (const listener of timeListeners) listener(Math.round(now.currentTime * 1000));
@@ -639,6 +655,7 @@ export function initPlayer(root: HTMLElement): Player {
     if (out().paused) {
       startPlaying();
     } else {
+      wantPlay = false;
       stopSpare();
       out().pause();
     }
@@ -739,6 +756,7 @@ export function initPlayer(root: HTMLElement): Player {
       if (Number.isFinite(seconds) && seconds >= 0) out().currentTime = seconds;
     },
     pause() {
+      wantPlay = false;
       stopSpare();
       out().pause();
     },
@@ -793,6 +811,7 @@ export function initPlayer(root: HTMLElement): Player {
         leaveNative();
       }
       if (current && paths.includes(current.source_uri)) {
+        wantPlay = false;
         audio.pause();
         audio.removeAttribute("src");
         audio.load();

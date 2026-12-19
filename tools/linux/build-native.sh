@@ -25,7 +25,9 @@ archives=(
 
 # What the result was made from: this script and the pinned archives.
 stamp="$( { cat "${BASH_SOURCE[0]}"; grep -E '^sha256' "$root/third_party/provenance.toml"; } | sha256sum | cut -d' ' -f1)"
-if [ -f "$build/stamp" ] && [ "$(cat "$build/stamp")" = "$stamp" ] && [ -x "$build/lame/bin/lame" ] && [ -f "$build/prefix/lib/libcdio_paranoia.a" ]; then
+if [ -f "$build/stamp" ] && [ "$(cat "$build/stamp")" = "$stamp" ] \
+  && [ -x "$build/lame/bin/lame" ] && [ -f "$build/prefix/lib/libcdio_paranoia.a" ] \
+  && [ -f "$source/lame-4.1.tar.gz" ] && [ -f "$source/libcdio-$cdio_revision.tar.gz" ] && [ -f "$source/libcdio-paranoia-$paranoia_revision.tar.gz" ]; then
   echo "LAME and libcdio are up to date."
   exit 0
 fi

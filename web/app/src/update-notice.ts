@@ -93,8 +93,10 @@ export function renderUpdateSettings(current: string): HTMLElement {
     result.textContent = "Looking…";
     const answer = await checkUpdate().catch(() => null);
     check.disabled = false;
-    // Asked for by the person: a version put away earlier is told about again.
-    store({ ...withAnswer(load(), answer, current, Date.now()), dismissed: null });
+    // Asked for by the person: a version put away earlier is told about again once a real answer comes back.
+    if (answer && answer.state !== "unknown") {
+      store({ ...withAnswer(load(), answer, current, Date.now()), dismissed: null });
+    }
     paint();
     const newer = answer?.state === "newer";
     get.hidden = !newer;
