@@ -795,6 +795,9 @@ mod device_tests {
         control("volume", None, Some(1.0), Some(false)).unwrap();
         open(a.clone(), 1, 0, false, device).expect("load the song");
         assert_eq!(queue_next(Some(b.clone()), 2).unwrap()["queued"], true);
+        // This output takes sound as fast as it is written, unlike a card, so playing could overtake the decoding of the songs
+        // (and be given silence, as it should be). Both are decoded within a moment of being opened.
+        wait(2000);
         control("play", None, None, None).unwrap();
         let ended = wait_for("the end", |s| {
             s["state"] == "ended" || s["state"] == "error"
