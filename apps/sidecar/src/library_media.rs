@@ -158,7 +158,20 @@ fn apply_lofty(file: &Path, edit: &TagEdit) -> Result<(), String> {
             .cloned()
             .unwrap_or_else(|| Tag::new(tag_type));
 
-        for change in &edit.pictures {
+        // MP4 tags cannot say what a picture is: a rear cover or artist photo would come back as one more
+        // cover, and another copy would be added each time. Only the front cover is written to them.
+        let front_only = tag_type == lofty::tag::TagType::Mp4Ilst;
+        let unsupported = |change: &PictureChange| {
+            front_only
+                && matches!(change, PictureChange::Set(pic) | PictureChange::Restore(pic) if pic.kind != PictureKind::FrontCover)
+        };
+        if edit.lyrics.is_none()
+            && !edit.pictures.is_empty()
+            && edit.pictures.iter().all(&unsupported)
+        {
+            return Err("M4A files can only hold a front cover.".to_owned());
+        }
+        for change in edit.pictures.iter().filter(|c| !unsupported(c)) {
             match change {
                 PictureChange::Set(pic) | PictureChange::Restore(pic) => {
                     let pic_type = match pic.kind {
