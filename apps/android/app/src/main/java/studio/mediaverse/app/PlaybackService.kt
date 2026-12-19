@@ -142,10 +142,12 @@ class PlaybackService : MediaLibraryService() {
         })
         // Register our listener BEFORE MediaLibrarySession.Builder so URI read permissions for ArtProvider are
         // always granted BEFORE Media3 broadcasts the new track's artworkUri to Android Auto and SystemUI.
-        var toast: android.widget.Toast? = null
+        // Several skips in a row: only the last message is shown, once it has been quiet for a moment. Android drops messages that come too fast, and the one
+        // saying that the music stopped would be the one lost.
+        val messages = android.os.Handler(android.os.Looper.getMainLooper())
         val badSongs = BadSongs { text ->
-            toast?.cancel() // several skips in a row: only the last is worth reading
-            toast = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).also { it.show() }
+            messages.removeCallbacksAndMessages(null)
+            messages.postDelayed({ android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() }, 800)
         }
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {

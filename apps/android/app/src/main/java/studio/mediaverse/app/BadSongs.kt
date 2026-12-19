@@ -64,15 +64,15 @@ class BadSongs(private val tell: (String) -> Unit) {
                 reset()
                 player.pause()
                 if (same) player.seekTo(index, place)
-                tell("Stopped: several songs in a row could not be played.")
+                tell("Stopped: these songs can't be played.")
             }
             !follows -> {
                 reset()
                 player.pause()
-                tell("Could not play “$title”.")
+                tell("Could not be played: $title")
             }
             else -> {
-                tell("Skipped “$title”: it could not be played.")
+                tell("Skipped, could not be played: $title") // Android cuts a message off after two lines, so a long title comes last
                 skipping = true
                 player.seekTo(next, 0)
                 player.prepare() // an error leaves the player idle; playWhenReady is still on, so the music goes on
