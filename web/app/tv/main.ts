@@ -2340,7 +2340,7 @@ function updateSettings(): HTMLElement {
   const say = (text: string): void => void (words.children[1]!.textContent = text);
   const standing = (): void => {
     const version = updates?.newer();
-    say(version ? `Version ${version} is out. ${howToUpdate()}` : updates?.on() ? "Looked for once a day, in the project's public release list on GitHub. Nothing is installed by itself." : "Only looked for when you choose Check now.");
+    say(version ? `Version ${version} is out. ${howToUpdate()}` : updates?.on() ? "Looked for once a week, in the project's public release list on GitHub. Nothing is installed by itself." : "Only looked for when you choose Check now.");
   };
   const check = actionButton("Check now", () => {
     if (!updates) return;
@@ -2350,17 +2350,17 @@ function updateSettings(): HTMLElement {
       else say(answer.state === "current" ? `You have the newest version (${__TV_VERSION__}).` : "The release list could not be read. Try again later.");
     });
   });
-  const daily = actionButton("", () => {
+  const weekly = actionButton("", () => {
     updates?.setOn(!updates.on());
     name();
     standing();
   });
-  const name = (): void => void (daily.textContent = `Check once a day: ${updates?.on() ? "On" : "Off"}`);
+  const name = (): void => void (weekly.textContent = `Check once a week: ${updates?.on() ? "On" : "Off"}`);
   const row = document.createElement("div");
   row.className = "actions settings-choice";
   const space = document.createElement("span");
   space.className = "settings-label";
-  row.append(space, check, daily);
+  row.append(space, check, weekly);
   name();
   standing();
   box.append(words, row);

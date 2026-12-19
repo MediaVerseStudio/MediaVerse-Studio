@@ -1273,7 +1273,7 @@ function updateSettings(): HTMLElement[] {
   row.type = "button";
   row.setAttribute("role", "switch");
   const text = el("span", "row-text");
-  text.append(el("span", "row-title", "Tell me when a new version is out"), el("span", "row-sub", "Looks once a day at the app's public release list on GitHub. Nothing about you or your music is sent, and nothing is installed by itself."));
+  text.append(el("span", "row-title", "Tell me when a new version is out"), el("span", "row-sub", "Looks once a week at the app's public release list on GitHub. Nothing about you or your music is sent, and nothing is installed by itself."));
   const knob = el("span", "switch");
   const paint = (): void => {
     knob.classList.toggle("is-on", watch.on());

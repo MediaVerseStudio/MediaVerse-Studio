@@ -35,7 +35,6 @@ Steps to do whenever the program's version number changes (`version` under `[wor
 9. **CI on the commit being released:** CI runs for pushes and pull requests targeting `main` and `develop` (`.github/workflows/ci.yml`); wait for green CI before merging or sharing a release build.
 10. **Pre-share hygiene check:** Run `pwsh tools/check-before-public.ps1` last to verify no private paths, addresses, or keys slipped into tracked files; it must end with `"nothing found"`.
 11. **Update notice (D237).** Installed copies announce a release by its version number, so a new Linux beta needs a new number too. The notice links to the website's download pages: publish
-   them together with the release. Before the first release that has the notice, the website's `privacy.html` must mention the daily look at GitHub's release list (in the desktop, phone and TV apps) (it now says that services
-   are contacted only when a feature needs them).
+   them together with the release. The website's `privacy.html` describes the weekly look at GitHub's release list (done 2026-12-19).
 12. **Tell store copies (D238).** When Google Play or the Samsung store has made the version available to people, attach an empty-looking text file to the GitHub release of that version:
    `live-on-google-play.txt` or `live-on-samsung-tv.txt` (any content, at least one character; GitHub refuses empty files). Copies from that store then say that the version is out. Without the file they say nothing.

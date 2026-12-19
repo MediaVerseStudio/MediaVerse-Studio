@@ -2,7 +2,7 @@
 
 import type { UpdateAnswer } from "./desktop-bridge";
 
-export const DAY_MS = 24 * 60 * 60 * 1000;
+export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type UpdateMemory = {
   on: boolean;
@@ -23,9 +23,9 @@ export function readMemory(raw: unknown): UpdateMemory {
   return { on: v.on !== false, at: typeof v.at === "number" && Number.isFinite(v.at) ? v.at : 0, asked: text(v.asked) ?? "", found: text(v.found), page: text(v.page), dismissed: text(v.dismissed) };
 }
 
-/** Whether it is time to ask again: once a day, and at once after the program itself was updated (or the clock was turned back). */
+/** Whether it is time to ask again: once a week, and at once after the program itself was updated (or the clock was turned back). */
 export function due(memory: UpdateMemory, current: string, now: number): boolean {
-  return memory.on && (memory.asked !== current || now - memory.at >= DAY_MS || now < memory.at);
+  return memory.on && (memory.asked !== current || now - memory.at >= WEEK_MS || now < memory.at);
 }
 
 /** The version to tell about, or null. */

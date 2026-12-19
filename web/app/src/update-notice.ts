@@ -1,4 +1,4 @@
-// "A new version is out": the program looks once a day (electron/update-check.js) and shows one small card above the player bar, with a button to the download page
+// "A new version is out": the program looks once a week (electron/update-check.js) and shows one small card above the player bar, with a button to the download page
 // and one to put it away for that version. Nothing is downloaded or installed. The switch and "Check now" are in Settings > About.
 
 import { aboutInfo, checkUpdate, openExternal } from "./desktop-bridge";
@@ -75,7 +75,7 @@ export function renderUpdateSettings(current: string): HTMLElement {
   const text = el("span");
   text.append(
     el("strong", undefined, "Tell me when a new version is out"),
-    el("span", "field-hint", " Looks once a day at the program's public release list on GitHub. GitHub sees your internet address and the program's version, as with any web page; nothing about you or your music is sent, and nothing is downloaded or installed."),
+    el("span", "field-hint", " Looks once a week at the program's public release list on GitHub. GitHub sees your internet address and the program's version, as with any web page; nothing about you or your music is sent, and nothing is downloaded or installed."),
   );
   row.append(tick, text);
   const actions = el("div", "about-actions");

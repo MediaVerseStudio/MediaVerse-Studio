@@ -1,4 +1,4 @@
-// "Is a newer version out?" for the phone app and the TV app (D238); the desktop program has its own in electron/update-check.js. Once a day the app reads the public
+// "Is a newer version out?" for the phone app and the TV app (D238); the desktop program has its own in electron/update-check.js. Once a week the app reads the public
 // list of this project's releases on GitHub. Nothing is downloaded or installed. Only what the copy in hand can be updated to is told about: a copy from Google Play
 // or the Samsung store must not be told of a version its store does not have yet, so a release counts for a store once the small file named below is attached to it
 // (docs/release-checklist.md). The addresses in the answer are never used.
@@ -86,7 +86,7 @@ export type UpdateWatch = {
   check(): Promise<UpdateAnswer>;
 };
 
-/** Looks once a day by itself; `changed` is called when there is something else to show. */
+/** Looks once a week by itself; `changed` is called when there is something else to show. */
 export function watchUpdates(current: string, channel: Channel, changed: () => void): UpdateWatch {
   const load = (): UpdateMemory => {
     try {
