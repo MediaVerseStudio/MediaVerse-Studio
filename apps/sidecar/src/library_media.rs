@@ -1606,7 +1606,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(noted.lines().count(), 1, "{noted}");
-        assert!(noted.contains(path), "{noted}");
+        // By its name only: the journal has the full path, and the temporary folder may be given by its short one (RUNNER~1).
+        assert!(noted.contains("01.mp3"), "{noted}");
         undo_picture_batch("mixed", Some(&root), &data).unwrap();
         assert_eq!(
             crate::library_cover::embedded_pictures(&files[0]),
