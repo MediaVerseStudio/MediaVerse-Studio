@@ -8,11 +8,12 @@ and reviews is [`third_party/provenance.toml`](third_party/provenance.toml).
 
 | Component | Licence | Shipped as | Release material required |
 |---|---|---|---|
-| libcdio | GPL-3.0-or-later | Static library in `mediaverse_cd_helper.exe` | Corresponding source, build script, licence text |
-| libcdio-paranoia | GPL-3.0-or-later | Static library in `mediaverse_cd_helper.exe` | As above (licence review: decision log D7) |
+| libcdio | GPL-3.0-or-later | Static library in `mediaverse_cd_helper.exe` (`mediaverse_cd_helper` on Linux) | Corresponding source, build script, licence text |
+| libcdio-paranoia | GPL-3.0-or-later | Static library in `mediaverse_cd_helper.exe` (`mediaverse_cd_helper` on Linux) | As above (licence review: decision log D7) |
 | libiconv | LGPL | Static library in `mediaverse_cd_helper.exe` | Source, licence text, relinking information |
-| LAME 4.1 | LGPL-2.0-or-later | `lame.exe` | Source archive and hash, build script, licence text |
+| LAME 4.1 | LGPL-2.0-or-later | `lame.exe` (`lame` on Linux) | Source archive and hash, build script, licence text |
 | Electron (Chromium, Node.js) | MIT, plus the bundled projects' licences | The program's runtime | Electron's `LICENSES.chromium.html` and `LICENSE` |
+| Symphonia (Rust crates) | MPL-2.0 | Compiled into the Linux sidecar | Source published at crates.io; licence text in the inventory |
 | Rust crates (flacenc, claxon, nanomp3, lofty, rusqlite with SQLite, ureq, native-tls, md-5, rusty-chromaprint with rubato and rustfft, and their dependencies) | MIT, Apache-2.0, Unlicense, Unicode-3.0, public domain | Compiled into the sidecar | Generated licence inventory |
 
 **Sharing a build (D88).** Every Windows build carries a `licenses` folder beside the program

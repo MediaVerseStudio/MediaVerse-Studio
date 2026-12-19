@@ -10,7 +10,7 @@ A free, open-source music library and player for people who still own CDs, and f
 | **Android** | Playback app with Android Auto and casting; keeps the music you choose from your Jellyfin server or your computer on the phone, in step both ways, and sends new music back. **Public beta: an `.apk` is on the Releases page** (install it directly; Google Play comes after its closed test) |
 | **Samsung TVs** (Tizen) | An app for the remote that plays from your PC, a Jellyfin server, a USB drive, or the built-in offline sample library. **In Samsung TV App Store certification (`v0.9.5`)**; needs Tizen 7.0 or later; you can also build and sign it yourself for your own TV (`docs/tv-apps.md`) |
 | **Google TV** | Next: the Android app laid out for the TV and its remote |
-| **Linux** | Planned: an AppImage first (`docs/linux-plan.md`) |
+| **Linux** | In development: test builds for Ubuntu 24.04 (`docs/linux-plan.md`) |
 | **Stores** | **Samsung TV App Store** (`v0.9.5` in certification), **Google Play** (closed test active), and **Microsoft Store** (planned; `docs/beta-testing.md`) |
 
 The Windows installer is not signed yet (code signing for free software needs a public repository first), so Windows SmartScreen says "Windows protected your PC": choose **More info**, then **Run anyway**. Each release has a `.sha256.txt` file to check the download and the matching source bundle (parts of the program are GPL or LGPL, so the source is offered with it).
@@ -51,7 +51,7 @@ MediaVerse Studio is looking for beta testers on Windows 11, Android, Samsung TV
 
 | Area | Choice |
 |---|---|
-| Platforms | Windows 11 first; Android and Samsung TV apps built; Google TV next; Linux planned (`docs/linux-plan.md`); stores planned (`docs/beta-testing.md`); iOS later |
+| Platforms | Windows 11 first; Android and Samsung TV apps built; Google TV next; Linux in development (`docs/linux-plan.md`); stores planned (`docs/beta-testing.md`); iOS later |
 | Shell | Electron (D1), with an allowlisted IPC bridge |
 | Core | Rust, reached through a JSON-lines sidecar process (ADR 0003) |
 | Front end | TypeScript and Vite, plain DOM, no UI framework |

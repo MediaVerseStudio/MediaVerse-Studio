@@ -3052,3 +3052,11 @@ Status: implemented.
 - The Samsung resubmission needed a higher version (D234), and `main` had just received the work done since the 0.9.4 release, so the owner decided to release 0.9.5 on every platform.
 - Raised in every place `docs/version-bump-checklist.md` names; the Android `versionCode` is 7. The website's downloads and checksums move to the 0.9.5 release.
 - `ACOUSTID_REGISTERED_VERSION` is 0.9.5; the owner updates the registration page itself. A lookup identifies the program by its key; the version is sent only in the User-Agent.
+
+## D236 (2026-12-19): Linux gets the Windows features
+
+- The owner asked for a Linux version that works and compares with the Windows program. Conversion to MP3, CD ripping, exclusive sound output, the photo reader and firewall help now exist there; `docs/linux-plan.md` has the table, what was checked and what was not.
+- **Decoder:** Symphonia 0.6.1 as decided in D137. Doubt is an error, never a worse copy: a damaged part stops that song, and HE-AAC is refused because Symphonia would drop the upper half of its sound without saying so. AAC at 24 kHz or less is refused with it, as the two cannot be told apart safely.
+- **Exclusive output:** the playback engine is shared; only the part that talks to the card differs. New dependency `alsa` 0.12.2 (Apache-2.0 or MIT), Linux only, calling the system's ALSA library that Electron already needs.
+- **Native sources:** the same pinned LAME, libcdio and libcdio-paranoia archives as Windows, checked by SHA-256, with their sources packaged beside the program.
+- **Still a test build:** the package keeps its `~test` version, and no Linux download is offered on the website, until it has been tried on a real Linux computer with a CD drive and a sound card.

@@ -204,8 +204,9 @@ Then in the Ubuntu terminal. Keep the clone in the Linux home folder, not under 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
 git clone https://github.com/MediaVerseStudio/MediaVerse-Studio.git ~/mediaverse && cd ~/mediaverse
-git switch feat/linux-build        # until the Linux work reaches develop
+git switch develop
 bash tools/linux/setup-dev.sh      # system packages, Rust, Node 24
+bash tools/linux/build-native.sh   # LAME and libcdio, for CD ripping and conversion
 bash tools/linux/package.sh        # the .deb and .tar.gz, in dist-app/linux
 ```
 

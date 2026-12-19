@@ -168,6 +168,23 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
+    fn folders_are_told_apart_on_linux_too() {
+        assert_eq!(check("/home/a/Music", "/home/a/Archive"), Ok(()));
+        assert_eq!(check("/home/a/Music", "/home/a/Music Archive"), Ok(()));
+        let same = Err(LocationError::SameFolder);
+        assert_eq!(check("/home/a/Music", "/home/a/b/../Music/"), same);
+        let inside = Err(LocationError::ArchiveInsideLibrary);
+        assert_eq!(check("/home/a/Music", "/home/a/Music/Archive"), inside);
+        let around = Err(LocationError::LibraryInsideArchive);
+        assert_eq!(check("/home/a/Music", "/home/a"), around);
+        assert_eq!(
+            check("/home/a/Music", "Archive"),
+            Err(LocationError::NotAbsolute)
+        );
+    }
+
+    #[test]
     #[cfg(windows)]
     fn the_same_folder_is_refused_however_it_is_written() {
         for archive in [

@@ -7,7 +7,7 @@
  * On Windows, run through tools\make-licence-pack.ps1, which puts cargo on the path; tools/linux/package.sh runs it
  * for Linux. Every text is copied from the component's own source (archives in third_party/source, the MSYS2
  * toolchain's licence folder, the cargo registry), never written by hand, so it is the text the component was
- * released under. The Linux build has no native components of its own (no CD helper or LAME yet).
+ * released under. The Linux build has no MSYS2 parts: it uses the system's own C library.
  */
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -19,7 +19,7 @@ const out = path.resolve(process.argv[2] || path.join(root, "dist-app", "license
 const commit = process.argv[3] || "unknown";
 const linux = process.argv[4] === "linux";
 const msys = process.env.MSYS2_ROOT || "C:\\msys64";
-const tar = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
+const tar = linux ? "tar" : path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
 const problems = [];
 
 fs.rmSync(out, { recursive: true, force: true });
@@ -64,12 +64,13 @@ function nativeComponents() {
   if (paranoia) fromArchive(paranoia, `${topFolder(paranoia)}/COPYING`, "libcdio-paranoia-COPYING.txt"); else problems.push("libcdio-paranoia archive not found");
   fromArchive("lame-4.1.tar.gz", "lame-4.1/COPYING", "LAME-COPYING.txt");
   fromArchive("lame-4.1.tar.gz", "lame-4.1/LICENSE", "LAME-LICENSE.txt");
+  if (linux) return;
   copyText(path.join(msys, "ucrt64", "share", "licenses", "libiconv", "COPYING.LIB"), "libiconv-COPYING.LIB.txt");
   copyText(path.join(msys, "ucrt64", "share", "licenses", "crt", "COPYING.MinGW-w64-runtime.txt"), "MinGW-w64-runtime.txt");
   copyText(path.join(msys, "ucrt64", "share", "licenses", "winpthreads", "COPYING"), "winpthreads-COPYING.txt");
   copyText(path.join(msys, "ucrt64", "share", "licenses", "gcc", "COPYING.RUNTIME"), "GCC-runtime-library-exception.txt");
 }
-if (!linux) nativeComponents();
+nativeComponents();
 
 // ---- The page's one bundled third-party snippet: Vite's module-preload helper.
 const viteLicence = fs.readFileSync(path.join(root, "web", "app", "node_modules", "vite", "LICENSE.md"), "utf8");
@@ -79,7 +80,7 @@ write(path.join("texts", "Vite-MIT.txt"), viteLicence.split(/\n# Licenses of bun
 const cargo = (args) => execFileSync("cargo", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const shipped = new Map(); // "name version" -> licence expression
 const programs = linux
-  ? [["mediaverse_sidecar", "x86_64-unknown-linux-gnu"]]
+  ? [["mediaverse_sidecar", "x86_64-unknown-linux-gnu"], ["mediaverse_cd_helper", "x86_64-unknown-linux-gnu"]]
   : [["mediaverse_sidecar", "x86_64-pc-windows-msvc"], ["mediaverse_cd_helper", "x86_64-pc-windows-gnu"], ["mediaverse_setup_stub", "x86_64-pc-windows-msvc"]];
 for (const [pkg, target] of programs) {
   const lines = cargo(["tree", "-p", pkg, "-e", "normal,no-proc-macro", "--prefix", "none", "-f", "{p}|{l}", "--target", target]).split(/\r?\n/);
@@ -128,7 +129,7 @@ if (apacheUsers.length) {
   else texts.push(`==== Apache License 2.0, for ${apacheUsers.join(", ")} (they publish no licence file) ====\n\n${apacheText}\n`);
 }
 write("Rust-libraries.txt", [
-  linux ? "Rust libraries compiled into mediaverse_sidecar." : "Rust libraries compiled into mediaverse_sidecar.exe, mediaverse_cd_helper.exe and the setup program.",
+  linux ? "Rust libraries compiled into mediaverse_sidecar and mediaverse_cd_helper." : "Rust libraries compiled into mediaverse_sidecar.exe, mediaverse_cd_helper.exe and the setup program.",
   `MediaVerse Studio's own crates are GPL-3.0-or-later (texts${linux ? "/" : "\\"}MediaVerse-Studio-GPL-3.0.txt). The Rust standard`,
   "library, built into every Rust program, is MIT OR Apache-2.0. rusqlite bundles SQLite, which is in the public domain.",
   "Where a library offers a choice (\"MIT OR Apache-2.0\"), MediaVerse Studio uses it under the licence compatible",
@@ -153,18 +154,25 @@ This copy was built from source commit ${commit}.
 What this program contains, and under which licence
 ---------------------------------------------------
   resources/mediaverse_sidecar   Rust libraries (MIT, Apache-2.0 and similar)       Rust-libraries.txt
+  resources/mediaverse_cd_helper libcdio, libcdio-paranoia (GPL-3.0-or-later)       texts/libcdio-COPYING.txt,
+                                                                                    texts/libcdio-paranoia-COPYING.txt
+  resources/lame                 LAME 4.1 (LGPL-2.0-or-later), unmodified           texts/LAME-COPYING.txt
   mediaverse-studio              Electron, Chromium, Node.js (MIT, BSD and others)  LICENSE and LICENSES.chromium.html
                                                                                     in the program folder
   the program's page             Vite's module-preload helper (MIT)                 texts/Vite-MIT.txt
 
-It uses your system's own OpenSSL for secure connections; OpenSSL is not included.
+It uses your system's own OpenSSL for secure connections and ALSA library for exclusive sound output; neither is included.
 
 texts/THIRD_PARTY_NOTICES.md covers the Windows build as well, which contains more components.
 
 Getting the source code
 -----------------------
 The complete source code for this build is at https://github.com/MediaVerseStudio/MediaVerse-Studio, commit
-${commit}. You can also write to contact@mediaverse.studio and you will be given the source for this build at no
+${commit}. The LAME, libcdio and libcdio-paranoia source archives it was built from are in the file whose name ends in
+linux-third-party-sources.tar, shared in the same place as the program; tools/linux/build-native.sh in the source builds them.
+LAME runs as a separate program (resources/lame): you may replace it with your own build.
+
+You can also write to contact@mediaverse.studio and you will be given the source for this build at no
 charge. This offer is valid for three years from when you received the program, and for anyone who has a copy.
 `;
 write("README.txt", linux ? linuxOverview : `MediaVerse Studio - licences and source code

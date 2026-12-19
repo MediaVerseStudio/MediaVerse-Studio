@@ -1,9 +1,31 @@
 # Linux build (roadmap goal, plan 2026-11-18)
 
 Owner (2026-11-18): many friends use Linux as their main system, so a Linux application is a goal for later. The owner has no computer set up for Linux at present.
-This plan lists what is Windows-only today (from a search of the code on 2026-11-18), the steps, and how to test without a Linux computer. Nothing is built.
+This plan lists what is Windows-only today (from a search of the code on 2026-11-18), the steps, and how to test without a Linux computer. What exists now is under "State".
 
-## State (2026-11-27): a first test build exists (D217)
+## State (2026-12-19): the same features as Windows, not yet tried on a real Linux computer (D236)
+
+| Feature | Linux |
+|---|---|
+| Convert to MP3 | Symphonia decodes (AAC, ALAC, FLAC, WAV, Ogg Vorbis), the same LAME 4.1 encodes. **Not possible: WMA, Opus and HE-AAC**; those songs are reported and left as they are. |
+| CD ripping | The same helper, libcdio and libcdio-paranoia as on Windows, built natively. A drive the account may not open is listed, with the command that fixes it. |
+| Exclusive sound output | ALSA, the card opened directly (`native_alsa.rs`). PipeWire or PulseAudio is asked to let go of the card first (`pactl`). |
+| Photo reader | Downloads the Linux build (Vulkan) of the same llama.cpp version and the same models. |
+| Lyric AI | As on Windows (files supplied by the person). Its library folders are put in `LD_LIBRARY_PATH` by restarting the sidecar in place. |
+| Firewall help | `ufw` and `firewalld` (`web/app/electron/firewall-linux.js`): adds the rule through the system's password prompt, or shows the command. |
+| Taskbar buttons on the window preview | Windows only. Media keys and the mini player are there. |
+
+**Checked** in Ubuntu 24.04 under WSL: all Rust, web and Electron tests; a made-up disc image ripped to WAV identical to the source in fast and secure reading; AAC, ALAC
+and FLAC files converted; sound given to ALSA's file output identical to the song bit for bit after the 10 ms fade-in; and the packaged program from start to finish
+(`tools/linux/smoke.cjs`: import, play, rip to MP3, convert, share).
+
+**Not checked, needs real hardware or a person:** a real CD drive, a real sound card in exclusive mode, taking the card from PipeWire, the photo reader's download and
+reading, a real firewall, CUDA, a Wayland desktop, any distribution other than Ubuntu 24.04.
+
+`tools/linux/build-native.sh` builds LAME and libcdio from the pinned sources, `tools/linux/package.sh` makes the `.deb`, the `.tar.gz` and the archive of their sources.
+To test ripping without a drive, set `MEDIAVERSE_TEST_CD_IMAGE` to a `.cue` file: it is offered as one more drive.
+
+## Earlier state (2026-11-27): a first test build exists (D217)
 
 The first run on GitHub built the program, installed the `.deb` on a clean Ubuntu 24.04 machine, started it, imported two test tones, read one through the player,
 switched sharing on and saved screenshots. A few tests that wrote their paths the Windows way failed and were made to work on both systems.
@@ -21,7 +43,7 @@ client uses the system's OpenSSL on Linux without a new dependency.
 Electron (Chromium and Node) runs on Linux. The Rust sidecar is standard Rust; its audio, tag, FLAC, MP3 (LAME is C and portable), lyrics, library and review code has no
 Windows dependency except the items below. The web front end is the same. The TV and phone apps are unaffected.
 
-## What is Windows-only today (inventory)
+## What was Windows-only on 2026-11-18 (inventory)
 
 | Area | Where | Linux answer |
 |---|---|---|
@@ -59,5 +81,5 @@ Windows dependency except the items below. The web front end is the same. The TV
 ## Open decisions for the owner
 
 - Which distributions to name as supported (suggestion: Ubuntu LTS and Fedora, plus "AppImage runs elsewhere, untested").
-- The decoder is decided: **Symphonia** (D137; WMA stays Windows-only, FFmpeg only if friends need it). TLS is still open (dependency approval).
+- The decoder is decided: **Symphonia** (D137; WMA stays Windows-only, FFmpeg only if friends need it). TLS uses the system's OpenSSL (D217).
 - Whether Linux gets the same two downloads as Windows (without and with the bundled model).

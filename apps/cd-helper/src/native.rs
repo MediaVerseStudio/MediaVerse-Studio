@@ -122,10 +122,6 @@ unsafe extern "C" {
     fn cdio_paranoia_free(paranoia: *mut Paranoia);
     fn cdio_paranoia_modeset(paranoia: *mut Paranoia, mode: c_int);
     fn cdio_paranoia_seek(paranoia: *mut Paranoia, seek: i32, mode: c_int) -> i32;
-    fn cdio_paranoia_read(
-        paranoia: *mut Paranoia,
-        callback: Option<extern "C" fn(c_long, c_int)>,
-    ) -> *mut i16;
     fn cdio_paranoia_read_limited(
         paranoia: *mut Paranoia,
         callback: Option<extern "C" fn(c_long, c_int)>,
