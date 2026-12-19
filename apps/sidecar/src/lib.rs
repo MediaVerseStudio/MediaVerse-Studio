@@ -61,6 +61,7 @@ pub mod rip_job;
 pub mod scheduler;
 pub mod settings;
 pub mod sha256;
+pub mod sound_profile;
 #[cfg(not(windows))]
 pub mod symphonia_decode;
 pub mod tag_repair;
@@ -176,6 +177,7 @@ fn is_urgent(line: &str) -> bool {
     matches!(
         command,
         "loudness_gains"
+            | "similar_songs"
             | "track_lyrics"
             | "lookup_lyrics"
             | "get_lyrics_review"

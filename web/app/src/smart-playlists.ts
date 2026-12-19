@@ -190,18 +190,25 @@ export function likeness(current: DjSong, other: DjSong): number {
   return score;
 }
 
+/** What sounding alike is worth beside the tags (the same genre is worth 3): the nearest song gets all of it, the last of the list next to nothing. */
+const SOUND_POINTS = 6;
+
 /**
  * `count` songs to play next: songs like `current`, never one already queued or recently played, a different artist from the one before so it does not stay on one
- * band; chosen at random among the best fits so it does not repeat the same run.
+ * band; chosen at random among the best fits so it does not repeat the same run. `alike` are the songs that sound most like it, nearest first, when the library
+ * has been measured; without them the tags decide alone.
  */
-export function pickForAutoDj(current: DjSong, library: DjSong[], avoid: ReadonlySet<string>, count: number, random: () => number = Math.random): DjSong[] {
+export function pickForAutoDj(current: DjSong, library: DjSong[], avoid: ReadonlySet<string>, count: number, random: () => number = Math.random, alike: readonly string[] = []): DjSong[] {
+  const sound = new Map(alike.map((uri, i) => [uri, SOUND_POINTS * (1 - i / alike.length)]));
+  const played = norm(current.title); // another copy of the same song (a live take, a compilation, a cover) is not "more like it"
   const out: DjSong[] = [];
   const taken = new Set(avoid);
   let from = current;
   for (let n = 0; n < count; n++) {
-    const pool = library.filter((s) => !taken.has(s.source_uri) && norm(s.artist ?? "") !== norm(from.artist ?? ""));
+    const band = norm(from.artist ?? ""); // songs without an artist are not all by one band
+    const pool = library.filter((s) => !taken.has(s.source_uri) && (!band || norm(s.artist ?? "") !== band) && norm(s.title) !== played);
     if (!pool.length) break;
-    const scored = pool.map((s) => ({ s, score: likeness(current, s) + random() * 1.5 })).sort((a, b) => b.score - a.score);
+    const scored = pool.map((s) => ({ s, score: likeness(current, s) + (sound.get(s.source_uri) ?? 0) + random() * 1.5 })).sort((a, b) => b.score - a.score);
     const best = scored[Math.floor(random() * Math.min(5, scored.length))]!.s;
     out.push(best);
     taken.add(best.source_uri);

@@ -419,7 +419,13 @@ mod file_tests {
             samples: 200 * 44_100,
         };
         store
-            .record(&connection, &file.to_string_lossy(), &quiet, Some(1975))
+            .record(
+                &connection,
+                &file.to_string_lossy(),
+                &quiet,
+                None,
+                Some(1975),
+            )
             .unwrap();
         let preview = preview(&store, &dir).unwrap();
         assert_eq!(preview["songs"], 1);

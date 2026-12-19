@@ -1,6 +1,8 @@
 // The Auto-DJ (issue #10): when the last song in the queue starts, a few songs that fit what has been playing are added to the end, so the music carries on. Off
-// by default. Only songs of the library are used, never the one just played or anything already queued or lately played, and not the same band twice in a row.
+// by default. What fits is told by the sound (the library scan measures it: apps/sidecar/src/sound_profile.rs) together with the genre, artist and decade. Only
+// songs of the library are used, never the one just played or anything already queued or lately played, and not the same band twice in a row.
 
+import { invoke } from "./desktop-bridge";
 import type { LibrarySong } from "./library-format";
 import type { Player } from "./player";
 import { pickForAutoDj } from "./smart-playlists";
@@ -8,6 +10,10 @@ import { pickForAutoDj } from "./smart-playlists";
 const KEY = "mediaverse.auto-dj.v1";
 const HOW_MANY = 6;
 const REMEMBER = 80;
+/** How many of the songs that sound most alike are looked at. */
+const ALIKE = 300;
+/** The sound is asked for, but the music does not wait long for it. */
+const PATIENCE_MS = 4000;
 
 export const autoDjOn = (): boolean => {
   try {
@@ -25,10 +31,19 @@ export function setAutoDj(on: boolean): void {
   }
 }
 
+/** The songs that sound most like this one, nearest first; none when the library has not been measured (or is a server's). */
+async function soundsLike(uri: string): Promise<string[]> {
+  const asked = invoke<{ songs?: unknown }>("similar_songs", { path: uri, count: ALIKE }).then(
+    (reply) => (Array.isArray(reply?.songs) ? reply.songs.filter((s): s is string => typeof s === "string") : []),
+    () => [],
+  );
+  return Promise.race([asked, new Promise<string[]>((resolve) => window.setTimeout(() => resolve([]), PATIENCE_MS))]);
+}
+
 export function initAutoDj(player: Player, library: () => LibrarySong[]): void {
   const recent: string[] = [];
   let extendedAt = "";
-  player.onChange(() => {
+  const carryOn = (): void => {
     if (!autoDjOn()) return;
     const view = player.view();
     const current = view.tracks[view.current];
@@ -43,8 +58,15 @@ export function initAutoDj(player: Player, library: () => LibrarySong[]): void {
     const now = songs.find((s) => s.source_uri === current.source_uri);
     if (!now) return;
     extendedAt = current.source_uri;
-    const avoid = new Set([...recent, ...view.tracks.map((t) => t.source_uri)]);
-    const picks = pickForAutoDj(now, songs, avoid, HOW_MANY);
-    if (picks.length) player.enqueue(picks.map((s) => ({ title: s.title, artist: s.artist, album: s.album, source_uri: s.source_uri })), "end");
-  });
+    void soundsLike(now.source_uri).then((alike) => {
+      // Something else may have been chosen, or added, while the sound was looked up.
+      const later = player.view();
+      if (!autoDjOn() || later.current < later.tracks.length - 1 || later.tracks[later.current]?.source_uri !== now.source_uri) return;
+      const avoid = new Set([...recent, ...later.tracks.map((t) => t.source_uri)]);
+      const picks = pickForAutoDj(now, songs, avoid, HOW_MANY, Math.random, alike);
+      if (picks.length) player.enqueue(picks.map((s) => ({ title: s.title, artist: s.artist, album: s.album, source_uri: s.source_uri })), "end");
+    });
+  };
+  player.onChange(carryOn);
+  player.signal.addEventListener("play", carryOn); // the queue of last time, brought back on its last song
 }

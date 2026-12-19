@@ -13,7 +13,7 @@ import { eqSetting, forgetLevels, nativeDeck, nativePrefs, saveEq, saveNativePre
 import { MAX_CROSSFADE } from "./sound-handover";
 
 type Mode = "off" | "gentle" | "standard";
-type LevelStatus = { running: boolean; tracks_done?: number; tracks_total?: number; failed?: number; measured: number; mode: Mode };
+type LevelStatus = { running: boolean; tracks_done?: number; tracks_total?: number; failed?: number; measured: number; /** Measured before the program also listened to what songs sound like (for the Auto-DJ). */ without_profile?: number; mode: Mode };
 
 export const LEVEL_CHOICES: { value: Mode; label: string; hint: string }[] = [
   { value: "standard", label: "Standard", hint: "Each album is brought to the same loudness as a whole, so songs keep their balance within an album: a soft song stays softer than the loud one beside it." },
@@ -391,7 +391,7 @@ export function renderSoundSettings(root: HTMLElement): void {
       status.textContent = now.running
         ? `Measuring: ${now.tracks_done ?? 0} of ${now.tracks_total ?? 0} songs${now.failed ? ` (${now.failed} could not be read)` : ""}. This runs quietly in the background and can be left; it carries on where it stopped.`
         : now.measured
-          ? `${now.measured} songs are measured. Measure again after adding music; only new and changed songs are read.`
+          ? `${now.measured} songs are measured. Measure again after adding music; only new and changed songs are read.${now.without_profile ? ` ${now.without_profile} of them were measured before the Auto-DJ could listen to songs: “Measure my library” reads those once more.` : ""}`
           : "No song is measured yet. Measure your library to start levelling.";
       if (now.running) timer = window.setTimeout(() => void refresh(), 1500);
     } catch {
@@ -448,7 +448,7 @@ export function renderSoundSettings(root: HTMLElement): void {
   djBox.checked = autoDjOn();
   djBox.addEventListener("change", () => setAutoDj(djBox.checked));
   const djText = el("span");
-  djText.append(el("strong", undefined, "Keep the music going"), el("span", "field-hint", " When the last song in the queue starts, a few songs that fit (the same genre, artist or decade) are added, never one just played and not the same band twice in a row. Only music from your library."));
+  djText.append(el("strong", undefined, "Keep the music going"), el("span", "field-hint", " When the last song in the queue starts, a few songs that fit are added, never one just played and not the same band twice in a row. Once your library is measured (above), it goes by how songs sound, such as their beat, brightness and tone, as well as by genre, artist and decade. Only music from your library."));
   djRow.append(djBox, djText);
   dj.append(djRow);
   root.append(dj);

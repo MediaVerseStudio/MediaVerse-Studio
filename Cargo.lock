@@ -759,6 +759,7 @@ dependencies = [
  "nanomp3",
  "native-tls",
  "rusqlite",
+ "rustfft",
  "rusty-chromaprint",
  "serde_json",
  "symphonia",

@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-pub const COMMANDS: [&str; 148] = [
+pub const COMMANDS: [&str; 149] = [
     "list_lyrics_instrumental",
     "mark_lyrics_instrumental",
     "unmark_lyrics_instrumental",
@@ -110,6 +110,7 @@ pub const COMMANDS: [&str; 148] = [
     "organize_last",
     "library_loudness_status",
     "loudness_gains",
+    "similar_songs",
     "get_loudness_settings",
     "levelling_tags_preview",
     "levelling_tags_write",
@@ -1301,6 +1302,7 @@ impl Drives {
                     .and_then(|s| s.as_ref().map(|p| p.json()));
                 let mut status = running.unwrap_or_else(|| json!({ "running": false }));
                 status["measured"] = json!(store.count());
+                status["without_profile"] = json!(store.without_profile());
                 status["mode"] = json!(store.mode());
                 Ok(status)
             }
@@ -1320,6 +1322,19 @@ impl Drives {
                     .gains(&paths)
                     .map_err(|e| failure("loudness_unavailable", e.to_string()))?;
                 Ok(json!({ "mode": store.mode(), "gains": gains }))
+            }
+            // The songs that sound most like one song, nearest first (sound_profile.rs), for the Auto-DJ. None until the library has been measured.
+            "similar_songs" => {
+                let path = args.get("path").and_then(Value::as_str).unwrap_or("");
+                let count = args
+                    .get("count")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(200)
+                    .min(1000) as usize;
+                let profiles = crate::loudness_store::LoudnessStore::new(&self.data_dir)
+                    .profiles()
+                    .map_err(|e| failure("profiles_unavailable", e.to_string()))?;
+                Ok(json!({ "songs": crate::sound_profile::nearest(&profiles, path, count) }))
             }
             "levelling_tags_preview" => {
                 let store = crate::loudness_store::LoudnessStore::new(&self.data_dir);

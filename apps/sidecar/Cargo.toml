@@ -33,6 +33,8 @@ nanomp3.workspace = true
 claxon.workspace = true
 # Chromaprint audio fingerprints for AcoustID (pure Rust, MIT; approved by the owner, D35). Used only by `fingerprint.rs`.
 rusty-chromaprint = "=0.3.0"
+# The Fourier transform for `sound_profile.rs` (MIT or Apache-2.0; already in the program through the lyric engine).
+rustfft = "6"
 
 # Windows' own audio decoders (Media Foundation), for converting AAC/M4A, WMA, FLAC and WAV files to MP3 on the PC.
 # Microsoft's crate (MIT or Apache-2.0); approved by the owner 2026-11-04. Decoding uses the codecs Windows already
