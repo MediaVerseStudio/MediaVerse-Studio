@@ -10,7 +10,7 @@ import { computerMarks, driveMarks, FLAG_REASONS, forListener, jellyfinMarks, ty
 import { addProfile, canAddProfile, lastProfile, listProfiles, PROFILE_COLOURS, profileFavorites, rememberProfile, removeProfile, renameProfile, type Profile } from "./profiles.ts";
 import { shareFlagLists } from "../src/jellyfin-profiles.ts";
 import { playedThreshold } from "../src/home-format.ts";
-import { commandOf, directionOf, nextInDirection } from "./spatial.ts";
+import { commandOf, directionOf, edgeScroll, nextInDirection } from "./spatial.ts";
 import { analyseSong, BANDS, frameAt, type Spectrum } from "./spectrum.ts";
 import { analyseInBackground } from "./spectrum-thread.ts";
 import { createCycle, makeFlipTile, startTurning, wallSizes } from "../src/cover-flip.ts";
@@ -21,6 +21,7 @@ import { ACCENT_CHOICES, applyAccent, loadAccent, paletteFromHex, saveAccent } f
 import { DRIFT_SWATCH, applyMask, loadMask, saveMask, type MaskPrefs } from "./background-mask.ts";
 import { cachedDrive, listDrives, readDriveTrackLyrics, rememberDrive, scanDrive, watchDrives, type Drive, type DriveLibrary } from "./usb.ts";
 import { createDemoLibrary, type DemoLibrary } from "./demo.ts";
+import { channelOf, watchUpdates } from "../src/app-updates.ts";
 import { isNetworkConnected, watchNetworkState } from "./network.ts";
 import { fetchJellyfinLibrary,
   fetchJellyfinLyrics,
@@ -60,6 +61,7 @@ type AndroidTvBridge = {
   getSubnetMask?(): string;
   keepScreenOn?(on: boolean): void;
   exitApp?(): void;
+  installer?(): string;
 };
 const androidTv = (): AndroidTvBridge | undefined => (window as unknown as { mvAndroidTv?: AndroidTvBridge }).mvAndroidTv;
 
@@ -495,9 +497,29 @@ function move(direction: "up" | "down" | "left" | "right"): void {
     focus(items[0]);
     return;
   }
-  const others = items.filter((el) => el !== from);
-  const index = nextInDirection(from.getBoundingClientRect(), others.map((el) => el.getBoundingClientRect()), direction);
-  if (index >= 0) focus(others[index]);
+  let others = items.filter((el) => el !== from);
+  const pick = (): number => nextInDirection(from.getBoundingClientRect(), others.map((el) => el.getBoundingClientRect()), direction);
+  let index = -1;
+  if (view.contains(from) && (direction === "up" || direction === "down")) {
+    // The page first, then what stands around it: the bar with the song playing lies over the page and would catch the highlight half way down.
+    const all = others;
+    others = all.filter((el) => view.contains(el));
+    index = pick();
+    if (index < 0) others = all;
+  }
+  if (index < 0) index = pick();
+  if (index < 0) return;
+  focus(others[index]);
+  if (view.contains(from) && !view.contains(others[index]) && direction === "up") view.scrollTop = 0; // up to the tabs: the page is shown from its top
+  else showEdges(others[index]);
+}
+
+/** Brings back what stands above the first row (or below the last one), which the highlight itself cannot reach. */
+function showEdges(item: HTMLElement): void {
+  if (!view.contains(item)) return;
+  const others = focusables().filter((el) => el !== item && view.contains(el)).map((el) => el.getBoundingClientRect());
+  const to = edgeScroll(item.getBoundingClientRect(), others, view.getBoundingClientRect(), view.scrollTop, view.scrollHeight - view.clientHeight);
+  if (to !== null) view.scrollTop = to;
 }
 
 /** Moves about one screen up or down in a long list (the remote's channel rocker). */
@@ -516,6 +538,7 @@ function page(direction: 1 | -1): void {
     if (direction > 0 ? y >= target : y <= target) break;
   }
   focus(items[best]);
+  showEdges(items[best]);
 }
 
 // ---------- Finding the computer and pairing ----------
@@ -2289,6 +2312,61 @@ function actionButton(label: string, action: () => void, symbol?: IconName, main
   return button;
 }
 
+/** Looks for new versions (D238). On a computer's browser (development) it never looks by itself. */
+const updates = androidTv() || "tizen" in window ? watchUpdates(__TV_VERSION__, androidTv() ? channelOf(androidTv()?.installer?.()) : "samsung-tv", tellOfUpdate) : null;
+let toldOfUpdate = "";
+
+const howToUpdate = (): string => {
+  if (!androidTv()) return "On this TV, open Apps, find MediaVerse Studio and choose Update.";
+  return channelOf(androidTv()?.installer?.()) === "google-play" ? "Open Google Play on this TV, find MediaVerse Studio and choose Update." : "Get it from mediaverse.studio/tv.html";
+};
+
+/** A short message, once each time the app is started, and never over Now Playing. The words stay in Settings. */
+function tellOfUpdate(): void {
+  const version = updates?.newer();
+  if (!version || toldOfUpdate === version) return;
+  if (screen !== "browse") {
+    window.setTimeout(tellOfUpdate, 60_000);
+    return;
+  }
+  toldOfUpdate = version;
+  toast(`MediaVerse Studio ${version} is out. See Settings.`, 8000);
+}
+
+function updateSettings(): HTMLElement {
+  const box = document.createElement("div");
+  const words = document.createElement("p");
+  words.innerHTML = `<span class="settings-label">New versions</span><span role="status"></span>`;
+  const say = (text: string): void => void (words.children[1]!.textContent = text);
+  const standing = (): void => {
+    const version = updates?.newer();
+    say(version ? `Version ${version} is out. ${howToUpdate()}` : updates?.on() ? "Looked for once a day, in the project's public release list on GitHub. Nothing is installed by itself." : "Only looked for when you choose Check now.");
+  };
+  const check = actionButton("Check now", () => {
+    if (!updates) return;
+    say("Looking…");
+    void updates.check().then((answer) => {
+      if (answer.state === "newer") say(`Version ${answer.version} is out. ${howToUpdate()}`);
+      else say(answer.state === "current" ? `You have the newest version (${__TV_VERSION__}).` : "The release list could not be read. Try again later.");
+    });
+  });
+  const daily = actionButton("", () => {
+    updates?.setOn(!updates.on());
+    name();
+    standing();
+  });
+  const name = (): void => void (daily.textContent = `Check once a day: ${updates?.on() ? "On" : "Off"}`);
+  const row = document.createElement("div");
+  row.className = "actions settings-choice";
+  const space = document.createElement("span");
+  space.className = "settings-label";
+  row.append(space, check, daily);
+  name();
+  standing();
+  box.append(words, row);
+  return box;
+}
+
 function renderSettings(): void {
   view.append(heading("Settings"));
   const box = document.createElement("div");
@@ -2316,6 +2394,7 @@ function renderSettings(): void {
     row.children[1].textContent = value;
     box.append(row);
   }
+  box.append(updateSettings());
   // Songs without lyrics: the visualizer in the middle (livelier) or the glow from the bottom (calmer).
   const looks = document.createElement("div");
   looks.className = "actions settings-choice";

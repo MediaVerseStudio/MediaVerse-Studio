@@ -42,6 +42,22 @@ export function nextInDirection(from: Box, candidates: Box[], direction: Directi
   return best;
 }
 
+/**
+ * Where the page should be scrolled to after the highlight came to `item`, or null to leave it. The page moves with the highlight only, so words above the first
+ * item (a heading, the facts in Settings) could never be brought back once they had scrolled away: at the first row it goes to the very top, and at the last row to
+ * the very end, as long as the item itself stays in sight. All boxes are as they are on screen now; `area` is the visible part of the page.
+ */
+export function edgeScroll(item: Box, others: Box[], area: { top: number; height: number }, scroll: number, most: number, margin = { top: 60, bottom: 190 }): number | null {
+  const bottom = item.top + item.height;
+  if (!others.some((box) => box.height > 0 && box.top + box.height <= item.top + 1)) {
+    return bottom + scroll <= area.top + area.height - margin.bottom ? 0 : null;
+  }
+  if (!others.some((box) => box.height > 0 && box.top >= bottom - 1)) {
+    return item.top - (most - scroll) >= area.top + margin.top ? most : null;
+  }
+  return null;
+}
+
 /** The arrow a key press means, from KeyboardEvent.key or a Tizen remote's keyCode. */
 export function directionOf(event: { key?: string; keyCode?: number }): Direction | null {
   switch (event.key) {

@@ -351,6 +351,7 @@ class MainActivity : ComponentActivity() {
                         .put("permission", hasAudioPermission())
                         .put("localNetwork", canUseLocalNetwork())
                         .put("version", BuildConfigInfo.version(this))
+                        .put("installer", BuildConfigInfo.installer(this))
                         .put("insets", insetsCss ?: JSONObject()),
                 )
                 sendState()
@@ -610,4 +611,8 @@ class MainActivity : ComponentActivity() {
 object BuildConfigInfo {
     fun version(context: android.content.Context): String =
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
+
+    /** The app that installed this one: "com.android.vending" for Google Play, another name or nothing for a downloaded file. */
+    fun installer(context: android.content.Context): String =
+        runCatching { context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName }.getOrNull() ?: ""
 }

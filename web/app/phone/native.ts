@@ -35,7 +35,7 @@ export type PlayerState = {
 export type Insets = { top: number; bottom: number; left: number; right: number };
 
 export type FromApp =
-  | { type: "hello"; permission: boolean; localNetwork?: boolean; version: string; insets?: Insets }
+  | { type: "hello"; permission: boolean; localNetwork?: boolean; version: string; installer?: string; insets?: Insets }
   | { type: "library"; tracks: PhoneTrack[] }
   | { type: "libraryChanged" }
   | { type: "permission"; granted: boolean }

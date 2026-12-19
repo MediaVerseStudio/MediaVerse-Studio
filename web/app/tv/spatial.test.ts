@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { commandOf, directionOf, nextInDirection, type Box } from "./spatial.ts";
+import { commandOf, directionOf, edgeScroll, nextInDirection, type Box } from "./spatial.ts";
 
 const box = (left: number, top: number, width = 100, height = 100): Box => ({ left, top, width, height });
 
@@ -12,6 +12,18 @@ test("moves within a grid", () => {
   assert.equal(nextInDirection(grid[1], grid, "down"), 4);
   assert.equal(nextInDirection(grid[4], grid, "left"), 3);
   assert.equal(nextInDirection(grid[5], grid, "up"), 2);
+});
+
+test("at the first row the page goes back to the top, at the last to the end, and the item stays in sight", () => {
+  const area = { top: 120, height: 960 };
+  const rows = [box(0, 200), box(0, 400), box(0, 600)];
+  const others = (i: number): Box[] => rows.filter((_, n) => n !== i);
+  assert.equal(edgeScroll(rows[0], others(0), area, 400, 900), 0);
+  assert.equal(edgeScroll(rows[1], others(1), area, 400, 900), null, "in the middle nothing moves");
+  assert.equal(edgeScroll(rows[2], others(2), area, 400, 700), 700);
+  assert.equal(edgeScroll(rows[0], others(0), area, 800, 900), null, "too far down to be seen from the top");
+  assert.equal(edgeScroll(rows[2], others(2), area, 0, 900), null, "too far up to be seen from the end");
+  assert.equal(edgeScroll(rows[0], [box(120, 200), ...others(0)], area, 400, 900), 0, "beside it is the same row");
 });
 
 test("nothing beyond the edge", () => {
