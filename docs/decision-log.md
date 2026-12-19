@@ -3036,3 +3036,12 @@ The owner asked for a basic Linux build so that a test version can be offered. B
 
 Instead of publishing a separate Android TV app listing, `studio.mediaverse.app` supports Phone, Tablet, Android Auto, and Google TV / Android TV from one single `.aab` bundle. `AndroidManifest.xml` marks `android.software.leanback` and `android.hardware.touchscreen` as optional (`required="false"`), ships a 320×180dp launcher banner (`drawable-xhdpi/tv_banner.png`), and registers `TvActivity` under `LEANBACK_LAUNCHER` (with `MainActivity` also auto-routing to `TvActivity` when `UI_MODE_TYPE_TELEVISION` is active). `TvActivity` hosts the remote-control-first 1080p living-room UI (`web/app/dist-tv`, synced by Gradle into `assets/tv/`) in a full-screen immersive landscape WebView, forwards D-pad/Back/media keys to `tv/spatial.ts`, and exposes a minimal `mvAndroidTv` bridge for LAN IPv4 discovery, `FLAG_KEEP_SCREEN_ON` playback wake lock, and clean app exit.
 Status: implemented.
+
+## D234 (2026-12-18): Samsung rejected TV 0.9.4 ("Unable to play content"); sample songs become files in the app
+
+- **Rejection:** all 30 listed model groups (Tizen 7.0 to 10.0), one reason: "CRITICAL: Unable to play content." Samsung gave no steps or error.
+- **Reproduced on a Samsung TV (Tizen 9.0) with commit `4c995ee` rebuilt, empty storage, remote keys only:** choosing "Try sample music" opened the library with nothing highlighted. The remote's Play key did nothing, and OK twice opened the empty Now Playing tab ("Nothing is playing yet. Choose an album or a song."). Arrowing down to an album and pressing Play did work. This is the likely cause; Samsung has not confirmed it.
+- **Already fixed on 2026-12-18:** the first album is highlighted when a library opens (`d05a241`) and Play starts the highlighted item (`fa80336`). Checked the same way on the same TV: OK, OK plays a song; pause, play, stop and next work.
+- **Ruled out on that TV:** `blob:` song addresses play there (WAV and MP3). As a precaution for the Tizen versions not tried (7, 8, 10), the 18 sample songs are now MP3 files in the package (`web/app/tv/public/samples`, 5.6 MB, made by `tools/demo/make-tv-samples.mjs`). Google TV keeps the in-memory songs and leaves the files out.
+- **Not tried:** any other Samsung model or Tizen version. The Samsung TV emulator refused both the test and the retail certificates.
+- **Also:** M4A/MP4 songs are only given a front cover (their tags cannot label a rear cover or artist photo), and the Lyric AI can listen to FLACs of any sample rate and up to 24 bits.

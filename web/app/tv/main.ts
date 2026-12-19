@@ -767,7 +767,7 @@ function openDemoLibrary(): void {
   leaveDemo();
   remoteFor = null;
   jelly = null;
-  demo = createDemoLibrary();
+  demo = createDemoLibrary(!androidTv());
   computerName = "Sample library";
   setMarkSource(driveMarks("sample-library"), "demo:sample");
   setLibrary(demo.tracks);

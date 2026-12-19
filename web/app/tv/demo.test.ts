@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { buildSampleWav, createDemoLibrary } from "./demo.ts";
 
@@ -38,5 +39,16 @@ test("createDemoLibrary exposes albums, covers, playlists, synced and plain lyri
     assert.equal(lib.audioUrl(first.id), url); // cached
   } finally {
     lib.dispose();
+  }
+});
+
+test("on a Samsung TV every sample song is an MP3 file in the app, not a blob address", () => {
+  const lib = createDemoLibrary(true);
+  for (const track of lib.tracks) {
+    const url = lib.audioUrl(track.id);
+    assert.match(url ?? "", /^samples\/[a-z-]+-\d\.mp3$/);
+    const bytes = readFileSync(new URL(`./public/${url}`, import.meta.url));
+    assert.ok(bytes.length > 100_000, `${url} is too short`);
+    assert.ok(bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0, `${url} is not an MP3`);
   }
 });

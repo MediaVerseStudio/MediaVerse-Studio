@@ -67,7 +67,7 @@ android {
 
 val syncTvWebAssets by tasks.registering(Sync::class) {
     from(file("../../../web/app/dist-tv"))
-    exclude("config.xml", "icon.png", "icon-prism*.png")
+    exclude("config.xml", "icon.png", "icon-prism*.png", "samples/**")
     into(layout.buildDirectory.dir("generated/tv-assets/tv"))
 }
 
