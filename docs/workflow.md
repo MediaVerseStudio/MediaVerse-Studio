@@ -52,4 +52,4 @@ Rules that keep `main` safe: no direct pushes to `main`; no force-push to `main`
 
 ## 3. Hot topics for the owner
 - Installing: PC, phone and both TVs are updated from `develop` for testing. A build from `main` is what a beta tester or a store listing gets.
-- The version number is `0.9.2` (beta) since 2026-11-28 (D225); `docs/version-bump-checklist.md` lists every place it lives. Builds are also told apart by the commit in Settings > About.
+- The version number is `0.9.5` (beta) since 2026-12-18 (D235); `docs/version-bump-checklist.md` lists every place it lives. Builds are also told apart by the commit in Settings > About.

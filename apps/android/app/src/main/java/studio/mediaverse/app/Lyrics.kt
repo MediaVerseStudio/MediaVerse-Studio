@@ -108,7 +108,7 @@ object Lyrics {
         val conn = (URL(query.toString()).openConnection() as HttpURLConnection).apply {
             connectTimeout = 5_000
             readTimeout = 5_000
-            setRequestProperty("User-Agent", "MediaVerseStudio/0.9.4 (https://mediaverse.studio)")
+            setRequestProperty("User-Agent", "MediaVerseStudio/0.9.5 (https://mediaverse.studio)")
         }
         try {
             when (val code = conn.responseCode) {

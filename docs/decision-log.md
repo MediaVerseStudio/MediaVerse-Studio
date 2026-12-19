@@ -3044,4 +3044,11 @@ Status: implemented.
 - **Already fixed on 2026-12-18:** the first album is highlighted when a library opens (`d05a241`) and Play starts the highlighted item (`fa80336`). Checked the same way on the same TV: OK, OK plays a song; pause, play, stop and next work.
 - **Ruled out on that TV:** `blob:` song addresses play there (WAV and MP3). As a precaution for the Tizen versions not tried (7, 8, 10), the 18 sample songs are now MP3 files in the package (`web/app/tv/public/samples`, 5.6 MB, made by `tools/demo/make-tv-samples.mjs`). Google TV keeps the in-memory songs and leaves the files out.
 - **Not tried:** any other Samsung model or Tizen version. The Samsung TV emulator refused both the test and the retail certificates.
+- **Version:** the Seller Office refuses a package whose version it already has, even a rejected one ("App Version", Critical), so the fixed build is 0.9.5 (D235).
 - **Also:** M4A/MP4 songs are only given a front cover (their tags cannot label a rear cover or artist photo), and the Lyric AI can listen to FLACs of any sample rate and up to 24 bits.
+
+## D235 (2026-12-18): Version 0.9.5 everywhere
+
+- The Samsung resubmission needed a higher version (D234), and `main` had just received the work done since the 0.9.4 release, so the owner decided to release 0.9.5 on every platform.
+- Raised in every place `docs/version-bump-checklist.md` names; the Android `versionCode` is 7. The website's downloads and checksums move to the 0.9.5 release.
+- `ACOUSTID_REGISTERED_VERSION` is 0.9.5; the owner updates the registration page itself. A lookup identifies the program by its key; the version is sent only in the User-Agent.
