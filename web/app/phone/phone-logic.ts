@@ -48,6 +48,20 @@ export function playWindow<T>(items: T[], index: number, limit = 1000): { items:
   return { items: items.slice(index, index + limit), index: 0 };
 }
 
+/**
+ * Songs to send for "Shuffle": all of them, or `limit` drawn at random from the whole list. (The first thousand of a library sorted by artist would never get
+ * past the letter B.)
+ */
+export function shuffleWindow<T>(items: T[], limit = 1000, random: () => number = Math.random): T[] {
+  if (items.length <= limit) return items;
+  const pool = [...items];
+  for (let i = 0; i < limit; i += 1) {
+    const pick = i + Math.floor(random() * (pool.length - i));
+    [pool[i], pool[pick]] = [pool[pick], pool[i]];
+  }
+  return pool.slice(0, limit);
+}
+
 /** The queue as it will play: the player's list put in play order, each with its place in that list. */
 export function queueInPlayOrder(queue: string[], order: number[] | undefined): { id: string; index: number }[] {
   const indexes = order && order.length === queue.length ? order : queue.map((_, i) => i);
