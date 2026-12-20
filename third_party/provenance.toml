@@ -65,7 +65,8 @@ license = "GNU Library General Public License, Version 2 or later (archive COPYI
 integration = "Validated standalone subprocess only; no DLL linkage"
 patches = []
 build = "Visual Studio Build Tools 18; Release|x64; PlatformToolset=v145"
-artifact = "third_party/build/lame-4.1/x64/Release/lame.exe; on Linux third_party/build/linux/lame/bin/lame (tools/linux/build-native.sh: gcc, unmodified, without the decoder)"
+artifact = "third_party/build/lame-4.1/x64/Release/lame.exe" # only the path: tools/resolve-lame.ps1 reads it
+artifact_linux = "third_party/build/linux/lame/bin/lame (tools/linux/build-native.sh: gcc, unmodified, without the decoder)"
 rebuild_note = "2026-12-17: built unmodified from the verified lame-4.1.tar.gz archive with tools/build-lame-4.1.ps1 (LAME 4.1 fixed the optional mpg123 pre-link condition upstream)."
 approved_for_build = true
 
