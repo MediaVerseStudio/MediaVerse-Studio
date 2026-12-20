@@ -3090,3 +3090,4 @@ Four gaps the owner approved after a comparison with another open source player.
 
 - **Fault:** the phone sends at most 1,000 songs to the player, so that a tap in a very long list starts at once. Shuffle used the same cut and took the first 1,000, so "Shuffle all" in a large library only ever played artists from the start of the alphabet. It now draws 1,000 songs at random from the whole list (`shuffleWindow`), without repeats. The limit itself stays.
 - Found while testing 0.9.5 on a phone. The car's "Shuffle all" was not affected: it uses all the songs of the artist, album or genre.
+- **Also:** a place chosen in a song while paused is now kept when the app closes. Before, only pausing, changing songs and the timer while playing saved it.

@@ -179,6 +179,9 @@ class PlaybackService : MediaLibraryService() {
                 if (events.containsAny(Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_TIMELINE_CHANGED)) grantUpcoming(player)
                 if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED)) {
                     Resume.save(this@PlaybackService, player)
+                } else if (events.contains(Player.EVENT_POSITION_DISCONTINUITY) && !player.isPlaying) {
+                    // Another place chosen while paused: nothing else would save it before the next Play (while music plays the timer below does).
+                    Resume.save(this@PlaybackService, player)
                 }
             }
         })
