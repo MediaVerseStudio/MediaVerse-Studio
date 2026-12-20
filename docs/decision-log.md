@@ -3085,3 +3085,8 @@ Four gaps the owner approved after a comparison with another open source player.
 - **Same pass, also corrected:** boxes in Review start at the left edge like the headings beside them; rows of buttons on a page start at the left (only dialogs keep them at the right); the lines of an album in Album IDs are under each other again; long values in the tag table end in "…"; lists fold in a narrow window.
 - **Bars that stay in place while the page scrolls** are solid: lines passing under them shone through a little.
 - **Check:** `npx electron scripts/check-layout.cjs` in `web/app` opens every page and tab at several window sizes and lists such faults. Run it after any change to `style.css`.
+
+## D240 (2026-12-20): Shuffle on the phone draws from the whole library
+
+- **Fault:** the phone sends at most 1,000 songs to the player, so that a tap in a very long list starts at once. Shuffle used the same cut and took the first 1,000, so "Shuffle all" in a large library only ever played artists from the start of the alphabet. It now draws 1,000 songs at random from the whole list (`shuffleWindow`), without repeats. The limit itself stays.
+- Found while testing 0.9.5 on a phone. The car's "Shuffle all" was not affected: it uses all the songs of the artist, album or genre.

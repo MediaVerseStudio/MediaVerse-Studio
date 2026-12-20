@@ -56,7 +56,7 @@ import { cleanManifest } from "./home-sync.ts";
 import { openProfile, shareFlagLists } from "../src/jellyfin-profiles.ts";
 import { createHomeSync, type PickLevel } from "./home-sync-ui.ts";
 import { currentLine, plainLines, shownLines, type ShownLine, type TrackLyrics } from "../src/lyrics-format.ts";
-import { count, LETTERS, letterStarts, playWindow, positionNow, queueInPlayOrder, rowForLetter, songsAndLength, visibleRange } from "./phone-logic.ts";
+import { count, LETTERS, letterStarts, playWindow, positionNow, queueInPlayOrder, rowForLetter, shuffleWindow, songsAndLength, visibleRange } from "./phone-logic.ts";
 
 type Tab = "artists" | "genres" | "albums" | "songs" | "favorites" | "playlists" | "queue" | "settings";
 type Page = { kind: "tab"; tab: Tab } | { kind: "album"; album: Album } | { kind: "artist"; artist: Artist } | { kind: "genre"; genre: Genre } | { kind: "playlist"; id: string } | { kind: "smart"; id: SmartId } | { kind: "search" } | { kind: "home"; computer?: boolean } | { kind: "pick"; level: PickLevel; artist?: { id: string; name: string }; computer?: boolean };
@@ -447,8 +447,13 @@ function play(list: { id: string }[], index = 0, shuffle = false): void {
   if (!list.length) return;
   snapshotActiveQueue(); // a saved queue that was playing keeps its place when something else starts
   activeQueueId = null;
+  if (shuffle) {
+    const songs = shuffleWindow(list);
+    bridge.send({ type: "play", ids: songs.map((t) => t.id), index: Math.floor(Math.random() * songs.length), shuffle });
+    return;
+  }
   const window = playWindow(list, Math.max(0, index));
-  bridge.send({ type: "play", ids: window.items.map((t) => t.id), index: shuffle ? Math.floor(Math.random() * window.items.length) : window.index, shuffle });
+  bridge.send({ type: "play", ids: window.items.map((t) => t.id), index: window.index, shuffle });
 }
 
 let toastTimer: number | undefined;

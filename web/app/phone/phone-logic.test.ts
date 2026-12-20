@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { letterStarts, playWindow, positionNow, queueInPlayOrder, rowForLetter, songsAndLength, visibleRange } from "./phone-logic.ts";
+import { letterStarts, playWindow, positionNow, queueInPlayOrder, rowForLetter, shuffleWindow, songsAndLength, visibleRange } from "./phone-logic.ts";
 
 test("letters jump to their first row, or the next letter that has one", () => {
   const starts = letterStarts(["10cc", "AFI", "Aqua", "The Beatles", "Descendents"]);
@@ -28,6 +28,21 @@ test("a long list plays from the chosen song, a short one keeps everything", () 
   assert.deepEqual(playWindow(many, 4500, 1000).items.slice(0, 2), [4500, 4501]);
   assert.equal(playWindow(many, 4500, 1000).items.length, 500);
   assert.deepEqual(playWindow([1, 2, 3], 2), { items: [1, 2, 3], index: 2 });
+});
+
+test("shuffle draws from the whole list, not from its beginning", () => {
+  const many = Array.from({ length: 13_000 }, (_, i) => i);
+  const before = [...many];
+  const drawn = shuffleWindow(many);
+  assert.equal(drawn.length, 1000);
+  assert.equal(new Set(drawn).size, 1000, "no song twice");
+  assert.deepEqual(many, before, "the library's own list is left alone");
+  for (let part = 0; part < 13; part += 1) {
+    const here = drawn.filter((i) => Math.floor(i / 1000) === part).length;
+    assert.ok(here > 25 && here < 150, `about 77 of every 1,000 songs, not ${here}`);
+  }
+  assert.deepEqual(shuffleWindow(many, 1, () => 0.999999), [12_999], "the last song can be drawn");
+  assert.deepEqual(shuffleWindow([1, 2, 3]), [1, 2, 3]);
 });
 
 test("the queue is shown in play order", () => {
