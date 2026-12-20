@@ -85,7 +85,7 @@ h1, h2, p { margin: 0; }
 }
 .primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .status { color: var(--ink-dim); min-height: 40px; }
-.fields:has(> :only-child) { grid-template-columns: 1fr; }
+.fields > :only-child { grid-column: 1 / -1; }
 #pair-keypad { grid-template-columns: repeat(11, 1fr); }
 .pair-value { letter-spacing: 0.2em; font-size: 64px; }
 .button-row { display: flex; flex-wrap: wrap; gap: 18px; }

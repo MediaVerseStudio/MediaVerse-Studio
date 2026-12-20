@@ -112,6 +112,10 @@ class TvActivity : ComponentActivity() {
             }
         }
 
+        /** The app that installed this one (Google Play's is "com.android.vending"), so the page knows where a new version comes from. */
+        @JavascriptInterface
+        fun installer(): String = BuildConfigInfo.installer(this@TvActivity)
+
         @JavascriptInterface
         fun exitApp() {
             runOnUiThread { finish() }

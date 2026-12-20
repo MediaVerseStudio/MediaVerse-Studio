@@ -4,8 +4,17 @@
 // networks only. Adding it needs Windows' own administrator prompt; nothing is changed without it.
 
 const { execFile } = require("node:child_process");
+const path = require("node:path");
+const { createLinuxFirewall } = require("./firewall-linux");
 
 const RULE_NAME = "MediaVerse Studio (TV sharing)";
+
+/** Linux has its own firewalls (firewall-linux.js); `setDataFolder` says where the rules added there are remembered. */
+let linux = null;
+function setDataFolder(folder) {
+  linux = process.platform === "linux" ? createLinuxFirewall({ remembered: path.join(folder, "firewall-rules.json") }) : null;
+}
+const JELLYFIN_PORTS = [{ port: 8096, protocol: "tcp" }, { port: 7359, protocol: "udp" }];
 
 /** Runs a Windows PowerShell script and returns its standard output. */
 function powershell(script, timeoutMs = 20_000) {
@@ -40,6 +49,7 @@ function isBlocked(categories, allowedProfiles) {
 const quoted = (text) => `'${String(text).replace(/'/g, "''")}'`;
 
 async function check(program, port) {
+  if (linux) return linux.check([{ port, protocol: "tcp" }]);
   if (process.platform !== "win32") return { blocked: false, categories: [] };
   const script = [
     "$ErrorActionPreference = 'SilentlyContinue'",
@@ -55,6 +65,7 @@ async function check(program, port) {
 
 /** Adds the rule through Windows' administrator prompt; resolves when the prompt is done (true if the rule exists). */
 async function allow(program, port) {
+  if (linux) return linux.allow([{ port, protocol: "tcp" }]);
   if (process.platform !== "win32") return false;
   const rule = `New-NetFirewallRule -DisplayName ${quoted(RULE_NAME)} -Direction Inbound -Action Allow -Profile Private -Protocol TCP -LocalPort ${Number(port)} -Program ${quoted(program)}`;
   const elevated = `Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-Command',${quoted(rule)}`;
@@ -71,6 +82,7 @@ const JELLYFIN_RULE = "Jellyfin (added by MediaVerse Studio)";
 
 /** Whether the firewall turns TVs away from a Jellyfin server on this computer (rules for jellyfin.exe or TCP 8096). */
 async function checkJellyfin() {
+  if (linux) return linux.check(JELLYFIN_PORTS);
   if (process.platform !== "win32") return { blocked: false, categories: [] };
   const script = [
     "$ErrorActionPreference = 'SilentlyContinue'",
@@ -88,6 +100,7 @@ async function checkJellyfin() {
 
 /** Adds two narrow rules (TCP 8096, UDP 7359; private networks only) through Windows' administrator prompt. */
 async function allowJellyfin() {
+  if (linux) return linux.allow(JELLYFIN_PORTS);
   if (process.platform !== "win32") return false;
   const rules = [
     `New-NetFirewallRule -DisplayName ${quoted(`${JELLYFIN_RULE} - web`)} -Direction Inbound -Action Allow -Profile Private -Protocol TCP -LocalPort 8096`,
@@ -102,4 +115,4 @@ async function allowJellyfin() {
   return !(await checkJellyfin()).blocked;
 }
 
-module.exports = { check, allow, isBlocked, RULE_NAME, checkJellyfin, allowJellyfin, JELLYFIN_RULE };
+module.exports = { setDataFolder, check, allow, isBlocked, RULE_NAME, checkJellyfin, allowJellyfin, JELLYFIN_RULE };

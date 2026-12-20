@@ -256,6 +256,11 @@ img.no-art { visibility: hidden; }
 .sheet-title { padding: 6px 20px 10px; color: var(--ink-dim); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet-button { display: block; width: 100%; padding: 16px 20px; font-size: 17px; }
 .sheet-button:active { background: rgba(255, 255, 255, 0.06); }
+/* "A new version is out": a card above the mini player that waits for an answer. */
+.update-card { position: fixed; z-index: 6; left: 12px; right: 12px; bottom: calc(var(--inset-bottom) + 12px); padding: 14px 16px; background: #0e1017; border: 1px solid rgba(255, 255, 255, 0.16); border-left: 3px solid var(--accent); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); }
+.update-card[hidden], body.is-playing-open .update-card { display: none; }
+body.has-mini .update-card { bottom: calc(var(--inset-bottom) + var(--mini) + 12px); }
+.update-card p { margin: 0 0 12px; }
 .toast { position: fixed; z-index: 8; left: 50%; transform: translateX(-50%); bottom: calc(var(--inset-bottom) + var(--mini) + 18px); background: var(--accent); color: var(--accent-ink); font-weight: 600; padding: 10px 18px; }
 
 /* ---------- Settings and pairing ---------- */
@@ -348,6 +353,8 @@ img.no-art { visibility: hidden; }
 .pick-row .check.is-on { background: var(--accent); border-color: var(--accent); }
 .pick-list { margin-top: 4px; }
 button.secondary { background: rgba(255, 255, 255, 0.1); padding: 14px 22px; min-height: 48px; margin-left: 8px; }
+.settings .update-check { margin-left: 0; }
+a.primary { display: inline-block; text-decoration: none; }
 .empty button.secondary { margin-left: 0; }
 
 /* Who's listening? (D213): over everything else. */

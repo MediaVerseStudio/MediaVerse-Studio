@@ -1,8 +1,9 @@
 //! Decoding an audio file to a 16-bit PCM WAV with Windows' own decoders (Media Foundation), for converting library
 //! files to MP3 (owner, 2026-11-04). Windows ships and licenses the decoders (AAC/M4A, WMA, FLAC, WAV, MP3, and
 //! more when its media extensions are installed), so the program bundles no codec of its own. This module is the
-//! only place that talks to Media Foundation; elsewhere `decode_to_wav` is just a function that may fail.
+//! only place that talks to Media Foundation. On other systems `symphonia_decode.rs` does the same job.
 
+#[cfg(windows)]
 use std::path::Path;
 
 /// Writes the first audio stream of `source` to `wav` as 16-bit PCM at its own sample rate and channel count.
@@ -140,6 +141,4 @@ pub fn decode_to_wav(source: &Path, wav: &Path) -> Result<u64, String> {
 }
 
 #[cfg(not(windows))]
-pub fn decode_to_wav(_source: &Path, _wav: &Path) -> Result<u64, String> {
-    Err("converting to MP3 is only available on Windows".to_owned())
-}
+pub use crate::symphonia_decode::decode_to_wav;

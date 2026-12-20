@@ -1,11 +1,13 @@
 /*
  * A first check that a built copy works on Linux: starts it with a throwaway data folder and a folder of two made-up
  * test tones, then, through the page itself, reads the version, imports the folder, plays a song, switches sharing on
- * and off, and saves pictures of the window.
+ * and off, and saves pictures of the window. Then it rips a made-up disc image to MP3 (the CD helper offers the file named in
+ * MEDIAVERSE_TEST_CD_IMAGE as a drive) and converts the test tones to MP3.
  *
  *   xvfb-run -a node tools/linux/smoke.cjs /usr/bin/mediaverse-studio <output-folder>
  *
- * Exits with 1 when the program does not start, the library does not import or sharing fails. Whether sound advanced is
+ * Exits with 1 when the program does not start, the library does not import, or sharing, ripping or
+ * converting fails. Whether sound advanced is
  * reported only: a build machine has no sound card.
  */
 const { spawn } = require("node:child_process");
@@ -40,6 +42,42 @@ function tone(file, hertz, seconds = 8, rate = 44100) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, data);
 }
+
+/** A two-track audio disc as a .bin and .cue pair: the sound of two tones, 12 seconds each. */
+function discImage(folder) {
+  const tracks = [392, 494].map((hertz) => {
+    const frames = 12 * 44100;
+    const data = Buffer.alloc(frames * 4);
+    for (let i = 0; i < frames; i += 1) {
+      const value = Math.round(Math.sin((2 * Math.PI * hertz * i) / 44100) * 6000);
+      data.writeInt16LE(value, i * 4);
+      data.writeInt16LE(-value, i * 4 + 2);
+    }
+    return data;
+  });
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, "disc.bin"), Buffer.concat(tracks));
+  const cue = path.join(folder, "disc.cue");
+  fs.writeFileSync(cue, 'FILE "disc.bin" BINARY\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    INDEX 01 00:12:00\n');
+  return cue;
+}
+
+/** Every file under a folder, as paths relative to it. */
+const filesIn = (folder) => fs.readdirSync(folder, { recursive: true }).map(String).sort();
+
+/** Runs a command that works as a background job, inside the page, and answers with what it finished with. */
+const job = (command, args) => `(async () => {
+  const finished = new Map();
+  let tell = () => {};
+  const stop = window.mediaVerse.listen("job-finished", ({ payload }) => { finished.set(payload.job_id, payload); tell(); });
+  try {
+    const started = await window.mediaVerse.invoke(${JSON.stringify(command)}, ${JSON.stringify(args)});
+    if (!started.ok) return started;
+    const until = Date.now() + 50000;
+    while (!finished.has(started.result.job_id) && Date.now() < until) await new Promise((resolve) => { tell = resolve; setTimeout(resolve, 500); });
+    return finished.get(started.result.job_id) ?? { ok: false, error: "did not finish in time" };
+  } finally { if (typeof stop === "function") stop(); }
+})()`;
 
 /** The DevTools connection to the program's own page. */
 async function connect() {
@@ -90,9 +128,15 @@ async function main() {
   fs.mkdirSync(out, { recursive: true });
   tone(path.join(music, "Test Band", "Test Album", "01 - First Tone.wav"), 440);
   tone(path.join(music, "Test Band", "Test Album", "02 - Second Tone.wav"), 523);
+  const disc = discImage(path.join(base, "disc"));
+  // A drive has to be checked before it may rip. The disc image has no read offset to find, so its check is written down here.
+  const identity = { vendor: "libcdio", model: "CDRWIN", revision: "2.4.", connection: "unknown" };
+  const profile = { identity, read_offset: { value: 0, provenance: "manual" }, offset_evidence: null, cache: null, max_transfer_sectors: null, repeat_reads_agree: null, app_version: "smoke", notes: "" };
+  fs.mkdirSync(path.join(base, "data", "drive-profiles"), { recursive: true });
+  fs.writeFileSync(path.join(base, "data", "drive-profiles", "libcdio_cdrwin_unknown.json"), JSON.stringify(profile));
   const log = fs.openSync(path.join(out, "program.log"), "w");
   const child = spawn(program, [`--remote-debugging-port=${port}`], {
-    env: { ...process.env, MEDIAVERSE_USER_DATA: path.join(base, "data") },
+    env: { ...process.env, MEDIAVERSE_USER_DATA: path.join(base, "data"), MEDIAVERSE_TEST_CD_IMAGE: disc },
     stdio: ["ignore", log, log],
     detached: true,
   });
@@ -124,7 +168,15 @@ async function main() {
     check("song file read by the player", Math.round(played.duration ?? 0) === 8, JSON.stringify(played));
     console.log(`note playback position after 3 s: ${played.seconds ?? "none"}`);
     const drives = await page.run(`window.mediaVerse.invoke("list_drives", {}).then((r) => JSON.stringify(r))`);
-    console.log("note CD drives:", drives.slice(0, 300));
+    check("CD helper lists the disc image", drives.includes("disc.cue"), drives.slice(0, 300));
+    const outputs = await page.run(`window.mediaVerse.invoke("native_audio_devices", {}).then((r) => JSON.stringify(r))`);
+    check("exclusive sound output available", /"available":true/.test(outputs), outputs.slice(0, 300));
+    const ripped = await page.run(job("rip_disc", { device: disc, secure: true, archive: false, mp3: true, metadata: { album: "Disc Album", album_artist: "Disc Band", artist: "Disc Band", tracks: [{ number: 1, title: "One" }, { number: 2, title: "Two" }] } }));
+    const copies = filesIn(music).filter((file) => file.includes("Disc Album") && file.endsWith(".mp3"));
+    check("disc ripped to MP3", ripped.ok && copies.length === 2, JSON.stringify(ripped.error ?? copies));
+    const converted = await page.run(job("convert_to_mp3", {}));
+    const tones = filesIn(music).filter((file) => file.includes("Test Album"));
+    check("songs converted to MP3", converted.ok && tones.filter((file) => file.endsWith(".mp3")).length === 2 && !tones.some((file) => file.endsWith(".wav")), JSON.stringify(converted.error ?? tones));
     const shared = await page.run("window.mediaVerse.share.setEnabled(true).then(() => window.mediaVerse.share.status()).then((s) => JSON.stringify(s))");
     check("sharing switched on", /"running":true/.test(shared), shared.replace(/"addresses":\[[^\]]*\],?/, "").slice(0, 300));
     await page.run("window.mediaVerse.share.setEnabled(false).then(() => true)");

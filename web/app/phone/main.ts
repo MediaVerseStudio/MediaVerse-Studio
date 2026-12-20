@@ -6,6 +6,7 @@ import { buildAlbums, buildArtists, buildGenres, buildGuestArtists, clock, searc
 import { css, DEFAULT_PALETTE, mixPalette, paletteFromPixels, type Palette } from "../tv/visuals.ts";
 import { ACCENT_CHOICES, applyAccent, loadAccent, paletteFromHex, saveAccent } from "../tv/accent-choices.ts";
 import { coverAccent, createAccent } from "../src/accent.ts";
+import { channelOf, PAGES as UPDATE_PAGES, watchUpdates, type Channel, type UpdateWatch } from "../src/app-updates.ts";
 
 /** Whether the subtle GPU-composited ambient glow is enabled on Now Playing (kept on this phone; default on). */
 const GLOW_STORE = "mediaverse.phone.glow";
@@ -98,6 +99,9 @@ let albumOf = new Map<string, Album>();
 let libraryLoaded = false;
 let localNetworkGranted = true;
 let appVersion = "";
+/** Looks for new versions (D238), once the app has said which version it is and who installed it. */
+let updates: UpdateWatch | null = null;
+let updateChannel: Channel = "apk";
 let favorites = new Set<string>();
 let share: ShareStatus | null = null;
 
@@ -267,6 +271,10 @@ function onMessage(message: FromApp): void {
   switch (message.type) {
     case "hello":
       appVersion = message.version;
+      if (!updates && appVersion !== "browser") {
+        updateChannel = channelOf(message.installer);
+        updates = watchUpdates(appVersion, updateChannel, showUpdate);
+      }
       if (message.localNetwork !== undefined) localNetworkGranted = message.localNetwork;
       if (message.insets) setInsets(message.insets);
       if (message.permission) bridge.send({ type: "library" });
@@ -1236,6 +1244,61 @@ function queuePage(): void {
   if (playingAt > 3) requestAnimationFrame(() => (view.scrollTop = virtual ? virtual.top + (playingAt - 2) * 64 : 0));
 }
 
+// ---------- New versions (D238) ----------
+
+/** "Get it": Google Play, or the website's download page. Links open outside the app. */
+function getUpdateLink(): HTMLAnchorElement {
+  const link = el("a", "primary", updateChannel === "google-play" ? "Open Google Play" : "Get it") as HTMLAnchorElement;
+  link.href = UPDATE_PAGES[updateChannel];
+  link.target = "_blank";
+  link.rel = "noopener";
+  return link;
+}
+
+function showUpdate(): void {
+  const card = $("#update-card");
+  const version = updates?.newer();
+  card.hidden = !version;
+  if (!version) return;
+  const skip = el("button", "secondary", "Skip this version");
+  skip.type = "button";
+  skip.addEventListener("click", () => updates?.skip());
+  card.replaceChildren(el("p", undefined, `MediaVerse Studio ${version} is out. You have ${appVersion}.`), getUpdateLink(), skip);
+}
+
+function updateSettings(): HTMLElement[] {
+  const watch = updates;
+  if (!watch) return [];
+  const row = el("button", "switch-row");
+  row.type = "button";
+  row.setAttribute("role", "switch");
+  const text = el("span", "row-text");
+  text.append(el("span", "row-title", "Tell me when a new version is out"), el("span", "row-sub", "Looks once a week at the app's public release list on GitHub. Nothing about you or your music is sent, and nothing is installed by itself."));
+  const knob = el("span", "switch");
+  const paint = (): void => {
+    knob.classList.toggle("is-on", watch.on());
+    row.setAttribute("aria-checked", String(watch.on()));
+  };
+  row.append(text, knob);
+  row.addEventListener("click", () => {
+    watch.setOn(!watch.on());
+    paint();
+  });
+  paint();
+  const check = el("button", "secondary update-check", "Check now");
+  check.type = "button";
+  const result = el("p", "hint");
+  result.setAttribute("role", "status");
+  check.addEventListener("click", async () => {
+    check.disabled = true;
+    result.textContent = "Looking…";
+    const answer = await watch.check();
+    check.disabled = false;
+    result.textContent = answer.state === "newer" ? `Version ${answer.version} is out. You have ${appVersion}.` : answer.state === "current" ? `You have the newest version (${appVersion}).` : "The release list could not be read. Check the internet connection and try again later.";
+  });
+  return [row, check, result];
+}
+
 // ---------- Settings: sharing with the TV app ----------
 
 function settingsPage(): void {
@@ -1398,6 +1461,7 @@ function settingsPage(): void {
   }
   box.append(el("h2", undefined, "About"));
   box.append(el("p", "hint", `MediaVerse Studio for Android${appVersion && appVersion !== "browser" ? ` ${appVersion}` : ""}. Free and open source (GPL-3.0-or-later).`));
+  box.append(...updateSettings());
   const aboutLinks = el("p", "about-links");
   const privacy = el("a", "link", "Privacy policy") as HTMLAnchorElement;
   privacy.href = "https://mediaverse.studio/privacy.html";

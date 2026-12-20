@@ -11,7 +11,7 @@ Steps to do whenever the program's version number changes (`version` under `[wor
 2. Check that the other services' terms still match what `docs/architecture/0006-disc-metadata-lookup.md`
    records: MusicBrainz rate limit and User-Agent rules, AcoustID rate limit (3 requests per second)
    and non-commercial terms, LRCLIB pace, and gnudb notes (D200/D202).
-3. Run every test suite: `cargo fmt --all --check`, `cargo test --workspace`, in `web/app`
+3. Check that the local Rust version matches GitHub's (`docs/ci.md`, "Rust version"), then run every test suite: `cargo fmt --all --check`, `cargo test --workspace`, in `web/app`
    `npm test`, `npm run build`, `npm run tv:build`, `npm run phone:build`, and `npm run test:electron`,
    and in `apps/android` `.\gradlew.bat testDebugUnitTest` (plus Android Auto checks when Android changes).
 4. **Keys.** The project's AcoustID application key is **not a secret** (D221): it identifies the program and is meant to
@@ -34,3 +34,7 @@ Steps to do whenever the program's version number changes (`version` under `[wor
 8. **Windows installer & Android release bundle:** Run `tools\make-installer.ps1` and test `dist-installer\MediaVerse-Studio-Setup.exe` on a clean virtual machine (see `docs/installer.md`) before sharing a Windows build; the shipped bundle must carry the source and notices required by third-party licences. For Android / Play Store releases, build a signed `.aab` (`bundleRelease`) with R8 enabled (`docs/google-play-beta-testing-guide.md`) and verify Play policy compliance (`docs/android-app.md`).
 9. **CI on the commit being released:** CI runs for pushes and pull requests targeting `main` and `develop` (`.github/workflows/ci.yml`); wait for green CI before merging or sharing a release build.
 10. **Pre-share hygiene check:** Run `pwsh tools/check-before-public.ps1` last to verify no private paths, addresses, or keys slipped into tracked files; it must end with `"nothing found"`.
+11. **Update notice (D237).** Installed copies announce a release by its version number, so a new Linux beta needs a new number too. The notice links to the website's download pages: publish
+   them together with the release. The website's `privacy.html` describes the weekly look at GitHub's release list (done 2026-12-19).
+12. **Tell store copies (D238).** When Google Play or the Samsung store has made the version available to people, attach an empty-looking text file to the GitHub release of that version:
+   `live-on-google-play.txt` or `live-on-samsung-tv.txt` (any content, at least one character; GitHub refuses empty files). Copies from that store then say that the version is out. Without the file they say nothing.

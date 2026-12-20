@@ -1,4 +1,4 @@
-//! The library-wide loudness scan (issue #6): measures every library song that has no current result, on a few low-priority threads, saving each result as
+//! The library-wide loudness scan (issue #6), which also notes what each song sounds like for the Auto-DJ (`sound_profile`, D237): measures every library song that has no current result, on a few low-priority threads, saving each result as
 //! soon as it is made. Stopping keeps what is finished; starting again continues with what is left. Nothing is written to the music files.
 
 use crate::library_scan::{ScanProgress, scannable, worker_count};
@@ -69,13 +69,16 @@ pub fn run(
                     };
                     let measured = crate::library_defects::decode_file(Path::new(path))
                         .ok()
-                        .and_then(|samples| analyze(&samples));
+                        .and_then(|samples| {
+                            Some((analyze(&samples)?, crate::sound_profile::measure(&samples)))
+                        });
                     match measured {
-                        Some(loudness) => {
+                        Some((loudness, profile)) => {
                             let _ = store.record(
                                 &connection,
                                 path,
                                 &loudness,
+                                profile.as_deref(),
                                 year_of(Path::new(path)),
                             );
                         }
@@ -123,7 +126,7 @@ mod tests {
         };
         // the first song has a current result; the second has none
         store
-            .record(&connection, &a.to_string_lossy(), &loud, None)
+            .record(&connection, &a.to_string_lossy(), &loud, None, None)
             .unwrap();
         let root = base.join("lib");
         let (files, todo) = library_and_todo(&root, &store, false).unwrap();

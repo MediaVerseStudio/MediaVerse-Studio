@@ -1,4 +1,4 @@
-//! Exclusive-mode (WASAPI) playback for the PC program, switched on in Settings > Sound (D186). One playback thread owns
+//! Exclusive-mode playback (WASAPI on Windows, ALSA on Linux) for the PC program, switched on in Settings > Sound (D186). One playback thread owns
 //! the sound card: the page asks it to open a song, queue the next one, pause, seek or set the volume, and reads its
 //! status a few times a second. Nothing is mixed, resampled, levelled or equalized on the way: with the volume at full the
 //! bits in the file are the bits the card receives (see `native_pcm.rs`). Whatever cannot be played this way (a card that
@@ -8,10 +8,13 @@
 use serde_json::Value;
 use std::path::PathBuf;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 mod engine {
+    #[cfg(target_os = "linux")]
+    use crate::native_alsa::{self as card, Stream};
     use crate::native_pcm::{self, Format, Renderer, Track, candidate_formats};
-    use crate::native_wasapi::{self, Stream};
+    #[cfg(windows)]
+    use crate::native_wasapi::{self as card, Stream};
     use serde_json::{Value, json};
     use std::path::PathBuf;
     use std::sync::{Arc, Mutex, OnceLock, mpsc};
@@ -215,8 +218,8 @@ mod engine {
         }
 
         fn run(mut self) {
-            native_wasapi::init_thread();
-            native_wasapi::boost_thread();
+            card::init_thread();
+            card::boost_thread();
             loop {
                 let busy = matches!(
                     self.state,
@@ -276,10 +279,7 @@ mod engine {
         /// Where the sound reaching the ears has got to: what has been written, less the buffer still waiting in the card.
         fn position_frames(&self) -> u64 {
             let written = self.renderer.as_ref().map_or(0, Renderer::cursor);
-            let queued = self
-                .stream
-                .as_ref()
-                .map_or(0, |s| u64::from(s.buffer_frames));
+            let queued = self.stream.as_ref().map_or(0, Stream::queued_frames);
             written.saturating_sub(queued)
         }
 
@@ -593,6 +593,9 @@ mod engine {
 
         /// The last song has played out. A following song that could not share the open card starts now on a fresh one.
         fn finish_song(&mut self) {
+            if let Some(stream) = self.stream.as_ref() {
+                stream.let_finish();
+            }
             let next = self
                 .renderer
                 .as_mut()
@@ -629,10 +632,10 @@ mod engine {
         }
     }
 
-    pub use native_wasapi::list_devices;
+    pub use card::list_devices;
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn devices() -> Result<Value, String> {
     let list = engine::list_devices()?;
     Ok(serde_json::json!({
@@ -641,7 +644,7 @@ pub fn devices() -> Result<Value, String> {
     }))
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn open(
     path: PathBuf,
     token: u64,
@@ -659,12 +662,12 @@ pub fn open(
     })
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn queue_next(path: Option<PathBuf>, token: u64) -> Result<Value, String> {
     engine::ask(|reply| engine::Cmd::Next { path, token, reply })
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn control(
     action: &str,
     ms: Option<u64>,
@@ -679,7 +682,7 @@ pub fn control(
             volume: volume.unwrap_or(1.0),
             muted: muted.unwrap_or(false),
         },
-        // waits until the card is let go: whatever plays next through Windows finds it free
+        // waits until the card is let go: whatever plays next the ordinary way finds it free
         "stop" => return engine::ask(engine::Cmd::Stop),
         _ => return Err("Unknown sound output action.".to_owned()),
     };
@@ -687,20 +690,20 @@ pub fn control(
     Ok(Value::Null)
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn status() -> Value {
     engine::status()
 }
 
-#[cfg(not(windows))]
-const ONLY_WINDOWS: &str = "Exclusive sound output is only available in the Windows program.";
+#[cfg(not(any(windows, target_os = "linux")))]
+const ONLY_WINDOWS: &str = "Exclusive sound output is not available on this system.";
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn devices() -> Result<Value, String> {
     Ok(serde_json::json!({ "available": false, "devices": [] }))
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn open(
     _path: PathBuf,
     _token: u64,
@@ -711,12 +714,12 @@ pub fn open(
     Err(ONLY_WINDOWS.to_owned())
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn queue_next(_path: Option<PathBuf>, _token: u64) -> Result<Value, String> {
     Err(ONLY_WINDOWS.to_owned())
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn control(
     _action: &str,
     _ms: Option<u64>,
@@ -726,12 +729,12 @@ pub fn control(
     Err(ONLY_WINDOWS.to_owned())
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn status() -> Value {
     serde_json::json!({ "state": "idle" })
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, target_os = "linux")))]
 mod device_tests {
     use super::*;
     use std::time::Duration;
@@ -778,6 +781,43 @@ mod device_tests {
         file.extend_from_slice(&(data.len() as u32).to_le_bytes());
         file.extend_from_slice(&data);
         std::fs::write(path, file).unwrap();
+    }
+
+    /// Plays through ALSA's own "file" output, which keeps every byte a card would have been given: after the short fade-in,
+    /// the same sound bit for bit, with the second song joined on without a gap.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn what_the_card_is_given_is_the_file_itself() {
+        let dir = std::env::temp_dir().join(format!("mv-alsa-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b, heard) = (dir.join("a.wav"), dir.join("b.wav"), dir.join("heard.raw"));
+        write_hires(&a, 2);
+        write_hires(&b, 1);
+        let device = Some(format!("file:FILE={},FORMAT=raw", heard.display()));
+        control("volume", None, Some(1.0), Some(false)).unwrap();
+        open(a.clone(), 1, 0, false, device).expect("load the song");
+        assert_eq!(queue_next(Some(b.clone()), 2).unwrap()["queued"], true);
+        // This output takes sound as fast as it is written, unlike a card, so playing could overtake the decoding of the songs
+        // (and be given silence, as it should be). Both are decoded within a moment of being opened.
+        wait(2000);
+        control("play", None, None, None).unwrap();
+        let ended = wait_for("the end", |s| {
+            s["state"] == "ended" || s["state"] == "error"
+        });
+        assert_eq!(ended["state"], "ended", "{ended}");
+        assert_eq!(ended["token"], 2);
+        assert_eq!(ended["bit_perfect"], true);
+        control("stop", None, None, None).unwrap();
+        let mut given = std::fs::read(&a).unwrap().split_off(44);
+        given.extend(std::fs::read(&b).unwrap().split_off(44));
+        let got = std::fs::read(&heard).unwrap();
+        assert!(got.len() >= given.len(), "{} of {}", got.len(), given.len());
+        // the first moments fade in, so that the start does not click; from there on nothing may differ
+        let fade = 96_000 / 50 * 6;
+        let differs = (fade..given.len()).find(|&i| got[i] != given[i]);
+        assert_eq!(differs, None, "the sound was changed from this byte on");
+        assert!(got[given.len()..].iter().all(|b| *b == 0));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Opens the real sound card exclusively but plays at volume 0 (nothing is heard). Run on purpose:

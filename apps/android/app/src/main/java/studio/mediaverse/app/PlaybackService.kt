@@ -12,6 +12,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -92,6 +93,7 @@ class PlaybackService : MediaLibraryService() {
     private var sessionActivityIntent: PendingIntent? = null
     private val worker = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
     private val saver = android.os.Handler(android.os.Looper.getMainLooper())
+    private val messages = android.os.Handler(android.os.Looper.getMainLooper())
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -141,7 +143,18 @@ class PlaybackService : MediaLibraryService() {
         })
         // Register our listener BEFORE MediaLibrarySession.Builder so URI read permissions for ArtProvider are
         // always granted BEFORE Media3 broadcasts the new track's artworkUri to Android Auto and SystemUI.
+        // Several skips in a row: only the last message is shown, once it has been quiet for a moment. Android drops messages that come too fast, and the one
+        // saying that the music stopped would be the one lost.
+        val badSongs = BadSongs { text ->
+            messages.removeCallbacksAndMessages(null)
+            messages.postDelayed({ android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() }, 800)
+        }
         player.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                android.util.Log.w("MediaVerse", "could not play ${player.currentMediaItem?.mediaId}: ${error.errorCodeName}", error)
+                badSongs.failed(player, error)
+            }
+
             // A song counts as played when it got far enough before the next one began (Most played, Not played yet).
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 val old = oldPosition.mediaItem ?: return
@@ -155,6 +168,7 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                badSongs.songChanged(reason)
                 SleepTimer.songChanged()
                 applyReplayGain(mediaItem)
                 grantUpcoming(player)
@@ -322,6 +336,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         SpectrumTap.active = false
         saver.removeCallbacksAndMessages(null)
+        messages.removeCallbacksAndMessages(null)
         refresh = null
         SleepTimer.cancel()
         SleepTimer.player = null

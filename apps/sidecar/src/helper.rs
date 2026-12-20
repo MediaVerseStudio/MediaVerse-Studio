@@ -51,7 +51,11 @@ pub fn resolve_path() -> Result<PathBuf, HelperError> {
                     .join("mediaverse_cd_helper.exe"),
             );
         }
-        candidates.push(dir.join("mediaverse_cd_helper.exe"));
+        candidates.push(dir.join(if cfg!(windows) {
+            "mediaverse_cd_helper.exe"
+        } else {
+            "mediaverse_cd_helper"
+        }));
     }
     candidates
         .into_iter()
@@ -62,7 +66,7 @@ pub fn resolve_path() -> Result<PathBuf, HelperError> {
 #[cfg(windows)]
 const NOT_FOUND: &str = "The CD helper was not found. Build it with tools\\build-cd-helper.ps1 or set MEDIAVERSE_CD_HELPER_PATH.";
 #[cfg(not(windows))]
-const NOT_FOUND: &str = "Reading CDs is not available on this system yet.";
+const NOT_FOUND: &str = "The CD helper was not found. Build it with tools/linux/build-native.sh and cargo, or set MEDIAVERSE_CD_HELPER_PATH.";
 
 pub struct Helper {
     child: Arc<Mutex<Child>>,

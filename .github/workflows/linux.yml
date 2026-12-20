@@ -1,27 +1,49 @@
 # Builds the Linux TEST copy (tools/linux/package.sh), installs it on a clean Ubuntu machine and checks that it starts, and
 # runs the tests on Linux. The files are kept as downloads on the run's page. See docs/linux-plan.md.
 #
-# Runs on the Linux work branch and on demand; it is not yet a required check for main or develop.
+# Runs on develop when Linux code or the version number changed (tools/linux/needs-build.sh decides), and on demand. It is not a
+# required check for main or develop.
 name: Linux test build
 
 on:
   push:
-    branches: ["feat/linux-build"]
+    branches: ["develop"]
   workflow_dispatch:
 
-concurrency:
-  group: linux-${{ github.ref }}
-  cancel-in-progress: true
+# No concurrency group: a later push without Linux changes must not cancel a Linux build that is waiting or running.
 
 permissions:
   contents: read
 
 jobs:
+  decide:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Did Linux code or the version change?
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then answer="yes: started by hand"; else answer="$(bash tools/linux/needs-build.sh "$BEFORE" "$GITHUB_SHA")"; fi
+          echo "$answer" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "run=${answer%%:*}" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: decide
+    if: needs.decide.outputs.run == 'yes'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: "0"
     steps:
       # Official GitHub actions, pinned to exact commits.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -33,7 +55,12 @@ jobs:
           cache-dependency-path: web/app/package-lock.json
 
       - name: Rust toolchain
-        run: rustup update stable --no-self-update && cargo --version
+        id: rust
+        run: |
+          rustup update stable --no-self-update
+          rustc --version
+          cargo --version
+          echo "version=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -42,8 +69,11 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             target
-          key: cargo-linux-release-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-linux-release-
+          key: cargo-linux-release-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-linux-release-${{ steps.rust.outputs.version }}-
+
+      - name: System packages for building
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev autoconf automake libtool
 
       - name: Build the .deb and .tar.gz
         run: bash tools/linux/package.sh
@@ -57,7 +87,6 @@ jobs:
 
       - name: Install it
         run: |
-          sudo apt-get update
           sudo apt-get install -y xvfb ./dist-app/linux/*.deb
 
       - name: Start it and check
@@ -71,11 +100,15 @@ jobs:
           if-no-files-found: ignore
 
   test:
+    needs: decide
+    if: needs.decide.outputs.run == 'yes'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -86,7 +119,12 @@ jobs:
           cache-dependency-path: web/app/package-lock.json
 
       - name: Rust toolchain
-        run: rustup update stable --no-self-update && cargo --version
+        id: rust
+        run: |
+          rustup update stable --no-self-update
+          rustc --version
+          cargo --version
+          echo "version=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -95,8 +133,14 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             target
-          key: cargo-linux-test-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-linux-test-
+          key: cargo-linux-test-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-linux-test-${{ steps.rust.outputs.version }}-
+
+      - name: LAME, libcdio and the ALSA headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev autoconf automake libtool
+          bash tools/linux/build-native.sh
 
       # --no-fail-fast: one run shows every test that does not pass on Linux yet.
       - name: Rust tests

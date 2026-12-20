@@ -5,6 +5,7 @@
 // storage is unavailable the player simply starts empty.
 
 import { createAudioCache } from "./audio-cache";
+import { BadSongs } from "./bad-songs";
 import { clockText } from "./clock-format";
 import { setIconButton } from "./icons";
 import { coverUrl } from "./cover-art";
@@ -58,6 +59,8 @@ export type Player = {
   onTime: (listener: (ms: number) => void) => void;
   /** Called once per track when it has been listened to long enough to count as played. */
   onPlayed: (listener: (track: PlayableTrack) => void) => void;
+  /** Called with a sentence to show when a song could not be played and was skipped, or the music stopped because of it. */
+  onTrouble: (listener: (text: string) => void) => void;
   /** Jump to a place in the current track, in seconds. */
   seek: (seconds: number) => void;
   /** The track now loaded and how far into it the listener is. */
@@ -137,6 +140,9 @@ export function initPlayer(root: HTMLElement): Player {
   const listeners: (() => void)[] = [];
   const playedListeners: ((track: PlayableTrack) => void)[] = [];
   const timeListeners: ((ms: number) => void)[] = [];
+  const troubleListeners: ((text: string) => void)[] = [];
+  /** Songs that could not be played, one after the other (see bad-songs.ts). */
+  const badSongs = new BadSongs<PlayableTrack>();
   let reported: PlayableTrack | null = null;
   let restoreSeconds = 0;
   let stopAt: number | null = null; // end of a short sample, in seconds into the track
@@ -166,9 +172,10 @@ export function initPlayer(root: HTMLElement): Player {
     repeatButton.classList.toggle("is-on", queue.repeat !== "off");
   }
 
-  function show(track: PlayableTrack | null, autoplay = true): void {
+  function show(track: PlayableTrack | null, autoplay = true, skipping = false): void {
     root.hidden = false;
     if (!track) return;
+    if (!skipping) badSongs.reset(); // the last song played to its end, or the person chose this one
     handedOver = false;
     if (!inHandOver) stopSpare(); // a song chosen by the person ends any overlap in progress
     reported = null;
@@ -199,6 +206,12 @@ export function initPlayer(root: HTMLElement): Player {
 
   /** Which song the audio element is being given: a newer one makes an older, slower read give up. */
   let attachment = 0;
+  /** The attachment already found unplayable (the element can say so twice: an "error" event and a refused play()). */
+  let failedAttachment = 0;
+  /** Whether the current song is meant to be playing (tracks intent while async loudness setup runs before play()). */
+  let wantPlay = false;
+  /** Where in the song the element was asked to start, in seconds. */
+  let startedFrom = 0;
   /** True while two songs overlap in a crossfade. */
   let fading = false;
   let fadeTimer = 0;
@@ -272,6 +285,7 @@ export function initPlayer(root: HTMLElement): Player {
     const asked = performance.now();
     audio.addEventListener("playing", () => latencies.push((performance.now() - asked) / 1000), { once: true });
     inHandOver = true;
+    restoreSeconds = 0;
     show(promised);
     inHandOver = false;
     window.clearTimeout(fadeTimer);
@@ -288,7 +302,7 @@ export function initPlayer(root: HTMLElement): Player {
     if (usingNative || audio.paused || !audio.getAttribute("src")) return; // exclusive output joins songs inside the program, on the very sample
     const next = queue.repeat === "one" ? undefined : queue.upcoming(1)[0];
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
-    const ready = !!next && !!cache.ready(next.source_uri);
+    const ready = !!next && !!cache.ready(next.source_uri) && !(spare.error && spare.getAttribute("src") === cache.ready(next.source_uri)); // a song the spare element cannot play is met, and skipped, when this one has ended
     if (ready && !handedOver) prepareSpare();
     if (
       next &&
@@ -304,6 +318,7 @@ export function initPlayer(root: HTMLElement): Player {
    */
   function attach(track: PlayableTrack, autoplay: boolean): void {
     const mine = ++attachment;
+    wantPlay = autoplay;
     if (nativeWanted(track)) {
       void attachNative(track, autoplay, mine);
       return;
@@ -367,8 +382,64 @@ export function initPlayer(root: HTMLElement): Player {
     queueNativeNext();
   }
 
+  const UNPLAYABLE = "This song could not be played (is the file still in your library?).";
+
+  /** The element could not play its song. When music was wanted the next song is tried; otherwise the reason is shown and Play tries it again. */
+  function songFailed(mine: number, wanted: boolean): void {
+    const track = queue.current();
+    if (mine !== attachment || failedAttachment === mine || !track) return;
+    root.classList.remove("is-loading");
+    detail.textContent = UNPLAYABLE;
+    paintTransport();
+    if (!wanted) return;
+    failedAttachment = mine;
+    cache.forget([track.source_uri]); // read afresh if it is tried again
+    const follows = stopAt === null && queue.repeat !== "one" && queue.upcoming(1).length > 0;
+    const verdict = badSongs.failed({ track, from: startedFrom, heard: audio.currentTime - startedFrom, queued: queue.length, hasNext: follows });
+    const tell = (text: string): void => {
+      for (const listener of troubleListeners) listener(text);
+    };
+    if (verdict.act === "skip") {
+      restoreSeconds = 0;
+      tell(`Skipped “${track.title}”: it could not be played.`);
+      show(queue.next(), true, true);
+    } else if (verdict.act === "stop") {
+      tell("Stopped: several songs in a row could not be played. Is the music folder or drive still there?");
+      const place = queue.view().tracks.indexOf(verdict.track);
+      const back = place >= 0 ? queue.jump(place) : track;
+      restoreSeconds = verdict.from;
+      show(back, false);
+    } else {
+      tell(`“${track.title}” could not be played.`);
+    }
+  }
+
+  /** Plays what is loaded; a song that failed is opened again (the drive may be back). */
+  function startPlaying(): void {
+    wantPlay = true;
+    const track = queue.current();
+    if (!usingNative && track && (audio.error || failedAttachment === attachment)) {
+      cache.forget([track.source_uri]);
+      restoreSeconds = restoreSeconds || startedFrom;
+      show(track);
+      return;
+    }
+    const mine = attachment;
+    void out().play().catch((thrown: unknown) => refused(thrown, mine));
+  }
+
+  /** play() was refused. An "AbortError" only says that another song was opened meanwhile. */
+  function refused(thrown: unknown, mine: number): void {
+    const name = thrown instanceof DOMException ? thrown.name : "";
+    if (name === "AbortError" || mine !== attachment) return;
+    if (name === "NotSupportedError") songFailed(mine, true);
+    else detail.textContent = "This song could not be played.";
+  }
+
   function attachElement(track: PlayableTrack, autoplay: boolean, mine: number): void {
     const uri = track.source_uri;
+    wantPlay = autoplay;
+    startedFrom = restoreSeconds;
     let started = false;
     const start = (url: string): void => {
       if (mine !== attachment || started) return;
@@ -381,9 +452,7 @@ export function initPlayer(root: HTMLElement): Player {
       void applyLevel(track, element, autoplay && !inHandOver).then(() => {
         if (mine !== attachment || element !== audio) return;
         if (autoplay) {
-          void element.play().catch(() => {
-            detail.textContent = "This track could not be played.";
-          });
+          void element.play().catch((thrown: unknown) => refused(thrown, mine));
         }
         paintTransport();
       });
@@ -431,11 +500,17 @@ export function initPlayer(root: HTMLElement): Player {
       return;
     }
     const track = queue.previous();
-    if (track) show(track);
+    if (track) {
+      restoreSeconds = 0;
+      show(track);
+    }
   });
   nextButton.addEventListener("click", () => {
     const track = queue.next();
-    if (track) show(track);
+    if (track) {
+      restoreSeconds = 0;
+      show(track);
+    }
   });
   shuffleButton.addEventListener("click", () => {
     queue.setShuffle(!queue.shuffle);
@@ -454,11 +529,15 @@ export function initPlayer(root: HTMLElement): Player {
     element.addEventListener("ended", () => {
       if (element !== out()) return; // the song that was handed over from has finished its last moment
       const track = queue.next(true);
-      if (track) show(track);
+      if (track) {
+        restoreSeconds = 0;
+        show(track);
+      }
     });
     element.addEventListener("error", () => {
       if (element !== out()) return;
-      detail.textContent = "This track could not be played (is the file still in your library?).";
+      if (element instanceof HTMLMediaElement && !element.error) return; // it was about a song since replaced
+      songFailed(attachment, wantPlay || !element.paused);
     });
     element.addEventListener("loadedmetadata", () => {
       if (element !== out() || element === deck) return; // the deck is given its place when the song is opened
@@ -470,6 +549,7 @@ export function initPlayer(root: HTMLElement): Player {
       const now = out();
       if (stopAt !== null && now.currentTime >= stopAt) {
         stopAt = null;
+        wantPlay = false;
         now.pause();
       }
       for (const listener of timeListeners) listener(Math.round(now.currentTime * 1000));
@@ -573,12 +653,9 @@ export function initPlayer(root: HTMLElement): Player {
     if (!usingNative && !audio.getAttribute("src")) return; // nothing loaded (or still being read)
     if (usingNative && !deck.loaded) return;
     if (out().paused) {
-      void out()
-        .play()
-        .catch(() => {
-          detail.textContent = "This track could not be played.";
-        });
+      startPlaying();
     } else {
+      wantPlay = false;
       stopSpare();
       out().pause();
     }
@@ -672,10 +749,14 @@ export function initPlayer(root: HTMLElement): Player {
     onPlayed(listener) {
       playedListeners.push(listener);
     },
+    onTrouble(listener) {
+      troubleListeners.push(listener);
+    },
     seek(seconds) {
       if (Number.isFinite(seconds) && seconds >= 0) out().currentTime = seconds;
     },
     pause() {
+      wantPlay = false;
       stopSpare();
       out().pause();
     },
@@ -697,11 +778,7 @@ export function initPlayer(root: HTMLElement): Player {
       canNext: () => queue.hasNext,
     },
     resume() {
-      void out()
-        .play()
-        .catch(() => {
-          detail.textContent = "This track could not be played.";
-        });
+      startPlaying();
     },
     state: () => ({ paused: out().paused, duration: Number.isFinite(out().duration) ? out().duration : 0, rate: usingNative ? 1 : audio.playbackRate }),
     setRate(rate) {
@@ -734,6 +811,7 @@ export function initPlayer(root: HTMLElement): Player {
         leaveNative();
       }
       if (current && paths.includes(current.source_uri)) {
+        wantPlay = false;
         audio.pause();
         audio.removeAttribute("src");
         audio.load();

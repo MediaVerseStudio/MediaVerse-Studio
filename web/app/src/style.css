@@ -720,7 +720,7 @@ main { padding-top: 0; gap: 1.2rem; }
 .app-header { position: sticky; top: 0; z-index: 25; background: #140e0a; padding: 0.6rem 0; gap: 1rem; border-bottom: 1px solid #3a251a; }
 .app-header .eyebrow { display: none; }
 .app-header h1 { font-size: 1.35rem; margin: 0; }
-.app-header #status { margin: 0.1rem 0 0; font-size: 0.8rem; opacity: 0.75; max-width: 28rem; }
+#status { margin: 0.1rem 0 0; font-size: 0.8rem; opacity: 0.75; max-width: 28rem; }
 .app-header .brand-logo { height: 3.4rem; width: 5.2rem; }
 .subnav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0 1rem; border-bottom: 1px solid var(--line); padding-bottom: 0.5rem; }
 .subnav-button { background: transparent; border: 1px solid var(--line-strong); color: var(--ink); }
@@ -1594,6 +1594,28 @@ body[data-page="settings"] .backdrop-shade { background: linear-gradient(to bott
 .lib-crumbs .lib-crumb { color: var(--accent); }
 
 /* Settings > About (D88). */
+/* "A new version is out" (update-notice.ts): a small card above the player bar, on every page, that moves nothing. */
+.update-notice {
+  position: fixed;
+  left: 1.5rem;
+  bottom: calc(var(--player-height, 0px) + 1rem);
+  z-index: 44;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: min(24rem, calc(100vw - 3rem));
+  padding: 0.7rem 0.9rem;
+  font-size: 0.9rem;
+  color: var(--ink);
+  background: rgba(14, 11, 9, 0.96);
+  border: 1px solid var(--hairline-hover);
+  border-left: 3px solid var(--accent);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+}
+.update-notice[hidden] { display: none; }
+.update-notice > span { flex-basis: 100%; }
+
 .about-heading { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.4rem; }
 .about-emblem { height: 4.4rem; width: auto; }
 .about-wordmark { height: 2.8rem; width: auto; }
@@ -1999,7 +2021,7 @@ main {
 }
 
 /* Move #status out of the header into a sleek auto-fading bottom-right toast. */
-.app-header #status {
+#status {
   position: fixed;
   right: 1.5rem;
   bottom: calc(var(--player-height, 0px) + 1rem);
@@ -2019,7 +2041,7 @@ main {
   pointer-events: none;
   transition: opacity 240ms ease, transform 240ms ease;
 }
-.app-header #status.is-visible {
+#status.is-visible {
   opacity: 1;
   transform: translateY(0);
 }
@@ -3072,7 +3094,7 @@ body[data-page="library"] #library-page .lib-artist:focus-visible {
 
 :root {
   --surface-veil: rgba(8, 6, 5, 0.72);
-  --sticky-surface: rgba(11, 8, 7, 0.96);
+  --sticky-surface: rgb(11, 8, 7); /* solid: lines scroll away under these bars, and even a little of them showing through reads as a fault */
 }
 
 /* Full-bleed sticky top navigation bar and bottom player bar: cleanly mask scrolled content
@@ -3648,7 +3670,6 @@ body[data-page="rip"] #rip-page {
 }
 #review-page .gap-table {
   max-width: 82rem;
-  margin-inline: auto;
 }
 #review-page .artist-names-list {
   display: grid;
@@ -3663,18 +3684,53 @@ body[data-page="rip"] #rip-page {
   border: 1px solid var(--hairline);
   padding: 0.75rem 0.95rem;
 }
+@media (max-width: 1250px) {
+  /* In a narrow window the lists fold their words and buttons instead of running off the window. */
+  #review-page .gap-table td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #review-page .gap-table td .row-actions {
+    flex-wrap: wrap;
+  }
+}
 #review-page .review-panel .settings-block,
 #review-page .auto-covers,
 #review-page .lyrics-step,
 #review-page .long-run {
-  max-width: 82rem;
-  margin-inline: auto;
+  width: 100%;
+  box-sizing: border-box;
+  max-width: 82rem; /* from the same left edge as the headings and words around them */
 }
 #review-page #review-panel-fixtags .ft-head,
 #review-page #review-panel-fixtags .ft-pager,
 #review-page #review-panel-fixtags .ft-card {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   max-width: 108rem;
   margin-inline: auto;
+}
+/* Button rows on a page begin under the words they belong to; only a dialog has them at its right-hand end. */
+#review-page .review-panel .dialog-actions,
+#settings-page .settings-panels .dialog-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.6rem;
+}
+#review-page .ft-input {
+  text-overflow: ellipsis;
+}
+/* Each line of an album's row on a line of its own: the 78ch limit above let two or three share one. */
+#review-page .review-panel .album-ids-row > :is(p, ul) {
+  flex: 1 1 100%;
+  max-width: 100%;
+  margin: 0;
+}
+#review-page .ft-problems li {
+  padding: 0.1rem 0;
+  border: 0;
 }
 #review-page .ft-card-head {
   justify-content: flex-start;

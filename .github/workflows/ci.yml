@@ -31,6 +31,9 @@ jobs:
       # The tests never start Electron, so its large binary is not downloaded.
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       CARGO_TERM_COLOR: never
+      # Smaller build files, so the saved copies fit in GitHub's 10 GB limit (docs/ci.md). Neither changes what the tests check.
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       # Official GitHub actions, pinned to exact commits.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -42,20 +45,25 @@ jobs:
           cache-dependency-path: web/app/package-lock.json
 
       - name: Rust toolchain
+        id: rust
         run: |
           rustup update stable --no-self-update
           rustc --version
           cargo --version
+          "version=$((rustc --version).Split(' ')[1])" >> $env:GITHUB_OUTPUT
 
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      # Saved per Rust version: files built by an older compiler are useless to a newer one and only take up space.
+      - name: Restore saved Rust build files
+        id: cargo-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             target
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-
+          key: cargo-${{ runner.os }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-${{ steps.rust.outputs.version }}-
 
       # Standard rustfmt formatting (no rustfmt.toml: the defaults are the rule). Fails in seconds, before the slow tests;
       # fix with `cargo fmt --all` and commit the result.
@@ -64,6 +72,18 @@ jobs:
 
       - name: Rust tests
         run: cargo test --workspace
+
+      # Only pushes save a copy. A pull request's copy could be read by that pull request alone.
+      - name: Save Rust build files
+        if: github.event_name == 'push' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
 
       - name: Web app install
         working-directory: web/app
@@ -90,7 +110,9 @@ jobs:
           cache: npm
           cache-dependency-path: web/app/package-lock.json
 
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - name: Restore saved Android libraries
+        id: gradle-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches
@@ -108,5 +130,21 @@ jobs:
       - name: Android unit tests and debug APK
         working-directory: apps/android
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug --no-daemon
+          # Try again only when a library server turned us away or dropped the connection; a real build or test failure stops at once.
+          for attempt in 1 2 3; do
+            if ./gradlew testDebugUnitTest assembleDebug --no-daemon 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then exit 0; fi
+            if [ "$attempt" = 3 ] || ! grep -qE 'status code (429|5[0-9][0-9]) from server|Connection reset|[Rr]ead timed out|[Cc]onnect timed out' "$RUNNER_TEMP/gradle.log"; then exit 1; fi
+            echo "::warning::A library download failed (attempt $attempt of 3). Trying again in $((attempt * 45)) seconds."
+            sleep $((attempt * 45))
+          done
+
+      - name: Save Android libraries
+        if: github.event_name == 'push' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}

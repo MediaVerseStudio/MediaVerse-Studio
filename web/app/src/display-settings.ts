@@ -6,11 +6,12 @@ import { DRIFT_SWATCH, applyMask, loadMask, saveMask } from "../tv/background-ma
 import { ACCENT_CHOICES, type DisplayPrefs, LYRICS_SIZE_STEPS, type Motion, NOW_PLAYING_CHOICES, SLEEP_CHOICES, saveDisplayPrefs } from "./display-prefs";
 import { el } from "./dom";
 import { helpButton } from "./info-popup";
+import { onLinux } from "./system-name";
 
 const MOTION_CHOICES: { value: Motion; label: string; hint: string }[] = [
   { value: "full", label: "Full motion", hint: "The tint drifts, covers flip now and then, and a glow along the bottom moves with the music." },
   { value: "gentle", label: "Gentle", hint: "The same, slower and softer." },
-  { value: "still", label: "Still", hint: "No flips and no glow; the tint stays put. Burn-in protection still applies. Windows' reduce-motion setting always means Still." },
+  { value: "still", label: "Still", hint: `No flips and no glow; the tint stays put. Burn-in protection still applies. ${onLinux() ? "The system's" : "Windows'"} reduce-motion setting always means Still.` },
 ];
 
 const minutes = (n: number, never: string): string => (n === 0 ? never : `After ${n} minute${n === 1 ? "" : "s"}`);
@@ -50,8 +51,8 @@ export function renderDisplaySettings(root: HTMLElement, ambient: Ambient, showA
   ignoreBox.addEventListener("change", () => save({ ignoreSystemMotion: ignoreBox.checked }));
   const ignoreText = el("span");
   ignoreText.append(
-    el("strong", undefined, "Ignore Windows' reduce-motion setting"),
-    el("span", "field-hint", " Windows' \"Animation effects\" switch (Settings > Accessibility > Visual effects) stops the lucky jukebox's spin and the cover flips. A virtual machine or a remote desktop session usually has it off without anyone choosing that. Tick this to let the program move as chosen above. Leave it off if you turned animations off because motion bothers you."),
+    el("strong", undefined, onLinux() ? "Ignore the system's reduce-motion setting" : "Ignore Windows' reduce-motion setting"),
+    el("span", "field-hint", (onLinux() ? " The desktop's reduce-animation setting (GNOME: Settings > Accessibility)" : " Windows' \"Animation effects\" switch (Settings > Accessibility > Visual effects)") + " stops the lucky jukebox's spin and the cover flips. A virtual machine or a remote desktop session usually has it off without anyone choosing that. Tick this to let the program move as chosen above. Leave it off if you turned animations off because motion bothers you."),
   );
   ignoreRow.append(ignoreBox, ignoreText);
   root.append(ignoreRow);

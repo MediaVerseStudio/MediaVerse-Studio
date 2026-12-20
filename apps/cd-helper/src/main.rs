@@ -8,23 +8,24 @@
 //!                                        -> report; emits `calibration-progress` events
 //!   cancel                               -> stops a running calibration
 //!   shutdown
-//! Only builds fully for x86_64-pc-windows-gnu (see tools/build-cd-helper.ps1).
+//! Only builds fully where libcdio has been built: x86_64-pc-windows-gnu (see tools/build-cd-helper.ps1) and Linux
+//! (tools/linux/build-native.sh). `build.rs` sets `cfg(libcdio)` there.
 
-#[cfg(all(windows, target_env = "gnu"))]
+#[cfg(libcdio)]
 mod native;
 
-#[cfg(all(windows, target_env = "gnu"))]
+#[cfg(libcdio)]
 mod service;
 
-#[cfg(all(windows, target_env = "gnu"))]
+#[cfg(libcdio)]
 fn main() {
     service::run();
 }
 
-#[cfg(not(all(windows, target_env = "gnu")))]
+#[cfg(not(libcdio))]
 fn main() {
     eprintln!(
-        "mediaverse_cd_helper needs the x86_64-pc-windows-gnu build (tools/build-cd-helper.ps1)."
+        "mediaverse_cd_helper was built without libcdio (see tools/build-cd-helper.ps1, or tools/linux/build-native.sh on Linux)."
     );
     std::process::exit(1);
 }

@@ -17,6 +17,8 @@ type Paranoia = c_void;
 
 /// `driver_id_t`: DRIVER_DEVICE ("any real drive") is the 12th enumerator in device.h.
 const DRIVER_DEVICE: c_int = 11;
+/// `driver_id_t`: DRIVER_UNKNOWN (any driver, disc images included), only for [`test_image`].
+const DRIVER_UNKNOWN: c_int = 0;
 const DRIVER_OP_SUCCESS: i32 = 0;
 const DRIVER_OP_BAD_PARAMETER: i32 = -5;
 const TRACK_FORMAT_AUDIO: c_int = 0;
@@ -120,10 +122,6 @@ unsafe extern "C" {
     fn cdio_paranoia_free(paranoia: *mut Paranoia);
     fn cdio_paranoia_modeset(paranoia: *mut Paranoia, mode: c_int);
     fn cdio_paranoia_seek(paranoia: *mut Paranoia, seek: i32, mode: c_int) -> i32;
-    fn cdio_paranoia_read(
-        paranoia: *mut Paranoia,
-        callback: Option<extern "C" fn(c_long, c_int)>,
-    ) -> *mut i16;
     fn cdio_paranoia_read_limited(
         paranoia: *mut Paranoia,
         callback: Option<extern "C" fn(c_long, c_int)>,
@@ -146,8 +144,62 @@ fn text(field: &[c_char]) -> String {
         .to_owned()
 }
 
-/// Device paths of every optical drive libcdio finds, for example `\\.\E:`.
+/// A disc image (a `.cue` file) named in `MEDIAVERSE_TEST_CD_IMAGE`, offered as one more drive so that ripping can be
+/// tested on a computer without a CD drive. Never set in normal use.
+fn test_image() -> Option<String> {
+    std::env::var("MEDIAVERSE_TEST_CD_IMAGE")
+        .ok()
+        .filter(|path| !path.is_empty())
+}
+
+/// Device paths of every optical drive, for example `\\.\E:` or `/dev/sr0`.
 pub fn list_devices() -> Vec<String> {
+    let mut devices = libcdio_devices();
+    devices.extend(test_image());
+    // libcdio leaves out a drive this account may not open. The kernel still names it, and listing it lets the person be
+    // told why it cannot be used instead of being told there is no drive.
+    #[cfg(target_os = "linux")]
+    for name in std::fs::read_to_string("/proc/sys/dev/cdrom/info")
+        .map(|info| kernel_drives(&info))
+        .unwrap_or_default()
+    {
+        let same = |known: &String| {
+            std::fs::canonicalize(known).is_ok_and(|real| real == std::path::Path::new(&name))
+        };
+        if !devices.iter().any(same) {
+            devices.push(name);
+        }
+    }
+    devices
+}
+
+/// The drives named in Linux's `/proc/sys/dev/cdrom/info`, as `/dev/sr0`, lowest first.
+#[cfg(target_os = "linux")]
+fn kernel_drives(info: &str) -> Vec<String> {
+    let mut names: Vec<String> = info
+        .lines()
+        .find_map(|line| line.strip_prefix("drive name:"))
+        .unwrap_or_default()
+        .split_whitespace()
+        .map(|name| format!("/dev/{name}"))
+        .collect();
+    names.sort();
+    names
+}
+
+/// Why a drive could not be opened, with what to do about it where that is known.
+fn open_problem(device: &str) -> String {
+    #[cfg(target_os = "linux")]
+    if std::fs::File::open(device).is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied)
+    {
+        return format!(
+            "your account may not use {device}. Run \"sudo usermod -aG cdrom $USER\" in a terminal, then sign out and in again"
+        );
+    }
+    format!("could not open {device}")
+}
+
+fn libcdio_devices() -> Vec<String> {
     // SAFETY: the list is NULL-terminated, owned by libcdio, and freed before returning.
     unsafe {
         let list = cdio_get_devices(DRIVER_DEVICE);
@@ -323,9 +375,14 @@ impl LibcdioDrive {
         let path = CString::new(device)
             .map_err(|_| DriveError::ReadFailed("invalid device path".to_owned()))?;
         // SAFETY: `path` outlives the call; a NULL result is handled.
-        let cdio = unsafe { cdio_open(path.as_ptr(), DRIVER_DEVICE) };
+        let driver = if test_image().is_some_and(|image| image == device) {
+            DRIVER_UNKNOWN
+        } else {
+            DRIVER_DEVICE
+        };
+        let cdio = unsafe { cdio_open(path.as_ptr(), driver) };
         if cdio.is_null() {
-            return Err(DriveError::ReadFailed(format!("could not open {device}")));
+            return Err(DriveError::ReadFailed(open_problem(device)));
         }
 
         let mut info = HwInfo {
@@ -507,5 +564,18 @@ impl OpticalDrive for LibcdioDrive {
             .as_mut()
             .expect("secure reader was just created");
         reader.read(lsn, sectors, out, self.cancel.as_deref())
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::kernel_drives;
+
+    #[test]
+    fn the_kernels_drive_list_is_read() {
+        let info = "CD-ROM information, Id: cdrom.c 3.20 2003/12/17\n\ndrive name:\t\tsr1\tsr0\ndrive speed:\t\t48\t24\n";
+        assert_eq!(kernel_drives(info), ["/dev/sr0", "/dev/sr1"]);
+        assert!(kernel_drives("drive name:\n").is_empty());
+        assert!(kernel_drives("").is_empty());
     }
 }

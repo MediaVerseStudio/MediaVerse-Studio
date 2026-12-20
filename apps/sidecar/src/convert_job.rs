@@ -1,6 +1,6 @@
 //! Convert to MP3 (PC only; owner, 2026-11-04): library songs in other formats (M4A/AAC, FLAC, WAV, WMA, and
 //! OGG/Opus where Windows can decode them) become MP3s beside them, with the same tags and pictures. For each file:
-//! Windows decodes it to a temporary WAV (`windows_decode`), LAME encodes it with the ripper's own settings, the tags
+//! the system's decoder (Symphonia on Linux) turns it into a temporary WAV (`windows_decode`), LAME encodes it with the ripper's own settings, the tags
 //! are copied (`copy_tags`) and read back, and the lengths are compared. Only then is the original moved out of the
 //! library, into "<library> (converted originals)" with the same folders, so it can be put back by hand. A failure
 //! at any step deletes the new MP3 and leaves the original where it was.
@@ -154,7 +154,6 @@ mod tests {
     }
 
     /// Run by hand with a COPY of a real song: `MV_CONVERT_SAMPLE=<file> cargo test ... -- --ignored`.
-    #[cfg(windows)]
     #[test]
     #[ignore]
     fn a_real_song_converts() {
@@ -181,9 +180,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// A real conversion through Windows' decoder and LAME: a WAV with a tag becomes an MP3 with the same tag, and
+    /// A real conversion through the decoder and LAME: a WAV with a tag becomes an MP3 with the same tag, and
     /// the WAV moves to the originals folder.
-    #[cfg(windows)]
     #[test]
     fn a_wav_becomes_a_tagged_mp3_and_the_original_moves_out() {
         let Some(lame) = crate::mp3_job::find_lame() else {

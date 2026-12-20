@@ -83,3 +83,27 @@ test("the Auto-DJ likes the same genre, artist and decade, and never repeats wha
   assert.ok(picks.every((p, i) => (i === 0 ? p.artist !== now.artist : p.artist !== picks[i - 1]!.artist)), "not the same band twice in a row");
   assert.deepEqual(pickForAutoDj(now, [now], new Set([now.source_uri]), 3), []);
 });
+
+test("Auto-DJ prefers songs that sound alike, and a near one of another genre beats a distant one of the same", () => {
+  const now = song({ artist: "Seed", genre: "Rock", title: "Seed song" });
+  const near = Array.from({ length: 5 }, (_, i) => song({ artist: `Near ${i}`, genre: "Jazz", release_year: 1950 }));
+  const tagged = Array.from({ length: 40 }, (_, i) => song({ artist: `Tagged ${i}`, genre: "Rock" }));
+  const far = Array.from({ length: 95 }, (_, i) => song({ artist: `Far ${i}`, genre: "Polka", release_year: 1950 }));
+  const alike = [...near, ...far].map((s) => s.source_uri);
+  const random = () => 0.5;
+  assert.ok(near.includes(pickForAutoDj(now, [...tagged, ...far, ...near], new Set(), 1, random, alike)[0]!));
+  assert.ok(tagged.includes(pickForAutoDj(now, [...tagged, ...far, ...near], new Set(), 1, random)[0]!), "unmeasured, the tags decide as before");
+  const both = song({ artist: "Both", genre: "Rock" });
+  const first = pickForAutoDj(now, [...tagged, ...near, both], new Set(), 1, () => 0, [both.source_uri, ...alike]);
+  assert.equal(first[0], both);
+});
+
+test("songs without an artist can follow each other", () => {
+  assert.equal(pickForAutoDj(song({ artist: null }), [song({ artist: null }), song({ artist: null })], new Set(), 2).length, 2);
+});
+
+test("Auto-DJ does not follow a song with another version of itself", () => {
+  const now = song({ artist: "Seed", title: "Hallelujah" });
+  const cover = song({ artist: "Someone Else", title: "hallelujah" });
+  assert.deepEqual(pickForAutoDj(now, [now, cover], new Set([now.source_uri]), 3, Math.random, [cover.source_uri]), []);
+});

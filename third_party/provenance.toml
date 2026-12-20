@@ -16,14 +16,14 @@ approved_for_build = false
 
 [[source]]
 name = "libcdio"
-role = "Windows optical-drive discovery, media state, TOC, and sector access"
+role = "Optical-drive discovery, media state, TOC, and sector access"
 upstream_url = "https://github.com/libcdio/libcdio"
 revision = "50b9fad33cb64d788413c50a02872b02e0c0bf02"
 source_archive = "libcdio-50b9fad33cb64d788413c50a02872b02e0c0bf02.tar.gz"
 sha256 = "655A56583AFFB0E2B0FC7C3CC72F4DFC41072AB1C1B73A59BC74D485BA2D211C"
 update_review = "2026-11-28 (D220): moved from 68ea374f83d5e63122168e4e182b15ba10e0d2eb. COPYING identical; the 28 changed files in lib/ and include/ keep GPL-3.0-or-later notices; no files added or removed there. A new test file (test/testudf_efe.c) has no notice in its opening lines; tests are not built into the program. Comparison of licence text by Claude, reported to the project owner, who approved the update."
 license = "GPL-3.0-or-later (COPYING is GPLv3; pinned source headers permit version 3 or later)"
-integration = "Windows-only narrow adapter, compiled separately for x86_64-pc-windows-gnu"
+integration = "Narrow adapter (apps/cd-helper): compiled separately for x86_64-pc-windows-gnu on Windows, and natively on Linux (tools/linux/build-native.sh, D236)"
 blocker = "The current desktop target is x86_64-pc-windows-msvc. The planned proof of concept requires an isolated MinGW-w64 build and real optical-drive validation before application integration."
 approved_for_build = true
 license_review = "2026-10-31: headers of 32 inspected lib files carry GPL-3.0-or-later notices; COPYING is GPLv3. Approved by project owner."
@@ -37,7 +37,7 @@ source_archive = "libcdio-paranoia-89b42f2b0225ce20ac325a3c14b298bb5af6f79c.tar.
 sha256 = "F5D716D083929E9E1E8595471566C4CE79422201E03D4F817C68687182C2DFF9"
 update_review = "2026-11-28 (D220): moved from 384f4dac7e211cce67a14f3df53fc596965b6c94. COPYING identical; no licence or copyright lines differ in the 13 changed files. The files with copyright lines only (see license_review and D7) are as before; cddap_interface.c has code changes. Comparison by Claude, reported to the project owner, who approved the update."
 license = "GPL-3.0-or-later (COPYING is GPLv3; pinned source headers permit version 3 or later)"
-integration = "Windows-only narrow adapter over libcdio, compiled separately for x86_64-pc-windows-gnu"
+integration = "Narrow adapter over libcdio (apps/cd-helper): compiled separately for x86_64-pc-windows-gnu on Windows, and natively on Linux (tools/linux/build-native.sh, D236)"
 blocker = "Requires libcdio >= 2.0 and a source-built MinGW-w64 proof of drive enumeration, TOC reads, cancellation-safe PCM reads, and damaged-disc behavior. Do not link it into the current MSVC desktop build."
 approved_for_build = true
 license_review = "2026-10-31: 21 source files carry GPL-3.0-or-later notices, but 6 (cddap_interface.c, common_interface.h, low_interface.h, p_block.c, toc.h, version.h) carry only copyright lines crediting Monty/Xiph 1998 and Rocky Bernstein with no license text. Upstream review 2026-10-31: see docs/decision-log.md D7. Approved by project owner 2026-10-31."
@@ -65,7 +65,8 @@ license = "GNU Library General Public License, Version 2 or later (archive COPYI
 integration = "Validated standalone subprocess only; no DLL linkage"
 patches = []
 build = "Visual Studio Build Tools 18; Release|x64; PlatformToolset=v145"
-artifact = "third_party/build/lame-4.1/x64/Release/lame.exe"
+artifact = "third_party/build/lame-4.1/x64/Release/lame.exe" # only the path: tools/resolve-lame.ps1 reads it
+artifact_linux = "third_party/build/linux/lame/bin/lame (tools/linux/build-native.sh: gcc, unmodified, without the decoder)"
 rebuild_note = "2026-12-17: built unmodified from the verified lame-4.1.tar.gz archive with tools/build-lame-4.1.ps1 (LAME 4.1 fixed the optional mpg123 pre-link condition upstream)."
 approved_for_build = true
 
@@ -191,3 +192,23 @@ license = "MIT (LICENSE at the v2.0.0 tag: Copyright (c) 2013 GitHub Inc.)"
 integration = "Run at build time only by tools/fetch-rcedit.ps1, which refuses any other hash. Nothing of rcedit is in the program. The release binary is not Authenticode-signed (upstream ships it unsigned); its size matches GitHub's release listing."
 license_review = "2026-11-07: owner approved adding rcedit (D89)."
 approved_for_build = true
+
+[[source]]
+name = "symphonia (Rust crates)"
+role = "Decoding AAC, ALAC, FLAC, WAV, Ogg Vorbis and MP3 files for conversion to MP3 on Linux (apps/sidecar/src/symphonia_decode.rs)"
+upstream_url = "https://crates.io/crates/symphonia"
+revision = "0.6.1 (pinned with =0.6.1 in apps/sidecar/Cargo.toml)"
+license = "MPL-2.0 (compatible with the GPL; its source is published with each crate)"
+integration = "Pure Rust library, Linux only; Windows uses its own decoders"
+approved_for_build = true
+license_review = "2026-11-18 (D137): chosen by the owner."
+
+[[source]]
+name = "alsa and alsa-sys (Rust crates)"
+role = "Exclusive sound output on Linux (apps/sidecar/src/native_alsa.rs)"
+upstream_url = "https://crates.io/crates/alsa"
+revision = "0.12.2 (pinned with =0.12.2 in apps/sidecar/Cargo.toml)"
+license = "Apache-2.0 OR MIT (crates); the system's ALSA library they call is LGPL-2.1-or-later and is not shipped"
+integration = "Rust wrappers, Linux only; linked to the system's libasound.so.2, which Electron needs as well"
+approved_for_build = true
+license_review = "2026-12-19 (D236): routine, low-risk addition under AGENTS.md; reported to the project owner."

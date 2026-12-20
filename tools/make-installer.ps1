@@ -42,6 +42,8 @@ if (-not $SkipBuild) {
 }
 if (-not (Test-Path (Join-Path $bundle "app\MediaVerse Studio.exe"))) { throw "Build first: dist-app\installer\app is missing." }
 Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $bundle "app\README-TEST-BUILD.txt")
+# package-windows.ps1 only warns about this, which is easy to miss; an installer without LAME cannot make MP3 copies.
+if (-not (Test-Path (Join-Path $bundle "app\resources\lame.exe"))) { throw "The build has no lame.exe, so it could not make MP3 copies. Check the path tools\resolve-lame.ps1 gives, or build LAME." }
 if (-not (Test-Path (Join-Path $bundle "app\licenses\README.txt"))) { throw "The build has no licences folder; run without -SkipBuild." }
 Copy-Item (Join-Path $PSScriptRoot "installer\install.ps1") $bundle -Force
 Copy-Item (Join-Path $PSScriptRoot "installer\uninstall.ps1") $bundle -Force

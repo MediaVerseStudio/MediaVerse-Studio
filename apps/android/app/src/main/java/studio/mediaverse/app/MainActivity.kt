@@ -351,6 +351,7 @@ class MainActivity : ComponentActivity() {
                         .put("permission", hasAudioPermission())
                         .put("localNetwork", canUseLocalNetwork())
                         .put("version", BuildConfigInfo.version(this))
+                        .put("installer", BuildConfigInfo.installer(this))
                         .put("insets", insetsCss ?: JSONObject()),
                 )
                 sendState()
@@ -410,7 +411,7 @@ class MainActivity : ComponentActivity() {
             "next" -> c?.seekToNextMediaItem()
             "previous" -> c?.let { if (it.currentPosition > 3000 || !it.hasPreviousMediaItem()) it.seekTo(0) else it.seekToPreviousMediaItem() }
             "seek" -> c?.seekTo(message.optLong("ms", 0).coerceAtLeast(0))
-            "jump" -> c?.let { val i = message.optInt("index", -1); if (i in 0 until it.mediaItemCount) { it.seekToDefaultPosition(i); it.play() } }
+            "jump" -> c?.let { val i = message.optInt("index", -1); if (i in 0 until it.mediaItemCount) { it.seekToDefaultPosition(i); if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } }
             "remove" -> c?.let { val i = message.optInt("index", -1); if (i in 0 until it.mediaItemCount) it.removeMediaItem(i) }
             "eq" -> send(JSONObject().put("type", "eq").put("eq", OutputEq.state()))
             "eqSet" -> {
@@ -610,4 +611,8 @@ class MainActivity : ComponentActivity() {
 object BuildConfigInfo {
     fun version(context: android.content.Context): String =
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
+
+    /** The app that installed this one: "com.android.vending" for Google Play, another name or nothing for a downloaded file. */
+    fun installer(context: android.content.Context): String =
+        runCatching { context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName }.getOrNull() ?: ""
 }

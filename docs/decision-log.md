@@ -3052,3 +3052,36 @@ Status: implemented.
 - The Samsung resubmission needed a higher version (D234), and `main` had just received the work done since the 0.9.4 release, so the owner decided to release 0.9.5 on every platform.
 - Raised in every place `docs/version-bump-checklist.md` names; the Android `versionCode` is 7. The website's downloads and checksums move to the 0.9.5 release.
 - `ACOUSTID_REGISTERED_VERSION` is 0.9.5; the owner updates the registration page itself. A lookup identifies the program by its key; the version is sent only in the User-Agent.
+
+## D236 (2026-12-19): Linux gets the Windows features
+
+- The owner asked for a Linux version that works and compares with the Windows program. Conversion to MP3, CD ripping, exclusive sound output, the photo reader and firewall help now exist there; `docs/linux-plan.md` has the table, what was checked and what was not.
+- **Decoder:** Symphonia 0.6.1 as decided in D137. Doubt is an error, never a worse copy: a damaged part stops that song, and HE-AAC is refused because Symphonia would drop the upper half of its sound without saying so. AAC at 24 kHz or less is refused with it, as the two cannot be told apart safely.
+- **Exclusive output:** the playback engine is shared; only the part that talks to the card differs. New dependency `alsa` 0.12.2 (Apache-2.0 or MIT), Linux only, calling the system's ALSA library that Electron already needs.
+- **Native sources:** the same pinned LAME, libcdio and libcdio-paranoia archives as Windows, checked by SHA-256, with their sources packaged beside the program.
+- **Public beta:** the owner decided on 2026-12-19 to offer it to beta testers on the website, as its own GitHub release (`v0.9.5-linux-beta1`). The package keeps its `~test` version, and the website says that nobody has used it on a real Linux computer yet and lists what to try.
+
+## D237 (2026-12-19): Songs that will not play, one copy at a time, a notice for new versions, and an Auto-DJ that listens
+
+Four gaps the owner approved after a comparison with another open source player. Everything is our own code; other projects were read only to see what is usual.
+
+- **Songs that will not play** (`web/app/src/bad-songs.ts`, Android `BadSongs.kt`) are skipped with a message. After five in a row the music stops, back at the song where the trouble began, and Play tries it again. A song heard for 5 seconds starts the count again. Strawberry, Auxio and our own TV app do much the same; the limit is the TV app's. On Android, trouble with the phone's sound output is retried once in place first.
+- **One copy at a time** on Windows and Linux (`electron/single-instance.js`): Electron's own lock, which belongs to the data folder. Starting the program again brings the open window forward.
+- **New versions** (`electron/update-check.js`, `src/update-notice.ts`): installed copies read the public GitHub release list once a day and show a card that links to our download page. Nothing is downloaded or installed, and Settings > About turns it off. Only a higher version number is announced, so **a new Linux beta needs a new version number** to be noticed. Android keeps Google Play.
+- **Auto-DJ by sound** (`apps/sidecar/src/sound_profile.rs`): "Measure my library" now also measures tempo, beat, brightness, bass and tone from the middle 90 seconds, in the same reading. Songs already measured are read once more when it is pressed; until then the tags decide, as before. A near sound counts for up to 6 points beside the tags (the same genre is 3). Another version of the song just played is no longer picked.
+- **How well the sound matching works:** on 2,750 songs of a real library, the ten nearest songs by other artists had exactly the same genre tag 15.3 % of the time, against 10.8 % by chance. That is a modest gain, so the tags keep their say. Other weightings were no better overall. Measuring takes about 23 ms a song on top of reading it.
+- **Checked** in the real program on Windows, and on Linux with a virtual screen, with made-up songs: `npx electron scripts/check-bad-songs.cjs` in `web/app`. The Android part was tried on a Pixel (Android 17), in a separate test app with damaged and deleted songs, in front and in the background. That showed that Android drops messages that come quickly one after the other, so only the last of a run is shown. **Not tried:** Android Auto, the phone's sound output failing, the Linux window behaviour on a real desktop, and songs failing under exclusive output.
+
+## D238 (2026-12-19): Every app looks for new versions, and the TV's Settings can be scrolled back up
+
+- **Looking for new versions** now exists in the phone and TV apps as well (`web/app/src/app-updates.ts`), with "Check now" in Settings; it can be switched off. Nothing is downloaded or installed. This was the owner's wish for all the apps. **Every app looks once a week**, the desktop program too (it was once a day in D237; owner, 2026-12-19).
+- **No waiting for the stores:** each copy is told only of versions it can be updated to. A downloaded Android copy goes by the `.apk` in a GitHub release. A copy from Google Play or the Samsung store goes by a small file that is attached to the release when that store has the version (`live-on-google-play.txt`, `live-on-samsung-tv.txt`), so it never announces one that is still in review. Android says who installed the app. Google's own in-app update library was not used: it is not open source.
+- **TV highlight:** words above the first row could not be brought back once scrolled away, because only the highlight moves the page. At the first row the page now goes to its very top, and at the last row to its end (`edgeScroll` in `spatial.ts`). Up and Down also stay on the page until it runs out; before, the bar with the song playing caught the highlight half way down Settings.
+- **Checked** on a Samsung TV (Tizen 9.0): Settings and the album grid in both directions, the live check, and a pretended newer version. The phone screens were checked in a stand-in page on the computer only; Google TV was not tried.
+
+## D239 (2026-12-20): Review and Settings line up again, and a check that looks for crooked pages
+
+- **Fault** (since 0.9.4): the rule that centres wide boxes used automatic side margins. Inside a column list those make a box shrink to its words, so the cards in Review > Fix tags had different widths and ran off a narrow window. They now fill the width.
+- **Same pass, also corrected:** boxes in Review start at the left edge like the headings beside them; rows of buttons on a page start at the left (only dialogs keep them at the right); the lines of an album in Album IDs are under each other again; long values in the tag table end in "…"; lists fold in a narrow window.
+- **Bars that stay in place while the page scrolls** are solid: lines passing under them shone through a little.
+- **Check:** `npx electron scripts/check-layout.cjs` in `web/app` opens every page and tab at several window sizes and lists such faults. Run it after any change to `style.css`.
