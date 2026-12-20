@@ -3094,7 +3094,7 @@ body[data-page="library"] #library-page .lib-artist:focus-visible {
 
 :root {
   --surface-veil: rgba(8, 6, 5, 0.72);
-  --sticky-surface: rgba(11, 8, 7, 0.96);
+  --sticky-surface: rgb(11, 8, 7); /* solid: lines scroll away under these bars, and even a little of them showing through reads as a fault */
 }
 
 /* Full-bleed sticky top navigation bar and bottom player bar: cleanly mask scrolled content
@@ -3670,7 +3670,6 @@ body[data-page="rip"] #rip-page {
 }
 #review-page .gap-table {
   max-width: 82rem;
-  margin-inline: auto;
 }
 #review-page .artist-names-list {
   display: grid;
@@ -3685,18 +3684,53 @@ body[data-page="rip"] #rip-page {
   border: 1px solid var(--hairline);
   padding: 0.75rem 0.95rem;
 }
+@media (max-width: 1250px) {
+  /* In a narrow window the lists fold their words and buttons instead of running off the window. */
+  #review-page .gap-table td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #review-page .gap-table td .row-actions {
+    flex-wrap: wrap;
+  }
+}
 #review-page .review-panel .settings-block,
 #review-page .auto-covers,
 #review-page .lyrics-step,
 #review-page .long-run {
-  max-width: 82rem;
-  margin-inline: auto;
+  width: 100%;
+  box-sizing: border-box;
+  max-width: 82rem; /* from the same left edge as the headings and words around them */
 }
 #review-page #review-panel-fixtags .ft-head,
 #review-page #review-panel-fixtags .ft-pager,
 #review-page #review-panel-fixtags .ft-card {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   max-width: 108rem;
   margin-inline: auto;
+}
+/* Button rows on a page begin under the words they belong to; only a dialog has them at its right-hand end. */
+#review-page .review-panel .dialog-actions,
+#settings-page .settings-panels .dialog-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.6rem;
+}
+#review-page .ft-input {
+  text-overflow: ellipsis;
+}
+/* Each line of an album's row on a line of its own: the 78ch limit above let two or three share one. */
+#review-page .review-panel .album-ids-row > :is(p, ul) {
+  flex: 1 1 100%;
+  max-width: 100%;
+  margin: 0;
+}
+#review-page .ft-problems li {
+  padding: 0.1rem 0;
+  border: 0;
 }
 #review-page .ft-card-head {
   justify-content: flex-start;
